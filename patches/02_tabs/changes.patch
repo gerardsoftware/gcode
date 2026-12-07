@@ -322,7 +322,7 @@ index 572fe1a54ec0b96a774e1451542c1d99e06518e7..af2369bde6d5012e17e050afae70a13c
              : imageSource._tag === "Direct"
                ? { src: resolveProtocolRelativeMediaUrl(imageSource.uri) }
 diff --git a/apps/web/src/components/ChatView.browser.test.tsx b/apps/web/src/components/ChatView.browser.test.tsx
-index 3f4272675573447db2252ec25cd570c767fd39b3..1560a5d53f61efc7b797642c70dd2d6fec485ff5 100644
+index 3f4272675573447db2252ec25cd570c767fd39b3..9e0762412bf8d0bdcb476248588ff6678c56a216 100644
 --- a/apps/web/src/components/ChatView.browser.test.tsx
 +++ b/apps/web/src/components/ChatView.browser.test.tsx
 @@ -1,8 +1,21 @@
@@ -401,7 +401,7 @@ index 3f4272675573447db2252ec25cd570c767fd39b3..1560a5d53f61efc7b797642c70dd2d6f
 +  await router.load();
 +  await using _app = await render(<AppRoot router={router} />, { router: false });
 +
-+  const splitAction = page.getByRole("button", { name: "Split workspace below" });
++  const splitAction = page.getByRole("button", { name: "Split down" });
 +  const mainTabMenu = page.getByRole("button", { name: "Open a surface", exact: true }).first();
 +  const openSplit = async () => {
 +    await expect.element(splitAction).not.toBeInTheDocument();
@@ -414,7 +414,7 @@ index 3f4272675573447db2252ec25cd570c767fd39b3..1560a5d53f61efc7b797642c70dd2d6f
 +    await splitAction.click();
 +  };
 +  await openSplit();
-+  const lowerPane = page.getByRole("region", { name: "Lower workspace pane" });
++  const lowerPane = page.getByRole("region", { name: "Bottom panel" });
 +  await lowerPane.getByRole("button", { name: /^Files/ }).click();
 +  await expect.element(lowerPane.getByRole("button", { name: "Files", exact: true })).toBeVisible();
 +
@@ -424,7 +424,7 @@ index 3f4272675573447db2252ec25cd570c767fd39b3..1560a5d53f61efc7b797642c70dd2d6f
 +  await expect.element(lowerPane.getByRole("button", { name: "Files", exact: true })).toBeVisible();
 +  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
 +
-+  const splitter = page.getByRole("separator", { name: "Resize lower pane" });
++  const splitter = page.getByRole("separator", { name: "Resize bottom panel" });
 +  await splitter.element().focus();
 +  await userEvent.keyboard("{ArrowUp}");
 +  await expect.element(splitter).toHaveAttribute("aria-valuenow", "41");
@@ -436,7 +436,7 @@ index 3f4272675573447db2252ec25cd570c767fd39b3..1560a5d53f61efc7b797642c70dd2d6f
 +  // Reopening split and closing via the lower pane close button also works.
 +  await openSplit();
 +  await expect.element(lowerPane).toBeVisible();
-+  await lowerPane.getByRole("button", { name: "Close lower pane" }).click();
++  await lowerPane.getByRole("button", { name: "Close bottom panel" }).click();
 +  await expect.element(lowerPane).not.toBeInTheDocument();
 +});
 +
@@ -776,7 +776,7 @@ index 3f4272675573447db2252ec25cd570c767fd39b3..1560a5d53f61efc7b797642c70dd2d6f
    await page.viewport(1400, 900);
    const thread = threadWithHistory("side-attachments", 1);
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df7853036250f61 100644
+index cedf5e828838580f2e9352e504bb611437e24264..c23955d1d58b78ff32047093c6291a59f2e2dac4 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -1,4 +1,12 @@
@@ -1440,7 +1440,7 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
      onToggleRightPanel: toggleRightPanelStable,
    } satisfies PanelLayoutControlsProps;
    const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
-@@ -3813,6 +4080,79 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3813,6 +4080,80 @@ export default function ChatView(props: ChatViewProps) {
        {panelToggleControls}
      </WorkspaceTitlebarControls>
    );
@@ -1511,7 +1511,8 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
 +        key={activeThreadKey}
 +        handleNewSurfaceShortcut={handleMainNewSurfaceShortcut}
 +        threadTab={chatHeader(pinnedThreadTab)}
-+        onSplitWorkspaceBelow={splitOpen ? undefined : () => setOpenSplitThreadKey(activeThreadKey)}
++        onSplitDown={splitOpen ? undefined : () => setOpenSplitThreadKey(activeThreadKey)}
++        onSplitRight={rightPanelOpen ? undefined : toggleRightPanelStable}
 +        surfaces={mainSurfaces}
 +        environmentId={activeThreadRef.environmentId}
 +        activeSurfaceId={mainSurface?.id ?? null}
@@ -1520,7 +1521,7 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
    const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
      setDragActive: setIsWorkspaceFileDragActive,
      addFiles: addDroppedFilesToComposer,
-@@ -3828,10 +4168,21 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3828,10 +4169,21 @@ export default function ChatView(props: ChatViewProps) {
    } = activeThread;
    const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
  
@@ -1543,7 +1544,7 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
      >
        {embedded ? null : (
          <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
-@@ -3839,7 +4190,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3839,7 +4191,7 @@ export default function ChatView(props: ChatViewProps) {
        {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
        <div
          className={cn(
@@ -1552,7 +1553,7 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
            rightPanelMaximized ? "w-0 flex-none" : "flex-1",
          )}
          data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
-@@ -3847,770 +4198,878 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3847,770 +4199,878 @@ export default function ChatView(props: ChatViewProps) {
          style={
            {
              "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
@@ -2946,7 +2947,7 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
 +            <div
 +              role="separator"
 +              tabIndex={0}
-+              aria-label={gt`Resize lower pane`}
++              aria-label={gt`Resize bottom panel`}
 +              aria-orientation="horizontal"
 +              aria-valuemin={20}
 +              aria-valuemax={70}
@@ -3006,7 +3007,7 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
 +                data-workspace-bottom-pane
 +                data-state={splitVisible ? "open" : "closed"}
 +                role="region"
-+                aria-label={gt`Lower workspace pane`}
++                aria-label={gt`Bottom panel`}
 +              >
 +                <RightPanelTabs
 +                  {...rightPanelTabProps("bottom")}
@@ -3024,8 +3025,8 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
 +                      variant="ghost"
 +                      size="icon-xs"
 +                      className="shrink-0"
-+                      aria-label={gt`Close lower pane`}
-+                      title={gt`Close lower pane`}
++                      aria-label={gt`Close bottom panel`}
++                      title={gt`Close bottom panel`}
 +                      onClick={() => {
 +                        if (bottomSurfaces.length > 0) {
 +                          useRightPanelStore.getState().moveSurfacesToPane(
@@ -3162,7 +3163,7 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
        ) : null}
  
        <RevertConfirmHost
-@@ -4637,7 +5096,16 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4637,7 +5097,16 @@ export default function ChatView(props: ChatViewProps) {
        checkpoints={serverProjection?.checkpoints}
        checkpointScopes={serverProjection?.checkpointScopes}
      >
@@ -3181,7 +3182,7 @@ index cedf5e828838580f2e9352e504bb611437e24264..c3e88bc727e169616e1bf7c79df78530
    );
  }
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 560adb83244991a59dceaf9706ce1874792edde8..8709510452ac6a61869339b7f946e0f3b05bc13b 100644
+index 560adb83244991a59dceaf9706ce1874792edde8..545a59512578ab3a4dd7e50ad84caf4e0476c923 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -77,6 +77,10 @@ import {
@@ -3234,7 +3235,7 @@ index 560adb83244991a59dceaf9706ce1874792edde8..8709510452ac6a61869339b7f946e0f3
        },
      });
    }
-@@ -1711,6 +1727,98 @@ function OpenCommandPaletteDialog(props: {
+@@ -1711,6 +1727,110 @@ function OpenCommandPaletteDialog(props: {
      });
    }
  
@@ -3262,8 +3263,8 @@ index 560adb83244991a59dceaf9706ce1874792edde8..8709510452ac6a61869339b7f946e0f3
 +        actionItems.push({
 +          kind: "action",
 +          value: "action:move-active-tab-to-main",
-+          searchTerms: ["move", "tab", "main", "pane", "upper", "workspace"],
-+          title: gt`Move active tab to main pane`,
++          searchTerms: ["move", "tab", "main", "panel", "pane", "upper", "workspace"],
++          title: gt`Move active tab to main panel`,
 +          icon: <PanelTopIcon className={ITEM_ICON_CLASS} />,
 +          run: async () => {
 +            useRightPanelStore.getState().moveSurfaceToPane(threadRef, activeSurfaceId, "main");
@@ -3274,8 +3275,8 @@ index 560adb83244991a59dceaf9706ce1874792edde8..8709510452ac6a61869339b7f946e0f3
 +        actionItems.push({
 +          kind: "action",
 +          value: "action:move-active-tab-to-bottom",
-+          searchTerms: ["move", "tab", "lower", "bottom", "split", "pane"],
-+          title: gt`Move active tab to lower pane`,
++          searchTerms: ["move", "tab", "lower", "bottom", "split", "panel", "pane"],
++          title: gt`Move active tab to bottom panel`,
 +          icon: <PanelBottomIcon className={ITEM_ICON_CLASS} />,
 +          run: async () => {
 +            useRightPanelStore.getState().moveSurfaceToPane(threadRef, activeSurfaceId, "bottom");
@@ -3299,9 +3300,9 @@ index 560adb83244991a59dceaf9706ce1874792edde8..8709510452ac6a61869339b7f946e0f3
 +    if (bottomSurfaces.length > 0) {
 +      actionItems.push({
 +        kind: "action",
-+        value: "action:close-lower-pane",
-+        searchTerms: ["close", "lower", "bottom", "split", "pane", "workspace"],
-+        title: gt`Close lower pane`,
++        value: "action:close-bottom-panel",
++        searchTerms: ["close", "lower", "bottom", "split", "panel", "pane", "workspace"],
++        title: gt`Close bottom panel`,
 +        icon: <PanelBottomCloseIcon className={ITEM_ICON_CLASS} />,
 +        run: async () => {
 +          useRightPanelStore.getState().moveSurfacesToPane(
@@ -3317,14 +3318,26 @@ index 560adb83244991a59dceaf9706ce1874792edde8..8709510452ac6a61869339b7f946e0f3
 +    } else {
 +      actionItems.push({
 +        kind: "action",
-+        value: "action:split-workspace-below",
-+        searchTerms: ["split", "workspace", "below", "lower", "bottom", "pane"],
-+        title: gt`Split workspace below`,
++        value: "action:split-down",
++        searchTerms: ["split", "down", "workspace", "below", "lower", "bottom", "panel", "pane"],
++        title: gt`Split down`,
 +        icon: <PanelBottomIcon className={ITEM_ICON_CLASS} />,
 +        run: async () => {
 +          window.dispatchEvent(
 +            new CustomEvent("t3code:workspace-split-pane", { detail: { action: "open" } }),
 +          );
++        },
++      });
++    }
++    if (!panelState.isOpen) {
++      actionItems.push({
++        kind: "action",
++        value: "action:split-right",
++        searchTerms: ["split", "right", "side", "panel", "workspace"],
++        title: gt`Split right`,
++        icon: <PanelRightIcon className={ITEM_ICON_CLASS} />,
++        run: async () => {
++          useRightPanelStore.getState().show(threadRef);
 +        },
 +      });
 +    }
@@ -3498,7 +3511,7 @@ index 68dbfc49f50535a85161468d6f98f4cdbbe12550..8be8c158078ea1e9f934efe4dccf4dd5
    return null;
  }
 diff --git a/apps/web/src/components/RightPanelTabs.browser.test.tsx b/apps/web/src/components/RightPanelTabs.browser.test.tsx
-index cdcebdf85f77cb19c8157efe93d6be294294ddf2..89ff464013eb311ef50107504d3d6b0263731ddb 100644
+index cdcebdf85f77cb19c8157efe93d6be294294ddf2..fbefc531fd605988cd6e8f063171daa3f9f339aa 100644
 --- a/apps/web/src/components/RightPanelTabs.browser.test.tsx
 +++ b/apps/web/src/components/RightPanelTabs.browser.test.tsx
 @@ -1,13 +1,18 @@
@@ -3657,7 +3670,7 @@ index cdcebdf85f77cb19c8157efe93d6be294294ddf2..89ff464013eb311ef50107504d3d6b02
    it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {
      using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
      const onAddFiles = vi.fn();
-@@ -165,4 +291,51 @@ describe("add surface launcher", () => {
+@@ -165,4 +291,53 @@ describe("add surface launcher", () => {
      });
      await expect.element(menu).not.toBeInTheDocument();
    });
@@ -3680,9 +3693,11 @@ index cdcebdf85f77cb19c8157efe93d6be294294ddf2..89ff464013eb311ef50107504d3d6b02
 +
 +    const diffTab = screen.getByRole("button", { name: "Diff", exact: true });
 +    await userEvent.click(diffTab, { button: "right" });
-+    await expect.element(page.getByRole("menuitem", { name: "Move to lower pane" })).toBeVisible();
++    await expect
++      .element(page.getByRole("menuitem", { name: "Move to bottom panel" }))
++      .toBeVisible();
 +    await expect.element(page.getByRole("menuitem", { name: "Move to side panel" })).toBeVisible();
-+    expect(page.getByRole("menuitem", { name: "Move to main pane" }).query()).toBeNull();
++    expect(page.getByRole("menuitem", { name: "Move to main panel" }).query()).toBeNull();
 +    await userEvent.click(page.getByRole("menuitem", { name: "Move to side panel" }));
 +    expect(onMoveToPane).toHaveBeenCalledWith(DIFF_SURFACE, "sidebar");
 +
@@ -3702,15 +3717,15 @@ index cdcebdf85f77cb19c8157efe93d6be294294ddf2..89ff464013eb311ef50107504d3d6b02
 +    await userEvent.click(screen.getByRole("button", { name: "Diff", exact: true }), {
 +      button: "right",
 +    });
-+    await expect.element(page.getByRole("menuitem", { name: "Move to main pane" })).toBeVisible();
++    await expect.element(page.getByRole("menuitem", { name: "Move to main panel" })).toBeVisible();
 +    await expect.element(page.getByRole("menuitem", { name: "Move to side panel" })).toBeVisible();
-+    expect(page.getByRole("menuitem", { name: "Move to lower pane" }).query()).toBeNull();
-+    await userEvent.click(page.getByRole("menuitem", { name: "Move to main pane" }));
++    expect(page.getByRole("menuitem", { name: "Move to bottom panel" }).query()).toBeNull();
++    await userEvent.click(page.getByRole("menuitem", { name: "Move to main panel" }));
 +    expect(onMoveToPane).toHaveBeenCalledWith(DIFF_SURFACE, "main");
 +  });
  });
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00184db280 100644
+index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..7c3220e1ed0a3afdea904019244874a95950ff2a 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
 @@ -1,3 +1,4 @@
@@ -3726,15 +3741,16 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    useSensor,
    useSensors,
  } from "@dnd-kit/core";
-@@ -55,6 +57,7 @@ import {
+@@ -55,6 +57,8 @@ import {
    Files,
    Globe2,
    MessagesSquare,
 +  PanelBottomIcon,
++  PanelRightIcon,
    Plus,
    TerminalSquare,
    Volume2Icon,
-@@ -62,6 +65,7 @@ import {
+@@ -62,6 +66,7 @@ import {
    WorkflowIcon,
  } from "lucide-react";
  import {
@@ -3742,7 +3758,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    type KeyboardEvent as ReactKeyboardEvent,
    type MouseEvent as ReactMouseEvent,
    type ReactElement,
-@@ -79,7 +83,8 @@ import {
+@@ -79,7 +84,8 @@ import {
  import { isElectron } from "~/env";
  import type { DesktopPreviewOverlay } from "~/previewStateStore";
  import { linkedThreadTitle } from "~/linkedThreadSurface";
@@ -3752,7 +3768,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
  import { cn } from "~/lib/utils";
  import { issueStatePresentation } from "~/components/issue/issuePresentation";
  import { issueEnvironment } from "~/state/issues";
-@@ -126,6 +131,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
+@@ -126,6 +132,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
  import { observeResize } from "~/lib/observeResize";
  import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
  import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -3760,7 +3776,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
  
  export interface RightPanelTabsHandle {
    closeSelectedTabs: () => boolean;
-@@ -161,6 +167,8 @@ export interface RightPanelTabsProps {
+@@ -161,6 +168,8 @@ export interface RightPanelTabsProps {
    onOpenInMainView?: (
      surface: Extract<RightPanelSurface, { kind: "thread" | "linked-thread" }>,
    ) => void;
@@ -3769,15 +3785,16 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
    onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
    onCloseAllSurfaces: () => void;
-@@ -178,6 +186,7 @@ export interface RightPanelTabsProps {
+@@ -178,6 +187,8 @@ export interface RightPanelTabsProps {
    onAddDevice: () => void;
    /** Absent where side chats are not offered. */
    onAddSideChat?: (() => void) | undefined;
-+  onSplitWorkspaceBelow?: (() => void) | undefined;
++  onSplitDown?: (() => void) | undefined;
++  onSplitRight?: (() => void) | undefined;
    browserAvailable: boolean;
    terminalAvailable: boolean;
    diffAvailable: boolean;
-@@ -189,7 +198,13 @@ export interface RightPanelTabsProps {
+@@ -189,7 +200,13 @@ export interface RightPanelTabsProps {
    /** Overrides the default reason while side chats are available but cannot start. */
    sideChatDisabledReason?: string | null;
    pullRequestStatusSeeds?: Readonly<Record<string, PullRequestTabStatusSeed>>;
@@ -3792,7 +3809,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
  }
  
  export interface PullRequestTabStatus {
-@@ -244,6 +259,9 @@ const SURFACE_UNAVAILABLE_HINTS = {
+@@ -244,6 +261,9 @@ const SURFACE_UNAVAILABLE_HINTS = {
  } as const;
  
  type TabContextMenuAction =
@@ -3802,7 +3819,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    | "open-in-main-view"
    | "rename"
    | "copy-path"
-@@ -303,13 +321,13 @@ type SurfaceShortcutEvent = Pick<
+@@ -303,13 +323,13 @@ type SurfaceShortcutEvent = Pick<
    Partial<Pick<KeyboardEvent, "code" | "getModifierState">>;
  
  export function surfaceShortcutActionForKey<
@@ -3818,7 +3835,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    );
  }
  
-@@ -349,8 +367,8 @@ function SurfaceMenuItem(props: {
+@@ -349,8 +369,8 @@ function SurfaceMenuItem(props: {
    return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
  }
  
@@ -3829,15 +3846,16 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    onAddBrowser: () => void;
    onAddBrowserInProfile: (profileId: string) => void;
    browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-@@ -362,6 +380,7 @@ function RightPanelEmptyState(props: {
+@@ -362,6 +382,8 @@ function RightPanelEmptyState(props: {
    onAddDevice: () => void;
    /** Absent where side chats are not offered. */
    onAddSideChat?: (() => void) | undefined;
-+  onSplitWorkspaceBelow?: (() => void) | undefined;
++  onSplitDown?: (() => void) | undefined;
++  onSplitRight?: (() => void) | undefined;
    browserAvailable: boolean;
    terminalAvailable: boolean;
    diffAvailable: boolean;
-@@ -371,10 +390,27 @@ function RightPanelEmptyState(props: {
+@@ -371,10 +393,27 @@ function RightPanelEmptyState(props: {
    deviceAvailable: boolean;
    sideChatAvailable: boolean;
    sideChatDisabledReason: string | null;
@@ -3866,7 +3884,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
  
    const actions = [
      {
-@@ -383,7 +419,7 @@ function RightPanelEmptyState(props: {
+@@ -383,7 +422,7 @@ function RightPanelEmptyState(props: {
        shortcut: "B",
        available: props.browserAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.browser),
@@ -3875,7 +3893,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      },
      {
        label: msg("Terminal"),
-@@ -391,7 +427,7 @@ function RightPanelEmptyState(props: {
+@@ -391,7 +430,7 @@ function RightPanelEmptyState(props: {
        shortcut: "T",
        available: props.terminalAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.terminal),
@@ -3884,7 +3902,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      },
      {
        label: msg("Files"),
-@@ -399,7 +435,7 @@ function RightPanelEmptyState(props: {
+@@ -399,7 +438,7 @@ function RightPanelEmptyState(props: {
        shortcut: "F",
        available: props.filesAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
@@ -3893,7 +3911,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      },
      {
        label: msg("Diff"),
-@@ -407,7 +443,7 @@ function RightPanelEmptyState(props: {
+@@ -407,7 +446,7 @@ function RightPanelEmptyState(props: {
        shortcut: "D",
        available: props.diffAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.diff),
@@ -3902,7 +3920,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      },
      {
        label: msg("Pull request"),
-@@ -415,7 +451,7 @@ function RightPanelEmptyState(props: {
+@@ -415,7 +454,7 @@ function RightPanelEmptyState(props: {
        shortcut: "P",
        available: props.pullRequestAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequest),
@@ -3911,7 +3929,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      },
      {
        label: msg("Linked items"),
-@@ -423,7 +459,7 @@ function RightPanelEmptyState(props: {
+@@ -423,7 +462,7 @@ function RightPanelEmptyState(props: {
        shortcut: "L",
        available: props.pullRequestsAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequests),
@@ -3920,7 +3938,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      },
      {
        label: msg("Device"),
-@@ -432,7 +468,7 @@ function RightPanelEmptyState(props: {
+@@ -432,7 +471,7 @@ function RightPanelEmptyState(props: {
        shortcut: "M",
        available: props.deviceAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
@@ -3929,7 +3947,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      },
      ...(props.onAddSideChat
        ? [
-@@ -444,7 +480,18 @@ function RightPanelEmptyState(props: {
+@@ -444,7 +483,29 @@ function RightPanelEmptyState(props: {
              available: props.sideChatAvailable && !props.sideChatDisabledReason,
              disabledReason:
                props.sideChatDisabledReason ?? messages(SURFACE_UNAVAILABLE_HINTS.sideChat),
@@ -3938,18 +3956,29 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
 +          },
 +        ]
 +      : []),
-+    ...(props.onSplitWorkspaceBelow
++    ...(props.onSplitDown
 +      ? [
 +          {
-+            label: msg("Split workspace below"),
++            label: msg("Split down"),
 +            icon: PanelBottomIcon,
 +            shortcut: null,
 +            available: true as const,
-+            onClick: opened(props.onSplitWorkspaceBelow),
++            onClick: opened(props.onSplitDown),
++          },
++        ]
++      : []),
++    ...(props.onSplitRight
++      ? [
++          {
++            label: msg("Split right"),
++            icon: PanelRightIcon,
++            shortcut: null,
++            available: true as const,
++            onClick: opened(props.onSplitRight),
            },
          ]
        : []),
-@@ -457,7 +504,7 @@ function RightPanelEmptyState(props: {
+@@ -457,7 +518,7 @@ function RightPanelEmptyState(props: {
      availableActions.length === 0 ? -1 : Math.min(highlight, availableActions.length - 1);
  
    const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
@@ -3958,7 +3987,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      const action = surfaceShortcutActionForKey(availableActions, event);
      if (!action) return;
      if (document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
-@@ -469,14 +516,24 @@ function RightPanelEmptyState(props: {
+@@ -469,14 +530,24 @@ function RightPanelEmptyState(props: {
    });
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
    useEffect(() => {
@@ -3984,7 +4013,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      if (event.key === "ArrowDown" || event.key === "ArrowRight") {
        event.preventDefault();
        setHighlight((highlightIndex + 1) % availableActions.length);
-@@ -507,30 +564,46 @@ function RightPanelEmptyState(props: {
+@@ -507,30 +578,46 @@ function RightPanelEmptyState(props: {
      const Icon = action.icon;
      return (
        <span className="relative inline-flex shrink-0">
@@ -4028,7 +4057,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
 +      <div
 +        className={
 +          inPopover
-+            ? cn("max-w-full p-1", props.onSplitWorkspaceBelow ? "w-56" : "w-48")
++            ? cn("max-w-full p-1", props.onSplitDown || props.onSplitRight ? "w-56" : "w-48")
 +            : "w-full max-w-xs py-6"
 +        }
 +      >
@@ -4041,7 +4070,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
            {actions.map((action) =>
              action.available ? (
                <div
-@@ -547,8 +620,10 @@ function RightPanelEmptyState(props: {
+@@ -547,8 +634,10 @@ function RightPanelEmptyState(props: {
                    type="button"
                    onClick={action.onClick}
                    className={cn(
@@ -4054,7 +4083,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                    )}
                  >
                    {actionIcon(action, "size-4")}
-@@ -560,7 +635,7 @@ function RightPanelEmptyState(props: {
+@@ -560,7 +649,7 @@ function RightPanelEmptyState(props: {
                    >
                      {messages(action.label)}
                    </span>
@@ -4063,7 +4092,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                  </button>
                  {action.label === "Browser" && props.browserProfiles.length > 1 ? (
                    <Menu>
-@@ -580,7 +655,7 @@ function RightPanelEmptyState(props: {
+@@ -580,7 +669,7 @@ function RightPanelEmptyState(props: {
                        {props.browserProfiles.map((profile) => (
                          <MenuItem
                            key={profile.id}
@@ -4072,7 +4101,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                          >
                            <span className="min-w-0 truncate">{profile.name}</span>
                          </MenuItem>
-@@ -597,11 +672,15 @@ function RightPanelEmptyState(props: {
+@@ -597,11 +686,15 @@ function RightPanelEmptyState(props: {
                    <div
                      tabIndex={0}
                      aria-disabled="true"
@@ -4090,7 +4119,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                    </div>
                  }
                />
-@@ -613,7 +692,56 @@ function RightPanelEmptyState(props: {
+@@ -613,7 +706,56 @@ function RightPanelEmptyState(props: {
    );
  }
  
@@ -4148,7 +4177,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    surface: RightPanelSurface,
    sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
    terminalLabelsById: ReadonlyMap<string, string>,
-@@ -948,6 +1076,7 @@ function SortableTabList(props: {
+@@ -948,6 +1090,7 @@ function SortableTabList(props: {
    selectedIds: readonly string[];
    onClearSelection: () => void;
    onMove: RightPanelTabsProps["onMoveSurfaces"];
@@ -4156,7 +4185,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    children: ReactNode;
  }) {
    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-@@ -965,6 +1094,13 @@ function SortableTabList(props: {
+@@ -965,6 +1108,13 @@ function SortableTabList(props: {
      surfaceIds.findIndex((id) => id === selectedIds[0]),
      selectedIds.length,
    );
@@ -4170,7 +4199,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    const handleDragEnd = ({ active, over }: DragEndEvent) => {
      if (!mounted.current || !over) return;
      const activeId = String(active.id);
-@@ -1008,6 +1144,10 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
+@@ -1008,6 +1158,10 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
  function RightPanelTab(
    props: RightPanelTabHandlers & {
      surface: RightPanelSurface;
@@ -4181,7 +4210,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
      dragDisabled: boolean;
      active: boolean;
      selected: boolean;
-@@ -1023,7 +1163,7 @@ function RightPanelTab(
+@@ -1023,7 +1177,7 @@ function RightPanelTab(
      pullRequestStatusSeed: PullRequestTabStatusSeed | undefined;
      renaming: boolean;
      canRename: boolean;
@@ -4190,7 +4219,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    },
  ) {
    const gt = useGT();
-@@ -1039,13 +1179,29 @@ function RightPanelTab(
+@@ -1039,13 +1193,29 @@ function RightPanelTab(
      onStartRename,
      onFinishRename,
    } = props;
@@ -4222,7 +4251,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
    useLayoutEffect(() => {
      if (groupTranslation === undefined) return;
-@@ -1058,17 +1214,6 @@ function RightPanelTab(
+@@ -1058,17 +1228,6 @@ function RightPanelTab(
        strip.style.removeProperty("--selected-tab-drag-transform");
      };
    }, [groupTranslation, tabListRef]);
@@ -4240,7 +4269,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    const sideChatState = sideChatTabState(sideChatShell);
    const content = (
      <>
-@@ -1143,6 +1288,7 @@ function RightPanelTab(
+@@ -1143,6 +1302,7 @@ function RightPanelTab(
                  }
                }}
                className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
@@ -4248,7 +4277,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                aria-pressed={props.active || props.selected}
                aria-label={
                  sideChatState === null
-@@ -1171,6 +1317,7 @@ function RightPanelTab(
+@@ -1171,6 +1331,7 @@ function RightPanelTab(
    );
    return (
      <div
@@ -4256,7 +4285,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
        data-active-tab={props.active}
        data-selected-tab={props.selected || undefined}
        onClick={(event) => {
-@@ -1182,10 +1329,10 @@ function RightPanelTab(
+@@ -1182,10 +1343,10 @@ function RightPanelTab(
        onContextMenu={(event) => onContextMenu(event, surface)}
        {...listeners}
        ref={setNodeRef}
@@ -4269,7 +4298,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
          props.active
            ? "bg-accent text-foreground"
            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-@@ -1194,7 +1341,8 @@ function RightPanelTab(
+@@ -1194,7 +1355,8 @@ function RightPanelTab(
          props.selected &&
            !isDragging &&
            "in-data-dragging-selection:relative in-data-dragging-selection:z-10 in-data-dragging-selection:transform-(--selected-tab-drag-transform)! in-data-dragging-selection:transition-none!",
@@ -4279,7 +4308,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
        )}
      >
        {content}
-@@ -1205,8 +1353,71 @@ function RightPanelTab(
+@@ -1205,8 +1367,71 @@ function RightPanelTab(
  export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    const gt = useGT();
    const messages = useMessages();
@@ -4351,7 +4380,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    const browserProfiles = useBrowserDefaults().profiles;
    const { resolvedTheme } = useTheme();
    const tabListRef = useRef<HTMLDivElement>(null);
-@@ -1242,6 +1453,29 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1242,6 +1467,29 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      : [];
    const selectedIds = selectedSurfaces.map((surface) => surface.id);
    const clearSelection = useStableCallback(() => setSelection(null));
@@ -4381,13 +4410,14 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    useImperativeHandle(ref, () => ({
      closeSelectedTabs: () => {
        if (!hasSelection) return false;
-@@ -1350,17 +1584,27 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1350,17 +1598,28 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
          ]
        : []),
    ] as const;
 -  const canAddSurface = addSurfaceActions.some((action) => action.available);
 +  const canAddSurface =
-+    props.onSplitWorkspaceBelow !== undefined ||
++    props.onSplitDown !== undefined ||
++    props.onSplitRight !== undefined ||
 +    addSurfaceActions.some((action) => action.available);
  
    if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
@@ -4412,7 +4442,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
        }) !== "rightPanel.new"
      )
        return;
-@@ -1375,7 +1619,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1375,7 +1634,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    // Forwarded from a focused browser page. Focusing the trigger here would let ChatView's
    // window-focus handler see a plain button and refocus the composer, closing the menu.
    const onMenuAction = useEffectEvent((action: string) => {
@@ -4426,7 +4456,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
    });
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
    useEffect(() => {
-@@ -1408,7 +1657,23 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1408,7 +1672,23 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      if (surfaceIndex < 0) return;
  
      const items: ContextMenuItem<TabContextMenuAction>[] = [];
@@ -4434,10 +4464,10 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
 +    const showMoveToPane = props.onMoveToPane !== undefined && props.placement !== undefined;
 +    if (showMoveToPane) {
 +      if (props.placement !== "main") {
-+        items.push({ id: "move-to-main", label: gt`Move to main pane` });
++        items.push({ id: "move-to-main", label: gt`Move to main panel` });
 +      }
 +      if (props.placement !== "bottom") {
-+        items.push({ id: "move-to-bottom", label: gt`Move to lower pane` });
++        items.push({ id: "move-to-bottom", label: gt`Move to bottom panel` });
 +      }
 +      if (props.placement !== "sidebar") {
 +        items.push({ id: "move-to-sidebar", label: gt`Move to side panel` });
@@ -4451,7 +4481,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
        items.push({ id: "open-in-main-view", label: gt`Open in main view` });
      }
      if (surface.kind === "device" && props.onRenameDevice)
-@@ -1463,6 +1728,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1463,6 +1743,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
        contextMenuSourceOf(event),
      );
      switch (action) {
@@ -4467,7 +4497,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
        case "open-in-main-view":
          if (surface.kind === "thread" || surface.kind === "linked-thread") {
            props.onOpenInMainView?.(surface);
-@@ -1588,55 +1862,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1588,55 +1877,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      };
    };
  
@@ -4550,7 +4580,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
              data-drag-region-clipped-no-drag={
                ownsDesktopTitleBar && tabScrollState.hasOverflow ? "" : undefined
              }
-@@ -1648,13 +1913,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1648,13 +1928,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                clearSelection();
              }}
            >
@@ -4576,7 +4606,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                >
                  {props.surfaces.map((surface) => {
                    const previewTabId = previewTabIdOf(surface, props.previewSessions);
-@@ -1667,6 +1943,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1667,6 +1958,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                      <RightPanelTab
                        key={surface.id}
                        surface={surface}
@@ -4590,7 +4620,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                        dragDisabled={!props.onMoveSurfaces || renamingDevice === surface.id}
                        active={surface.id === props.activeSurfaceId}
                        selected={selectedIds.includes(surface.id)}
-@@ -1691,7 +1974,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1691,7 +1989,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                        pullRequestStatusSeed={props.pullRequestStatusSeeds?.[surface.id]}
                        renaming={renamingDevice === surface.id}
                        canRename={props.onRenameDevice !== undefined}
@@ -4599,7 +4629,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                        onActivate={onActivateTab}
                        onClose={onCloseTab}
                        onAuxClick={onTabAuxClick}
-@@ -1702,7 +1985,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1702,7 +2000,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                    );
                  })}
                </SortableTabList>
@@ -4619,7 +4649,7 @@ index cee04e2fa70b90be9c1600b9f86f37b2350d90fe..0d5b7f11027329f913df33a6b2d09e00
                  <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
                    <MenuTrigger
                      ref={addSurfaceTriggerRef}
-@@ -1838,34 +2132,77 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1838,34 +2147,77 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
            />
          ) : null}
        </div>
@@ -8042,7 +8072,7 @@ index 14a57bb70a771e9501d8261dbae1fe34ac41ee97..941788acc61abbbdffb3f973fe6a5a60
  
    return {
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 4836c0e90dc3030bc4dd8f8dd560334aa2bc8bab..5d83195b1f518737b030b4441701355e4e6ff6a9 100644
+index 4836c0e90dc3030bc4dd8f8dd560334aa2bc8bab..bfba38c95c34ba20661bace01adc66aff2380051 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
 @@ -22919,7 +22919,6 @@
@@ -8053,30 +8083,31 @@ index 4836c0e90dc3030bc4dd8f8dd560334aa2bc8bab..5d83195b1f518737b030b4441701355e
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -23151,5 +23150,20 @@
+@@ -23151,5 +23150,21 @@
    "aba29e77e52bca46": "Löschen",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "Aktiven Tab in Hauptbereich verschieben",
-+  "110e99ddb2b577a6": "Aktiven Tab in unteren Bereich verschieben",
++  "57ad6798e8fddd8a": "Aktiven Tab ins Hauptpanel verschieben",
++  "3ec50d8ad65a6b40": "Aktiven Tab ins untere Panel verschieben",
 +  "283ff4c864151fec": "Aktiven Tab in Seitenbereich verschieben",
-+  "4c24d6d81b927c16": "In Hauptbereich verschieben",
++  "8e9597fe7a040ae4": "Ins Hauptpanel verschieben",
 +  "59bfd3ac51b46785": "In Seitenbereich verschieben"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 668e49da01920108ee4c596cff532cbdbc9b017c..27e938c6bf4f76bf0f3f0e74d30e7041bef6942f 100644
+index 668e49da01920108ee4c596cff532cbdbc9b017c..05fd134e28af33284e4b9a4b4cfd97508ddf0265 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
 @@ -22559,7 +22559,6 @@
@@ -8087,30 +8118,31 @@ index 668e49da01920108ee4c596cff532cbdbc9b017c..27e938c6bf4f76bf0f3f0e74d30e7041
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -22790,5 +22789,20 @@
+@@ -22790,5 +22789,21 @@
    "aba29e77e52bca46": "Delete",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "Move active tab to main pane",
-+  "110e99ddb2b577a6": "Move active tab to lower pane",
++  "57ad6798e8fddd8a": "Move active tab to main panel",
++  "3ec50d8ad65a6b40": "Move active tab to bottom panel",
 +  "283ff4c864151fec": "Move active tab to side panel",
-+  "4c24d6d81b927c16": "Move to main pane",
++  "8e9597fe7a040ae4": "Move to main panel",
 +  "59bfd3ac51b46785": "Move to side panel"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index e31282832c3981a0534e737481e417a74f4f40b6..95d6760d710e260a39670a41568491a8da034b7b 100644
+index e31282832c3981a0534e737481e417a74f4f40b6..caa6495950fa3359f4518fbef6fc8d666799a3ac 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
 @@ -22849,7 +22849,6 @@
@@ -8121,30 +8153,31 @@ index e31282832c3981a0534e737481e417a74f4f40b6..95d6760d710e260a39670a41568491a8
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -23077,5 +23076,20 @@
+@@ -23077,5 +23076,21 @@
    "aba29e77e52bca46": "Eliminar",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "Mover pestaña activa al panel principal",
-+  "110e99ddb2b577a6": "Mover pestaña activa al panel inferior",
++  "57ad6798e8fddd8a": "Mover pestaña activa al panel principal",
++  "3ec50d8ad65a6b40": "Mover pestaña activa al panel inferior",
 +  "283ff4c864151fec": "Mover pestaña activa al panel lateral",
-+  "4c24d6d81b927c16": "Mover al panel principal",
++  "8e9597fe7a040ae4": "Mover al panel principal",
 +  "59bfd3ac51b46785": "Mover al panel lateral"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index b03a2089d82650af53ed92664a9181c388b198f6..a15c70e644e974673d19a3fcba4404d1069b56fc 100644
+index b03a2089d82650af53ed92664a9181c388b198f6..f3364b60d1d87148b6cf9a6189c9d74618b16660 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
 @@ -22955,7 +22955,6 @@
@@ -8155,30 +8188,31 @@ index b03a2089d82650af53ed92664a9181c388b198f6..a15c70e644e974673d19a3fcba4404d1
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -23188,5 +23187,20 @@
+@@ -23188,5 +23187,21 @@
    "aba29e77e52bca46": "Supprimer",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "Déplacer l’onglet actif vers le volet principal",
-+  "110e99ddb2b577a6": "Déplacer l’onglet actif vers le volet inférieur",
++  "57ad6798e8fddd8a": "Déplacer l’onglet actif vers le panneau principal",
++  "3ec50d8ad65a6b40": "Déplacer l’onglet actif vers le panneau inférieur",
 +  "283ff4c864151fec": "Déplacer l’onglet actif vers le panneau latéral",
-+  "4c24d6d81b927c16": "Déplacer vers le volet principal",
++  "8e9597fe7a040ae4": "Déplacer vers le panneau principal",
 +  "59bfd3ac51b46785": "Déplacer vers le panneau latéral"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 670ab66e778f0728459bc0475fdde7183d75a669..7c9480203f8aad9611454c5f707dddf56f701a84 100644
+index 670ab66e778f0728459bc0475fdde7183d75a669..19b645646a12c110abc56f52f0b85dc3fd7114f1 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
 @@ -21842,7 +21842,6 @@
@@ -8189,30 +8223,31 @@ index 670ab66e778f0728459bc0475fdde7183d75a669..7c9480203f8aad9611454c5f707dddf5
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -22074,5 +22073,20 @@
+@@ -22074,5 +22073,21 @@
    "aba29e77e52bca46": "削除",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "アクティブなタブをメインペインに移動",
-+  "110e99ddb2b577a6": "アクティブなタブを下部ペインに移動",
++  "57ad6798e8fddd8a": "アクティブなタブをメインパネルに移動",
++  "3ec50d8ad65a6b40": "アクティブなタブを下部パネルに移動",
 +  "283ff4c864151fec": "アクティブなタブをサイドパネルに移動",
-+  "4c24d6d81b927c16": "メインペインに移動",
++  "8e9597fe7a040ae4": "メインパネルに移動",
 +  "59bfd3ac51b46785": "サイドパネルに移動"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 787e30b4c481038c207b37a4101109c952107115..5cf59e5bde2413f15a2fee0dad7bee6c8efe330c 100644
+index 787e30b4c481038c207b37a4101109c952107115..e3aa11fb2fb594813d45aaea8c315e144acb58d1 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
 @@ -21674,7 +21674,6 @@
@@ -8223,30 +8258,31 @@ index 787e30b4c481038c207b37a4101109c952107115..5cf59e5bde2413f15a2fee0dad7bee6c
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -21906,5 +21905,20 @@
+@@ -21906,5 +21905,21 @@
    "aba29e77e52bca46": "삭제",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "활성 탭을 기본 창으로 이동",
-+  "110e99ddb2b577a6": "활성 탭을 하단 창으로 이동",
++  "57ad6798e8fddd8a": "활성 탭을 기본 패널로 이동",
++  "3ec50d8ad65a6b40": "활성 탭을 하단 패널로 이동",
 +  "283ff4c864151fec": "활성 탭을 사이드 패널로 이동",
-+  "4c24d6d81b927c16": "기본 창으로 이동",
++  "8e9597fe7a040ae4": "기본 패널로 이동",
 +  "59bfd3ac51b46785": "사이드 패널로 이동"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index e50c9952a94df3d4c0fcf35810315cddbb8a5bd8..90beeaf977c29f6bf60876112b4feb78957d74c8 100644
+index e50c9952a94df3d4c0fcf35810315cddbb8a5bd8..26d97139f6504ccef4eea25a63beffdc5bc81a22 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
 @@ -24485,7 +24485,6 @@
@@ -8257,30 +8293,31 @@ index e50c9952a94df3d4c0fcf35810315cddbb8a5bd8..90beeaf977c29f6bf60876112b4feb78
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -24717,5 +24716,20 @@
+@@ -24717,5 +24716,21 @@
    "aba29e77e52bca46": "Usuń",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "Przenieś aktywną kartę do głównego panelu",
-+  "110e99ddb2b577a6": "Przenieś aktywną kartę do dolnego panelu",
++  "57ad6798e8fddd8a": "Przenieś aktywną kartę do głównego panelu",
++  "3ec50d8ad65a6b40": "Przenieś aktywną kartę do dolnego panelu",
 +  "283ff4c864151fec": "Przenieś aktywną kartę do panelu bocznego",
-+  "4c24d6d81b927c16": "Przenieś do głównego panelu",
++  "8e9597fe7a040ae4": "Przenieś do głównego panelu",
 +  "59bfd3ac51b46785": "Przenieś do panelu bocznego"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 5006457efd9a58f08c91c6d7b1e3c30f0de07fa0..60190f2b1def9cc69d6f0793da65500da70a4b6b 100644
+index 5006457efd9a58f08c91c6d7b1e3c30f0de07fa0..e5d332349aac2724f414d0d972869c5ac2cc9b67 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
 @@ -22856,7 +22856,6 @@
@@ -8291,30 +8328,31 @@ index 5006457efd9a58f08c91c6d7b1e3c30f0de07fa0..60190f2b1def9cc69d6f0793da65500d
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -23093,5 +23092,20 @@
+@@ -23093,5 +23092,21 @@
    "aba29e77e52bca46": "Excluir",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "Mover guia ativa para o painel principal",
-+  "110e99ddb2b577a6": "Mover guia ativa para o painel inferior",
++  "57ad6798e8fddd8a": "Mover guia ativa para o painel principal",
++  "3ec50d8ad65a6b40": "Mover guia ativa para o painel inferior",
 +  "283ff4c864151fec": "Mover guia ativa para o painel lateral",
-+  "4c24d6d81b927c16": "Mover para o painel principal",
++  "8e9597fe7a040ae4": "Mover para o painel principal",
 +  "59bfd3ac51b46785": "Mover para o painel lateral"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 3e930e9a8061a93efd12c92756d39eecb1565599..5b3ef9050564e5694d478f64264019be62d842a5 100644
+index 3e930e9a8061a93efd12c92756d39eecb1565599..043d1e518098b4bd6146932d27ab35f03c909d0c 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
 @@ -24320,7 +24320,6 @@
@@ -8325,30 +8363,31 @@ index 3e930e9a8061a93efd12c92756d39eecb1565599..5b3ef9050564e5694d478f64264019be
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -24556,5 +24555,20 @@
+@@ -24556,5 +24555,21 @@
    "aba29e77e52bca46": "Удалить",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "Переместить активную вкладку на основную панель",
-+  "110e99ddb2b577a6": "Переместить активную вкладку на нижнюю панель",
++  "57ad6798e8fddd8a": "Переместить активную вкладку на основную панель",
++  "3ec50d8ad65a6b40": "Переместить активную вкладку на нижнюю панель",
 +  "283ff4c864151fec": "Переместить активную вкладку на боковую панель",
-+  "4c24d6d81b927c16": "Переместить на основную панель",
++  "8e9597fe7a040ae4": "Переместить на основную панель",
 +  "59bfd3ac51b46785": "Переместить на боковую панель"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 8a6cdce46e700407f3664a4a326629078f228613..5bf664b2c0f0c7d13ce1a4c1464cd852da024616 100644
+index 8a6cdce46e700407f3664a4a326629078f228613..a03d194e020f08f64eb5399153c75ff331c50018 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
 @@ -22699,7 +22699,6 @@
@@ -8359,30 +8398,31 @@ index 8a6cdce46e700407f3664a4a326629078f228613..5bf664b2c0f0c7d13ce1a4c1464cd852
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -22926,5 +22925,20 @@
+@@ -22926,5 +22925,21 @@
    "aba29e77e52bca46": "Ta bort",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "Flytta aktiv flik till huvudpanelen",
-+  "110e99ddb2b577a6": "Flytta aktiv flik till nedre panelen",
++  "57ad6798e8fddd8a": "Flytta aktiv flik till huvudpanelen",
++  "3ec50d8ad65a6b40": "Flytta aktiv flik till nedre panelen",
 +  "283ff4c864151fec": "Flytta aktiv flik till sidopanelen",
-+  "4c24d6d81b927c16": "Flytta till huvudpanelen",
++  "8e9597fe7a040ae4": "Flytta till huvudpanelen",
 +  "59bfd3ac51b46785": "Flytta till sidopanelen"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 238b15dd6b279fcc13601345f5b23441002661ff..b45bac3375cba1aca920d6a9e6f2a81d963247e7 100644
+index 238b15dd6b279fcc13601345f5b23441002661ff..6647959c24768f870d1f6d6032c76e0b390ce0a0 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
 @@ -21291,7 +21291,6 @@
@@ -8393,26 +8433,27 @@ index 238b15dd6b279fcc13601345f5b23441002661ff..b45bac3375cba1aca920d6a9e6f2a81d
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -21513,5 +21512,20 @@
+@@ -21513,5 +21512,21 @@
    "aba29e77e52bca46": "删除",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
 -  "dda0b75fc5854fda": "Delete"
 +  "dda0b75fc5854fda": "Delete",
-+  "fa3c8b0f038cef27": "Move to lower pane",
-+  "173a2f284bca56ae": "Split workspace below",
-+  "5991df0a19c0945b": "Resize lower pane",
-+  "5e78d2422f5979b4": "Lower workspace pane",
-+  "daab2db0dcbe6764": "Close lower pane",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "53bdab274d4436c8": "Split down",
++  "d51abfdfc9026b8f": "Split right",
++  "16c5b11fb88f3133": "Resize bottom panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "0f597232871fa53d": "Close bottom panel",
 +  "a5f92717eb78d3cb": "Tabs: Next Tab",
 +  "4cbc68822cd4c780": "Tabs: Previous Tab",
 +  "7c1ce6f361046cfb": "Tabs: Return to Thread",
 +  "0ba53fc190d8fde5": "Open Pull Requests",
 +  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
-+  "03046f350348fba9": "将活动标签页移至主窗格",
-+  "110e99ddb2b577a6": "将活动标签页移至下方窗格",
++  "57ad6798e8fddd8a": "将活动标签页移至主面板",
++  "3ec50d8ad65a6b40": "将活动标签页移至下方面板",
 +  "283ff4c864151fec": "将活动标签页移至侧边面板",
-+  "4c24d6d81b927c16": "移至主窗格",
++  "8e9597fe7a040ae4": "移至主面板",
 +  "59bfd3ac51b46785": "移至侧边面板"
  }
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
@@ -10895,7 +10936,7 @@ index 13224842b67669904cea776953be7724cc956028..83728b1f23de839183ec6f7f677c0120
  export async function emitThreadEvent(
    threadId: ThreadId,
 diff --git a/docs/user/appearance.md b/docs/user/appearance.md
-index 78008d40e11e21da4a0597d94a7a25ea4192d6a7..deb579b5ee81c4645fca7f99321bf821486ef490 100644
+index 78008d40e11e21da4a0597d94a7a25ea4192d6a7..fb18f8f696555ebab4588cfb71a8798e90a5fe0e 100644
 --- a/docs/user/appearance.md
 +++ b/docs/user/appearance.md
 @@ -14,6 +14,16 @@ Customize T3 Code's theme, light/dark appearance, math rendering, motion, and cu
@@ -10906,17 +10947,17 @@ index 78008d40e11e21da4a0597d94a7a25ea4192d6a7..deb579b5ee81c4645fca7f99321bf821
 +
 +On web and desktop, each thread has three tab strips for views such as Files, Diff, Browser, and Terminal:
 +
-+- **Main pane**: click **+** next to the thread title to open a full-width tab. Click the thread title to return to the conversation; the thread keeps its draft and scroll position.
-+- **Lower pane**: open **+** next to the thread title and select **Split workspace below**, or move a tab to the lower pane. Closing the last tab in the lower pane collapses it automatically.
-+- **Side panel**: click the right sidebar button to open views beside the thread.
++- **Main panel**: click **+** next to the thread title to open a full-width tab. Click the thread title to return to the conversation; the thread keeps its draft and scroll position.
++- **Bottom panel**: open **+** next to the thread title and select **Split down**, or move a tab to the bottom panel. Closing the last tab in the bottom panel collapses it automatically.
++- **Side panel**: open **+** next to the thread title and select **Split right**, or click the right sidebar button, to open views beside the thread.
 +
-+Links clicked inside a pane open as tabs in that same pane (moving an existing tab there instead of duplicating it). Drag tabs between visible tab strips, or right-click a tab (or use the command palette) to move it to the main pane, lower pane, or side panel. To close a view, hover over its tab and click **×**.
++Links clicked inside a panel open as tabs in that same panel (moving an existing tab there instead of duplicating it). Drag tabs between visible tab strips, or right-click a tab (or use the command palette) to move it to the main panel, bottom panel, or side panel. To close a view, hover over its tab and click **×**.
 +
  ## Math
  
  Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in messages and Markdown previews on web, desktop, and mobile.
 diff --git a/docs/user/keybindings.md b/docs/user/keybindings.md
-index bdd50b9e4524ad549b21598045f98c1993ba9767..4f169f539ff626926a8b7f288806bbc7cdaa7820 100644
+index bdd50b9e4524ad549b21598045f98c1993ba9767..0dea7ae7eed4271f4ad9f81f86650f6cb4ab4087 100644
 --- a/docs/user/keybindings.md
 +++ b/docs/user/keybindings.md
 @@ -40,6 +40,18 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
@@ -10925,11 +10966,11 @@ index bdd50b9e4524ad549b21598045f98c1993ba9767..4f169f539ff626926a8b7f288806bbc7
  
 +## Workspace tabs
 +
-+Use `Ctrl+Tab` and `Ctrl+Shift+Tab` to cycle through tabs in the focused pane (main pane, lower
-+split pane, or side panel). The main strip includes the thread in that cycle. Press `mod+1` to
-+return to the thread from any pane. Press `mod+2` through `mod+9` to select the first through
-+eighth surface tab in the focused pane, and `mod+shift+t` to reopen the last closed tab in its
-+original pane.
++Use `Ctrl+Tab` and `Ctrl+Shift+Tab` to cycle through tabs in the focused panel (main panel, bottom
++panel, or side panel). The main strip includes the thread in that cycle. Press `mod+1` to return
++to the thread from any panel. Press `mod+2` through `mod+9` to select the first through eighth
++surface tab in the focused panel, and `mod+shift+t` to reopen the last closed tab in its original
++panel.
 +
 +Press `mod+l` to open Pull Requests. Inside a browser preview, that shortcut
 +focuses the URL field. In an ordinary browser window, the browser may reserve

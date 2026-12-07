@@ -12,17 +12,17 @@ Create, rename, move, and delete files and folders from the Files panel. When yo
 
 ![Creating a nested file in light mode, then renaming it in dark mode](patches/01_file-operations/preview.webp)
 
-### [Give Each Workspace Pane Its Own Tabs](patches/02_tabs/README.md)
+### [Give Each Workspace Panel Its Own Tabs](patches/02_tabs/README.md)
 
-Open thread views, such as Files, Terminal, Diff, and Browser, as workspace tabs. The main view, the lower split pane, and the side panel each keep their own tabs. Choose **Split workspace below** from the main tab bar’s **+** menu to keep a terminal or file visible under the chat.
+Open thread views, such as Files, Terminal, Diff, and Browser, as workspace tabs. The main panel, the bottom panel, and the side panel each keep their own tabs. To open another panel, choose **Split down** or **Split right** from the **+** menu in the main tab bar.
 
-A link, file, diff, pull request, or browser page opens in the pane where you click it. If it is already open in another pane, it moves to that pane. To move a tab yourself, drag it to another pane’s tab bar, or use **Move to** in the tab’s menu or the command palette.
+A link, file, diff, pull request, or browser page opens in the panel where you click it. If it is already open in another panel, it moves to that panel. To move a tab yourself, drag it to another panel’s tab bar, or use **Move to** in the tab’s menu or the command palette.
 
-Side chats and subagents follow **Settings → Chat → Open subagents and side chats in**. With **Main view**, they open as a tab in the main pane.
+Side chats and subagents follow **Settings → Chat → Open subagents and side chats in**. With **Main view**, they open as a tab in the main panel.
 
-![Dragging a file tab from the main pane to the lower pane, then a terminal tab into the side panel, in light mode](patches/02_tabs/preview.webp)
+![Dragging a file tab from the main panel to the bottom panel, then a terminal tab into the side panel, in light mode](patches/02_tabs/preview.webp)
 
-![The main pane, the lower pane, and the side panel, each with its own tabs, in the Ocean dark theme](patches/02_tabs/panes-dark.webp)
+![The main panel, the bottom panel, and the side panel, each with its own tabs, in the Ocean dark theme](patches/02_tabs/panes-dark.webp)
 
 ### [Show Lucide Project Icons on Mobile](patches/03_mobile-icons/README.md)
 
