@@ -1,281 +1,18 @@
-diff --git a/apps/mobile/src/components/ProjectFavicon.test.tsx b/apps/mobile/src/components/ProjectFavicon.test.tsx
-index ec2ef0fc707b4331a20fc672181f9a0af79063db..1a441b684e3372a42f499194951a45b5707b3ac8 100644
---- a/apps/mobile/src/components/ProjectFavicon.test.tsx
-+++ b/apps/mobile/src/components/ProjectFavicon.test.tsx
-@@ -21,10 +21,15 @@ vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => (
- vi.mock("../state/assets", async () => {
-   const { Atom } = await import("effect/reactivity");
-   const url = Atom.make<string | null>("https://example.test/favicon.png");
-+  const svg = Atom.make<string | null>("data:image/svg+xml;base64,PHN2Zy8+");
-   const missing = Atom.make<string | null>(null);
-   return {
--    projectFaviconUrlAtom: (target: { readonly cwd: string }) =>
--      target.cwd === "/repo-without-icon" ? missing : url,
-+    projectFaviconUrlAtom: (target: { readonly cwd: string; icon?: { name: string } }) => {
-+      if (target.icon) {
-+        return target.icon.name === "rocket" ? svg : missing;
-+      }
-+      return target.cwd === "/repo-without-icon" ? missing : url;
-+    },
-   };
- });
- 
-@@ -86,3 +91,31 @@ it("shows the next project's icon when a group's own project has none", async ()
-     await act(async () => root.unmount());
-   }
- });
-+
-+it("renders a downloaded Lucide icon and keeps a colored monogram when it is unavailable", async () => {
-+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-+  const container = document.createElement("div");
-+  const root = createRoot(container);
-+  const environmentId = EnvironmentId.make("env-1");
-+  const renderIcon = (name: string) =>
-+    act(async () =>
-+      root.render(
-+        <ProjectFavicon
-+          environmentId={environmentId}
-+          projectTitle="Sample Project"
-+          workspaceRoot="/repo"
-+          projectIcon={{ kind: "lucide", name, color: "purple" }}
-+        />,
-+      ),
-+    );
-+  try {
-+    await renderIcon("rocket");
-+    expect(container.querySelector("img")).not.toBeNull();
-+    expect(container.textContent).toBe("");
-+    await renderIcon("unknown-icon");
-+    expect(container.querySelector("img")).toBeNull();
-+    expect(container.textContent).toBe("SP");
-+  } finally {
-+    await act(async () => root.unmount());
-+  }
-+});
-diff --git a/apps/mobile/src/components/ProjectFavicon.tsx b/apps/mobile/src/components/ProjectFavicon.tsx
-index d7f789a3e8e4e800b5fb72ba0096d85afd190737..493656378774d7eb324d423bf6a8d0586e721cba 100644
---- a/apps/mobile/src/components/ProjectFavicon.tsx
-+++ b/apps/mobile/src/components/ProjectFavicon.tsx
-@@ -47,15 +47,16 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
-   readonly fallbackProjects?: ReadonlyArray<ProjectFaviconSource>;
- }) {
-   const size = props.size ?? 42;
--  const symbol = resolveProjectIconSymbol(props.projectIcon);
-+  const icon = props.projectIcon?.kind === "lucide" ? props.projectIcon : undefined;
-   const glyph = resolveProjectIconGlyph(props.projectIcon, props.projectTitle);
-   const faviconUrl = useAtomValue(
--    props.workspaceRoot == null || glyph !== null
-+    props.workspaceRoot == null || (glyph !== null && icon === undefined)
-       ? EMPTY_FAVICON_URL
-       : projectFaviconUrlAtom({
-           environmentId: props.environmentId,
-           cwd: props.workspaceRoot,
-           faviconPath: props.faviconPath,
-+          icon,
-         }),
-   );
-   const renderableFaviconUrl = isProjectFaviconFallbackUrl(faviconUrl) ? null : faviconUrl;
-@@ -63,22 +64,16 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
-   const cacheKey =
-     renderableFaviconUrl && props.workspaceRoot
-       ? renderableFaviconUrl.startsWith("data:")
--        ? getProjectFaviconResourceKey(props.environmentId, props.workspaceRoot, props.faviconPath)
-+        ? getProjectFaviconResourceKey(
-+            props.environmentId,
-+            props.workspaceRoot,
-+            props.faviconPath,
-+            icon,
-+          )
-         : getProjectFaviconCacheKey(props.environmentId, props.workspaceRoot, renderableFaviconUrl)
-       : null;
- 
--  if (symbol !== null) {
--    return (
--      <SymbolView
--        name={symbol.name}
--        size={size}
--        tintColorClassName={projectIconColorClassNames(symbol.color).tint}
--        type="monochrome"
--      />
--    );
--  }
--
--  if (glyph !== null) {
-+  if (glyph !== null && icon === undefined) {
-     return <ProjectIconGlyphView glyph={glyph} size={size} />;
-   }
- 
-@@ -99,6 +94,8 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
-       cacheKey={cacheKey}
-       faviconUrl={renderableFaviconUrl}
-       open={props.open}
-+      fallbackGlyph={glyph}
-+      fallbackSymbol={resolveProjectIconSymbol(icon)}
-       projectTitle={props.projectTitle}
-       size={size}
-     />
-@@ -183,6 +180,8 @@ function ProjectIconGlyphView(props: { readonly glyph: ProjectIconGlyph; readonl
- }
- 
- function ProjectFaviconImage(props: {
-+  readonly fallbackGlyph: ProjectIconGlyph | null;
-+  readonly fallbackSymbol: ReturnType<typeof resolveProjectIconSymbol>;
-   readonly cacheKey: string | null;
-   readonly faviconUrl: string | null;
-   readonly open?: boolean;
-@@ -216,7 +215,7 @@ function ProjectFaviconImage(props: {
-   );
- 
-   const showImage = faviconRequest !== null && status === "loaded";
--  const fallbackGlyph = showImage ? null : projectAutoMonogram(props.projectTitle);
-+  const fallbackGlyph = props.fallbackGlyph ?? projectAutoMonogram(props.projectTitle);
- 
-   return (
-     <View
-@@ -227,7 +226,14 @@ function ProjectFaviconImage(props: {
-         justifyContent: "center",
-       }}
-     >
--      {showImage ? null : fallbackGlyph ? (
-+      {showImage ? null : props.fallbackSymbol ? (
-+        <SymbolView
-+          name={props.fallbackSymbol.name}
-+          size={props.size}
-+          tintColorClassName={projectIconColorClassNames(props.fallbackSymbol.color).tint}
-+          type="monochrome"
-+        />
-+      ) : fallbackGlyph ? (
-         <ProjectIconGlyphView glyph={fallbackGlyph} size={props.size} />
-       ) : (
-         <SymbolView
-diff --git a/apps/mobile/src/lib/projectIcon.test.ts b/apps/mobile/src/lib/projectIcon.test.ts
-index 74105644a63be26e67b91d51aa1c0d1bda416986..32debcd1daeec5af589f60e91b4c1ad10c4e1e84 100644
---- a/apps/mobile/src/lib/projectIcon.test.ts
-+++ b/apps/mobile/src/lib/projectIcon.test.ts
-@@ -29,13 +29,19 @@ describe("resolveProjectChipIcon", () => {
-     expect(
-       resolveProjectChipIcon(project("t3code", { kind: "emoji", emoji: "🚀" }), null, favicon),
-     ).toEqual({ kind: "emoji", emoji: "🚀" });
--    expect(
--      resolveProjectChipIcon(
--        project("lucide proj", { kind: "lucide", name: "rocket", color: "emerald" }),
--        null,
--        favicon,
--      ),
--    ).toEqual({ kind: "monogram", text: "LP", color: "emerald" });
-+  });
-+
-+  it("uses a rendered Lucide icon before falling back to a colored monogram", () => {
-+    const lucide = project("lucide proj", { kind: "lucide", name: "rocket", color: "emerald" });
-+    expect(resolveProjectChipIcon(lucide, null, favicon)).toEqual({
-+      kind: "favicon",
-+      uri: "https://env.example/favicon.png",
-+    });
-+    expect(resolveProjectChipIcon(lucide, null, noFavicon)).toEqual({
-+      kind: "monogram",
-+      text: "LP",
-+      color: "emerald",
-+    });
-   });
- 
-   it("uses the favicon, then a monogram of the title", () => {
-diff --git a/apps/mobile/src/lib/projectIcon.ts b/apps/mobile/src/lib/projectIcon.ts
-index be6ef3dad1270ba2efcb34b97495206dddbca36c..bd53d207f9ba82504046ebe066eabf9299234a16 100644
---- a/apps/mobile/src/lib/projectIcon.ts
-+++ b/apps/mobile/src/lib/projectIcon.ts
-@@ -72,10 +72,10 @@ export function resolveProjectChipIcon(
- ): ProjectChipIcon | null {
-   if (!project || isScratchProject(project, scratchWorkspaceRoot)) return null;
-   const glyph = resolveProjectIconGlyph(project.projectIcon, project.title);
--  if (glyph) return glyph;
-+  if (glyph && project.projectIcon?.kind !== "lucide") return glyph;
-   const url = faviconUrl();
-   if (url && !isProjectFaviconFallbackUrl(url)) return { kind: "favicon", uri: url };
--  return projectAutoMonogram(project.title);
-+  return glyph ?? projectAutoMonogram(project.title);
- }
- 
- const PROJECT_ICON_COLOR_CLASSES: Record<
-diff --git a/apps/mobile/src/state/entities.ts b/apps/mobile/src/state/entities.ts
-index 3f84c7d53a05ec2c05f2625bbd9552f059acf1a3..785f29eee9413c0d208ce265e59a590d2ff231f1 100644
---- a/apps/mobile/src/state/entities.ts
-+++ b/apps/mobile/src/state/entities.ts
-@@ -26,11 +26,13 @@ import {
-   type ThreadLink,
- } from "@t3tools/shared/threadLinks";
- import { relabelThreadLinks } from "@t3tools/shared/threadLinksCopy";
-+import * as Effect from "effect/Effect";
- import * as Schema from "effect/Schema";
- import { AsyncResult, Atom } from "effect/reactivity";
- import { msg, useGT, useMessages } from "gt-react-native";
- 
- import { threadChipTargets } from "../lib/enrichedLinkPresentation";
-+import { downscaleProjectFavicon } from "../lib/projectFaviconDatabaseCache";
- import { resolveProjectChipIcon } from "../lib/projectIcon";
- import { projectGlyphImageAtom, projectGlyphKey } from "../native/ProjectChipIconImages";
- import { projectFaviconUrlAtom } from "./assets";
-@@ -105,6 +107,12 @@ const decodeThreadChipTargets = Schema.decodeUnknownSync(
-   ),
- );
- 
-+const lucideChipImageAtom = Atom.family((url: string) =>
-+  Atom.make(
-+    Effect.promise((signal) => downscaleProjectFavicon({ url }, signal).catch(() => null)),
-+  ).pipe(Atom.setIdleTTL(60 * 60_000)),
-+);
-+
- const threadProjectChipIconAtom = Atom.family((key: string) => {
-   const ref = scopeThreadRef(...decodeThreadKey(JSON.parse(key)));
-   return Atom.make((get): string | null => {
-@@ -131,16 +139,23 @@ const threadProjectChipIconAtom = Atom.family((key: string) => {
-     const icon = resolveProjectChipIcon(
-       project,
-       get(serverEnvironment.configValueAtom(ref.environmentId))?.scratchWorkspaceRoot,
--      () =>
--        project
--          ? get(
--              projectFaviconUrlAtom({
--                environmentId: ref.environmentId,
--                cwd: project.workspaceRoot,
--                faviconPath: project.faviconPath,
--              }),
--            )
--          : null,
-+      () => {
-+        if (!project) return null;
-+        const lucide = project.projectIcon?.kind === "lucide" ? project.projectIcon : undefined;
-+        const url = get(
-+          projectFaviconUrlAtom({
-+            environmentId: ref.environmentId,
-+            cwd: project.workspaceRoot,
-+            faviconPath: project.faviconPath,
-+            icon: lucide,
-+          }),
-+        );
-+        if (!lucide) return url;
-+        // Native thread-link chips decode bitmaps; the regular project icon view can use the SVG.
-+        return url?.startsWith("data:image/svg+xml;base64,")
-+          ? AsyncResult.getOrElse(get(lucideChipImageAtom(url)), () => null)
-+          : null;
-+      },
-     );
-     if (!icon) return null;
-     if (icon.kind === "favicon") return icon.uri;
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 2d825bf49c478541201efc98a6f63cbd51989f85..f455579c4957d08b16f6156ffb6179e74090bc27 100644
+index b92040550b90e84c64180dc4a44c86ac7f7420ba..02dc090654b8f86adceed264a0f571d6f9e1d368 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
-@@ -69,6 +69,8 @@
+@@ -73,6 +73,8 @@
      "node-pty": "^1.2.0-beta.15",
      "playwright-core": "1.64.1",
      "proper-lockfile": "4.1.2",
 +    "react": "catalog:",
 +    "react-dom": "catalog:",
      "saxes": "6.0.0",
-     "stream-chain": "^4.2.5",
-     "stream-json": "3.7.0",
+     "smol-toml": "1.9.1",
+     "speech-rule-engine": "4.1.5",
 diff --git a/apps/server/src/assets/AssetAccess.test.ts b/apps/server/src/assets/AssetAccess.test.ts
-index 5ed611a7a26471e5b6c26dea6ad18e2ea9970f61..1b8bcfa6654834acc3ee646a938f811325d76ab8 100644
+index 73afd7133c11835db195b33426ae10e92032f11e..0db6986473ca43224a4ee73feb4cd86d3bf60dda 100644
 --- a/apps/server/src/assets/AssetAccess.test.ts
 +++ b/apps/server/src/assets/AssetAccess.test.ts
 @@ -7,6 +7,7 @@ import {
@@ -286,31 +23,45 @@ index 5ed611a7a26471e5b6c26dea6ad18e2ea9970f61..1b8bcfa6654834acc3ee646a938f8113
    SOURCE_CONTROL_MEDIA_ASSET,
    ThreadId,
    TurnItemId,
-@@ -1896,6 +1897,30 @@ describe("AssetAccess", () => {
+@@ -1439,6 +1440,44 @@ describe("AssetAccess", () => {
        ).toEqual({ kind: "file", path: attachmentPath });
      }).pipe(Effect.provide(layerTest)),
    );
-+  it.effect("serves a signed Lucide SVG with a content-specific URL", () =>
++  it.effect("serves a signed Lucide PNG for project-favicon when projectLucideIcon is set", () =>
 +    Effect.gen(function* () {
++      const fileSystem = yield* FileSystem.FileSystem;
++      const root = yield* fileSystem.makeTempDirectoryScoped({
++        prefix: "t3-asset-lucide-favicon-",
++      });
 +      const icon = { kind: "lucide", name: "alarm-check", color: "blue" } as const;
 +      const issue = (selected: ProjectLucideIcon) =>
 +        issueAssetUrl({
-+          resource: { _tag: "project-lucide-icon", icon: selected },
++          resource: {
++            _tag: "project-favicon",
++            cwd: root,
++            path: `lucide/${selected.name}/${selected.color}.png`,
++          },
++          projectLucideIcon: selected,
 +        });
 +      const blue = yield* issue(icon);
 +      const red = yield* issue({ ...icon, color: "red" });
 +      const [token, fileName] = blue.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/");
++      expect(fileName).toMatch(/^lucide-[0-9a-f]{64}\.png$/);
 +      expect(red.relativeUrl.split("/").at(-1)).not.toBe(fileName);
-+      expect(yield* resolveAsset(token!, "other.svg")).toBeNull();
++      expect(yield* resolveAsset(token!, "other.png")).toBeNull();
 +
 +      const asset = yield* resolveAsset(token!, fileName!);
-+      expect(asset).toMatchObject({ kind: "bytes", mimeType: "image/svg+xml" });
-+      const svg = asset?.kind === "bytes" ? Buffer.from(asset.bytes).toString("utf8") : "";
-+      expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
-+      expect(svg).toContain('stroke="#3b82f6"');
-+      expect(svg).toContain("lucide-alarm-clock-check");
-+      const unknown = yield* Effect.flip(issue({ ...icon, name: "create-lucide-icon" }));
-+      expect(unknown._tag).toBe("AssetProjectFaviconNotFoundError");
++      expect(asset).toMatchObject({ kind: "bytes", mimeType: "image/png" });
++      const png = asset?.kind === "bytes" ? Buffer.from(asset.bytes) : Buffer.alloc(0);
++      expect(png.subarray(0, 8)).toEqual(
++        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
++      );
++      expect(png.readUInt32BE(16)).toBe(96);
++      expect(png.readUInt32BE(20)).toBe(96);
++      expect(png.byteLength).toBeLessThan(32 * 1024);
++
++      const unknown = yield* issue({ ...icon, name: "create-lucide-icon" });
++      expect(unknown.relativeUrl).toContain(PROJECT_FAVICON_FALLBACK_MARKER);
 +    }).pipe(Effect.provide(layerTest)),
 +  );
 +
@@ -318,7 +69,7 @@ index 5ed611a7a26471e5b6c26dea6ad18e2ea9970f61..1b8bcfa6654834acc3ee646a938f8113
      Effect.gen(function* () {
        const fileSystem = yield* FileSystem.FileSystem;
 diff --git a/apps/server/src/assets/AssetAccess.ts b/apps/server/src/assets/AssetAccess.ts
-index eebad814d6ee21837bbe67b9b216d4411951dc5e..abb730722781b7c8906cb301a72d81fdacfbc16c 100644
+index 0ddd47562b829da198b1c3cc76c7e151a3f78dad..e8acff67237d7ca1a50ce18bdaa2e69670d3d996 100644
 --- a/apps/server/src/assets/AssetAccess.ts
 +++ b/apps/server/src/assets/AssetAccess.ts
 @@ -18,6 +18,7 @@ import {
@@ -329,7 +80,7 @@ index eebad814d6ee21837bbe67b9b216d4411951dc5e..abb730722781b7c8906cb301a72d81fd
  } from "@t3tools/contracts";
  import {
    hostPreviewMimeTypeFromExtension,
-@@ -180,6 +181,13 @@ const AssetClaimsSchema = Schema.Union([
+@@ -181,6 +182,13 @@ const AssetClaimsSchema = Schema.Union([
      filePath: Schema.String,
      expiresAt: Schema.Number,
    }),
@@ -343,19 +94,19 @@ index eebad814d6ee21837bbe67b9b216d4411951dc5e..abb730722781b7c8906cb301a72d81fd
    Schema.Struct({
      version: Schema.Literal(1),
      kind: Schema.Literal("native-app-icon"),
-@@ -285,6 +293,19 @@ const readToolOutputImage = Effect.fn("AssetAccess.readToolOutputImage")(functio
+@@ -287,6 +295,19 @@ const readToolOutputImage = Effect.fn("AssetAccess.readToolOutputImage")(functio
      : { mimeType: image.mimeType, bytes: Buffer.from(image.data, "base64") };
  });
  
-+const renderProjectLucideIcon = (icon: ProjectLucideIcon) =>
++const renderProjectLucideIcon = (icon: ProjectLucideIcon, resource: AssetResource) =>
 +  Effect.tryPromise({
 +    try: async () => {
 +      const renderer = await import("../project/ProjectLucideIconImage.mjs");
-+      return renderer.renderProjectLucideIcon(icon);
++      return renderer.renderProjectLucideIconPng(icon);
 +    },
 +    catch: (cause) =>
 +      new AssetProjectFaviconInspectionError({
-+        resource: { _tag: "project-lucide-icon", icon },
++        resource,
 +        cause,
 +      }),
 +  });
@@ -363,36 +114,44 @@ index eebad814d6ee21837bbe67b9b216d4411951dc5e..abb730722781b7c8906cb301a72d81fd
  // Browsers cannot draw .icns; serve its embedded PNG.
  const projectFaviconAsset = Effect.fn("AssetAccess.projectFaviconAsset")(function* (
    filePath: string,
-@@ -802,6 +823,28 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
-       fileName = input.resource.fileName ?? path.basename(attachmentPath);
+@@ -647,6 +668,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
+   readonly resource: AssetResource;
+   readonly workspaceRoot?: string;
+   readonly projectFaviconPath?: string;
++  readonly projectLucideIcon?: ProjectLucideIcon;
+   /** Where a cloned project's checkout stands, while the clone tracker still knows it. */
+   readonly projectCheckout?: "pending" | "cloned";
+ }) {
+@@ -810,6 +832,28 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
        break;
      }
-+    case "project-lucide-icon": {
-+      const svg = yield* renderProjectLucideIcon(input.resource.icon);
-+      if (svg === null) {
-+        return yield* new AssetProjectFaviconNotFoundError({ resource: input.resource });
-+      }
-+      const digest = yield* Digest.Digest;
-+      const revision = yield* digest.digest(Digest.sha256, svg).pipe(
-+        Effect.map(Hex.encode),
-+        Effect.mapError(
-+          (cause) => new AssetProjectFaviconInspectionError({ resource: input.resource, cause }),
-+        ),
-+      );
-+      fileName = `lucide-${revision}.svg`;
-+      claims = {
-+        version: 1,
-+        kind: "project-lucide-icon",
-+        icon: input.resource.icon,
-+        fileName,
-+        expiresAt,
-+      };
-+      break;
-+    }
      case "project-favicon": {
++      if (input.projectLucideIcon) {
++        const png = yield* renderProjectLucideIcon(input.projectLucideIcon, input.resource);
++        if (png !== null) {
++          const digest = yield* Digest.Digest;
++          const revision = yield* digest.digest(Digest.sha256, png).pipe(
++            Effect.map(Hex.encode),
++            Effect.mapError(
++              (cause) =>
++                new AssetProjectFaviconInspectionError({ resource: input.resource, cause }),
++            ),
++          );
++          fileName = `lucide-${revision}.png`;
++          claims = {
++            version: 1,
++            kind: "project-lucide-icon",
++            icon: input.projectLucideIcon,
++            fileName,
++            expiresAt,
++          };
++          break;
++        }
++      }
        const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(input.resource.cwd).pipe(
          Effect.mapError(
-@@ -985,7 +1028,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
+           (cause) =>
+@@ -992,7 +1036,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
      }
    }
  
@@ -405,89 +164,1303 @@ index eebad814d6ee21837bbe67b9b216d4411951dc5e..abb730722781b7c8906cb301a72d81fd
      const issuedAt = yield* Clock.currentTimeMillis;
      expiresAt =
        (Math.floor(issuedAt / PROJECT_FAVICON_TOKEN_BUCKET_MS) + 2) *
-@@ -1123,6 +1170,17 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
+@@ -1147,6 +1195,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
      return file ? ({ kind: "file", path: background.path, file } satisfies ResolvedAsset) : null;
    }
  
 +  if (claims.kind === "project-lucide-icon") {
 +    if (relativePath !== claims.fileName) return null;
-+    const bytes = yield* renderProjectLucideIcon(claims.icon).pipe(
++    const bytes = yield* renderProjectLucideIcon(claims.icon, {
++      _tag: "project-favicon",
++      cwd: "lucide",
++    }).pipe(
 +      Effect.tapError((cause) => Effect.logError("Failed to render project Lucide icon.", cause)),
 +      Effect.orElseSucceed(() => null),
 +    );
-+    return bytes
-+      ? ({ kind: "bytes", bytes, mimeType: "image/svg+xml" } satisfies ResolvedAsset)
-+      : null;
++    return bytes ? ({ kind: "bytes", bytes, mimeType: "image/png" } satisfies ResolvedAsset) : null;
 +  }
 +
    if (claims.kind === "native-app-icon") {
      const nativeAppIconResolver = yield* NativeAppIconResolver.NativeAppIconResolver;
      const iconPath = yield* nativeAppIconResolver.resolve(claims.app);
+diff --git a/apps/server/src/orchestration-v2/http.ts b/apps/server/src/orchestration-v2/http.ts
+index c551dfb3a43fdd5544b6ef0f28175d3022a5ddf3..0f6960a964e3b1321b9d1555153adab0ee873f2f 100644
+--- a/apps/server/src/orchestration-v2/http.ts
++++ b/apps/server/src/orchestration-v2/http.ts
+@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer";
+ import * as Result from "effect/Result";
+ import * as Predicate from "effect/Predicate";
+ import * as Schema from "effect/Schema";
++import * as HttpServerRequest from "effect/http/HttpServerRequest";
+ import * as HttpServerResponse from "effect/http/HttpServerResponse";
+ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+ import { HttpApiSchemaError } from "effect/http-api/HttpApiError";
+@@ -29,6 +30,10 @@ import { traceLocalHandlerWork } from "../cloud/traceRelayRequest.ts";
+ import { matchesIfNoneMatch } from "../httpConditional.ts";
+ import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
+ import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
++import {
++  adaptProjectShellsForMobileClient,
++  isMobileAppUserAgent,
++} from "../project/MobileProjectIcon.ts";
+ import {
+   buildBoundedThreadProjection,
+   decodeThreadHistoryCursor,
+@@ -101,6 +106,7 @@ export const layer = HttpApiBuilder.group(
+         readonly omitOlderSettled: boolean;
+         readonly compactShell: boolean;
+         readonly compactIds: boolean;
++        readonly adaptMobileProjectIcons: boolean;
+       }) {
+         const { snapshot } = yield* loadSubscriberShellSnapshot({
+           sql,
+@@ -114,7 +120,10 @@ export const layer = HttpApiBuilder.group(
+           latestSequence: applicationEvents.latestApplicationSequence,
+           options,
+         });
+-        const projects = yield* enrichProjectShells(snapshot.projects);
++        const enriched = yield* enrichProjectShells(snapshot.projects);
++        const projects = options.adaptMobileProjectIcons
++          ? yield* adaptProjectShellsForMobileClient(enriched)
++          : enriched;
+         return {
+           ...snapshot,
+           projects,
+@@ -126,13 +135,16 @@ export const layer = HttpApiBuilder.group(
+     );
+ 
+     // A client that holds rows names their cursor; a small answer tells it to keep them.
+-    const answerShellSnapshot = Effect.fn("http.orchestration.answerShellSnapshot")((query: {
+-      readonly omitIdleSubagents?: string;
+-      readonly omitOlderSettled?: string;
+-      readonly resumeFrom?: string;
+-      readonly compactShell?: string;
+-      readonly compactIds?: string;
+-    }) => {
++    const answerShellSnapshot = Effect.fn("http.orchestration.answerShellSnapshot")((
++      query: {
++        readonly omitIdleSubagents?: string;
++        readonly omitOlderSettled?: string;
++        readonly resumeFrom?: string;
++        readonly compactShell?: string;
++        readonly compactIds?: string;
++      },
++      adaptMobileProjectIcons: boolean,
++    ) => {
+       const resumeFrom = query.resumeFrom === undefined ? Number.NaN : Number(query.resumeFrom);
+       return loadShellUnlessResumable({
+         events: applicationEvents,
+@@ -142,6 +154,7 @@ export const layer = HttpApiBuilder.group(
+           omitOlderSettled: query.omitOlderSettled === "1",
+           compactShell: query.compactShell === "1",
+           compactIds: query.compactIds === "1",
++          adaptMobileProjectIcons,
+         }),
+       });
+     });
+@@ -216,7 +229,9 @@ export const layer = HttpApiBuilder.group(
+         Effect.fn("environment.orchestration.shellSnapshot")(function* (args) {
+           yield* annotateEnvironmentRequest(args.endpoint.name);
+           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+-          return yield* answerShellSnapshot(args.query).pipe(
++          const request = yield* HttpServerRequest.HttpServerRequest;
++          const adaptMobileProjectIcons = isMobileAppUserAgent(request.headers["user-agent"]);
++          return yield* answerShellSnapshot(args.query, adaptMobileProjectIcons).pipe(
+             traceLocalHandlerWork,
+             Effect.catch((cause) =>
+               failEnvironmentInternal("orchestration_snapshot_failed", cause),
+diff --git a/apps/server/src/project/MobileProjectIcon.test.ts b/apps/server/src/project/MobileProjectIcon.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..840a4fcb29ae979cf981aa577ab86a87c56051d9
+--- /dev/null
++++ b/apps/server/src/project/MobileProjectIcon.test.ts
+@@ -0,0 +1,195 @@
++import * as NodeZlib from "node:zlib";
++import { describe, expect, it } from "@effect/vitest";
++import {
++  ProjectId,
++  type OrchestrationProjectShell,
++  type ProjectIconOverride,
++} from "@t3tools/contracts";
++import * as Effect from "effect/Effect";
++
++import {
++  adaptProjectShellForMobileClient,
++  adaptProjectShellsForMobileClient,
++  isMobileAppUserAgent,
++} from "./MobileProjectIcon.ts";
++import { hasProjectLucideIcon, renderProjectLucideIconPng } from "./ProjectLucideIconImage.mjs";
++
++const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
++
++function makeProjectShell(
++  projectIcon: ProjectIconOverride | null,
++  faviconPath: string | null = "favicon.ico",
++): OrchestrationProjectShell {
++  const now = "2026-01-01T00:00:00.000Z";
++  return {
++    id: ProjectId.make("project-1"),
++    title: "Sample Project",
++    workspaceRoot: "/tmp/sample-project",
++    defaultModelSelection: null,
++    scripts: [],
++    faviconPath,
++    projectIcon,
++    repositoryIdentity: null,
++    createdAt: now,
++    updatedAt: now,
++  };
++}
++
++function decodePngRgba(png: Buffer): { width: number; height: number; rgba: Buffer } {
++  expect(png.subarray(0, 8)).toEqual(PNG_SIGNATURE);
++  let offset = 8;
++  let width = 0;
++  let height = 0;
++  const idatChunks: Array<Buffer> = [];
++  while (offset + 12 <= png.length) {
++    const length = png.readUInt32BE(offset);
++    const type = png.toString("ascii", offset + 4, offset + 8);
++    const data = png.subarray(offset + 8, offset + 8 + length);
++    if (type === "IHDR") {
++      width = data.readUInt32BE(0);
++      height = data.readUInt32BE(4);
++      expect(data[8]).toBe(8);
++      expect(data[9]).toBe(6);
++    } else if (type === "IDAT") {
++      idatChunks.push(data);
++    } else if (type === "IEND") {
++      break;
++    }
++    offset += 12 + length;
++  }
++  const raw = NodeZlib.inflateSync(Buffer.concat(idatChunks));
++  const stride = width * 4;
++  const rgba = Buffer.alloc(width * height * 4);
++  for (let y = 0; y < height; y += 1) {
++    expect(raw[y * (stride + 1)]).toBe(0);
++    raw.copy(rgba, y * stride, y * (stride + 1) + 1, (y + 1) * (stride + 1));
++  }
++  return { width, height, rgba };
++}
++
++describe("isMobileAppUserAgent", () => {
++  it("matches native Android and iOS mobile app user agents", () => {
++    expect(isMobileAppUserAgent("okhttp/4.12.0")).toBe(true);
++    expect(isMobileAppUserAgent("T3Code/1.2.3 CFNetwork/1496.0.7 Darwin/23.5.0")).toBe(true);
++    expect(isMobileAppUserAgent("T3 Code Mobile")).toBe(true);
++  });
++
++  it("does not match web browsers, mobile browsers, desktop Electron, or missing headers", () => {
++    expect(
++      isMobileAppUserAgent(
++        "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
++      ),
++    ).toBe(false);
++    expect(
++      isMobileAppUserAgent(
++        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
++      ),
++    ).toBe(false);
++    expect(
++      isMobileAppUserAgent(
++        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) T3Code/0.1.0 Electron/36.3.2 Chrome/136.0.0.0 Safari/537.36",
++      ),
++    ).toBe(false);
++    expect(isMobileAppUserAgent("undici")).toBe(false);
++    expect(isMobileAppUserAgent(undefined)).toBe(false);
++  });
++});
++
++describe("adaptProjectShellsForMobileClient", () => {
++  it.effect("omits projectIcon and sets a cache-busting faviconPath for valid Lucide icons", () =>
++    Effect.gen(function* () {
++      const lucideProject = makeProjectShell({ kind: "lucide", name: "rocket", color: "blue" });
++      const scratchProject = makeProjectShell({
++        kind: "lucide",
++        name: "message-square-dashed",
++        color: "gray",
++      });
++      const unknownLucideProject = makeProjectShell({
++        kind: "lucide",
++        name: "not-a-real-icon",
++        color: "red",
++      });
++      const emojiProject = makeProjectShell({ kind: "emoji", emoji: "🚀" });
++      const monogramProject = makeProjectShell({
++        kind: "monogram",
++        text: "GC",
++        color: "green",
++      });
++      const plainProject = makeProjectShell(null, "brand.png");
++
++      const adapted = yield* adaptProjectShellsForMobileClient([
++        lucideProject,
++        scratchProject,
++        unknownLucideProject,
++        emojiProject,
++        monogramProject,
++        plainProject,
++      ]);
++
++      expect(adapted[0]?.projectIcon).toBeNull();
++      expect(adapted[0]?.faviconPath).toBe("lucide/rocket/blue.png");
++      expect(adapted[1]).toEqual(scratchProject);
++      expect(adapted[2]).toEqual(unknownLucideProject);
++      expect(adapted[3]).toEqual(emojiProject);
++      expect(adapted[4]).toEqual(monogramProject);
++      expect(adapted[5]).toEqual(plainProject);
++
++      const single = yield* adaptProjectShellForMobileClient(lucideProject);
++      expect(single.projectIcon).toBeNull();
++      expect(single.faviconPath).toBe("lucide/rocket/blue.png");
++    }),
++  );
++});
++
++describe("renderProjectLucideIconPng", () => {
++  it("renders valid transparent colored 96x96 RGBA PNGs and caches results", () => {
++    expect(hasProjectLucideIcon("rocket")).toBe(true);
++    expect(hasProjectLucideIcon("alarm-check")).toBe(true);
++    expect(hasProjectLucideIcon("create-lucide-icon")).toBe(false);
++
++    const blueRocket = renderProjectLucideIconPng({
++      kind: "lucide",
++      name: "rocket",
++      color: "blue",
++    });
++    expect(blueRocket).not.toBeNull();
++    expect(renderProjectLucideIconPng({ kind: "lucide", name: "rocket", color: "blue" })).toBe(
++      blueRocket,
++    );
++
++    const decoded = decodePngRgba(blueRocket!);
++    expect(decoded.width).toBe(96);
++    expect(decoded.height).toBe(96);
++    // Top-left corner pixel is transparent.
++    expect(decoded.rgba[3]).toBe(0);
++
++    let opaqueBluePixels = 0;
++    for (let i = 0; i < decoded.rgba.length; i += 4) {
++      if ((decoded.rgba[i + 3] ?? 0) > 128) {
++        expect(decoded.rgba[i]).toBe(0x3b);
++        expect(decoded.rgba[i + 1]).toBe(0x82);
++        expect(decoded.rgba[i + 2]).toBe(0xf6);
++        opaqueBluePixels += 1;
++      }
++    }
++    expect(opaqueBluePixels).toBeGreaterThan(200);
++
++    for (const name of ["alarm-check", "folder-code", "circle", "square", "sparkles", "terminal"]) {
++      const png = renderProjectLucideIconPng({ kind: "lucide", name, color: "purple" });
++      expect(png).not.toBeNull();
++      expect(png!.byteLength).toBeLessThan(32 * 1024);
++      const { width, height, rgba } = decodePngRgba(png!);
++      expect(width).toBe(96);
++      expect(height).toBe(96);
++      let visible = 0;
++      for (let i = 3; i < rgba.length; i += 4) {
++        if ((rgba[i] ?? 0) > 128) visible += 1;
++      }
++      expect(visible).toBeGreaterThan(100);
++    }
++
++    expect(
++      renderProjectLucideIconPng({ kind: "lucide", name: "create-lucide-icon", color: "blue" }),
++    ).toBeNull();
++  });
++});
+diff --git a/apps/server/src/project/MobileProjectIcon.ts b/apps/server/src/project/MobileProjectIcon.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e76de5e2253949b5c283f9693c43067228f58ea
+--- /dev/null
++++ b/apps/server/src/project/MobileProjectIcon.ts
+@@ -0,0 +1,79 @@
++import type {
++  OrchestrationProjectShell,
++  ProjectIconOverride,
++  ProjectLucideIcon,
++} from "@t3tools/contracts";
++import * as Effect from "effect/Effect";
++
++// Stock mobile renders these via native SF/Material symbols without fetching an asset.
++const NATIVE_MOBILE_SYMBOL_LUCIDE_NAMES = new Set(["message-square-dashed"]);
++
++type LucideImageModule = typeof import("./ProjectLucideIconImage.mjs");
++
++let lucideImageModulePromise: Promise<LucideImageModule> | undefined;
++
++function loadLucideImageModule(): Promise<LucideImageModule> {
++  lucideImageModulePromise ??= import("./ProjectLucideIconImage.mjs");
++  return lucideImageModulePromise;
++}
++
++export function isMobileAppUserAgent(userAgent: string | undefined): boolean {
++  if (!userAgent) return false;
++  if (/\b(?:Mozilla|Electron)\//i.test(userAgent)) return false;
++  return /\b(?:okhttp|CFNetwork|Darwin)\/|\bT3(?:\s+)?Code\s+Mobile\b/i.test(userAgent);
++}
++
++export function mobileLucideProjectIcon(
++  projectIcon: ProjectIconOverride | null | undefined,
++): ProjectLucideIcon | null {
++  if (projectIcon?.kind !== "lucide") return null;
++  if (NATIVE_MOBILE_SYMBOL_LUCIDE_NAMES.has(projectIcon.name)) return null;
++  return projectIcon;
++}
++
++function mobileLucideFaviconPath(icon: ProjectLucideIcon): string {
++  return `lucide/${icon.name}/${icon.color}.png`;
++}
++
++export const adaptProjectShellsForMobileClient = Effect.fn(
++  "MobileProjectIcon.adaptProjectShellsForMobileClient",
++)(function* (projects: ReadonlyArray<OrchestrationProjectShell>) {
++  if (!projects.some((project) => mobileLucideProjectIcon(project.projectIcon) !== null)) {
++    return projects;
++  }
++  const renderer = yield* Effect.tryPromise({
++    try: () => loadLucideImageModule(),
++    catch: () => null,
++  }).pipe(Effect.orElseSucceed(() => null));
++  if (renderer === null) return projects;
++  return projects.map((project) => {
++    const icon = mobileLucideProjectIcon(project.projectIcon);
++    if (icon === null || !renderer.hasProjectLucideIcon(icon.name)) {
++      return project;
++    }
++    return {
++      ...project,
++      projectIcon: null,
++      faviconPath: mobileLucideFaviconPath(icon),
++    };
++  });
++});
++
++export const adaptProjectShellForMobileClient = Effect.fn(
++  "MobileProjectIcon.adaptProjectShellForMobileClient",
++)(function* (project: OrchestrationProjectShell) {
++  const icon = mobileLucideProjectIcon(project.projectIcon);
++  if (icon === null) return project;
++  const renderer = yield* Effect.tryPromise({
++    try: () => loadLucideImageModule(),
++    catch: () => null,
++  }).pipe(Effect.orElseSucceed(() => null));
++  if (renderer === null || !renderer.hasProjectLucideIcon(icon.name)) {
++    return project;
++  }
++  return {
++    ...project,
++    projectIcon: null,
++    faviconPath: mobileLucideFaviconPath(icon),
++  };
++});
 diff --git a/apps/server/src/project/ProjectLucideIconImage.d.mts b/apps/server/src/project/ProjectLucideIconImage.d.mts
 new file mode 100644
-index 0000000000000000000000000000000000000000..e46e6353d836dbe90037fb821bac4a3f8878c21e
+index 0000000000000000000000000000000000000000..d8eaea9ebf334b499ba255385d82b214f69c9a7a
 --- /dev/null
 +++ b/apps/server/src/project/ProjectLucideIconImage.d.mts
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,5 @@
 +import type { ProjectLucideIcon } from "@t3tools/contracts";
 +
 +// Keep React's ambient DOM types outside the server's Node-only type environment.
-+export function renderProjectLucideIcon(icon: ProjectLucideIcon): Buffer | null;
++export function hasProjectLucideIcon(name: string): boolean;
++export function renderProjectLucideIconPng(icon: ProjectLucideIcon): Buffer | null;
 diff --git a/apps/server/src/project/ProjectLucideIconImage.mjs b/apps/server/src/project/ProjectLucideIconImage.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..bfcd37bda9a206213b449fc057e13f8132f61384
+index 0000000000000000000000000000000000000000..5cea7ef467000f2cac761791b01a47f52ad69aa1
 --- /dev/null
 +++ b/apps/server/src/project/ProjectLucideIconImage.mjs
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,634 @@
++import * as NodeZlib from "node:zlib";
 +import { lucideIconByName } from "@t3tools/shared/lucideIconByName";
 +import { createElement } from "react";
 +import { renderToStaticMarkup } from "react-dom/server";
 +
-+/** @satisfies {Record<import("@t3tools/contracts").ProjectIconColor, string>} */
-+const colors = {
-+  gray: "#6b7280",
-+  red: "#ef4444",
-+  orange: "#f97316",
-+  amber: "#f59e0b",
-+  yellow: "#eab308",
-+  lime: "#84cc16",
-+  green: "#22c55e",
-+  emerald: "#10b981",
-+  teal: "#14b8a6",
-+  cyan: "#06b6d4",
-+  sky: "#0ea5e9",
-+  blue: "#3b82f6",
-+  indigo: "#6366f1",
-+  violet: "#8b5cf6",
-+  purple: "#a855f7",
-+  fuchsia: "#d946ef",
-+  pink: "#ec4899",
-+  rose: "#f43f5e",
++const ICON_SIZE = 96;
++const VIEWBOX_SIZE = 24;
++const SCALE = ICON_SIZE / VIEWBOX_SIZE;
++const DEFAULT_STROKE_WIDTH = 2;
++const MAX_CACHE_ENTRIES = 256;
++
++/** @satisfies {Record<import("@t3tools/contracts").ProjectIconColor, readonly [number, number, number]>} */
++const COLORS_RGB = {
++  gray: [0x6b, 0x72, 0x80],
++  red: [0xef, 0x44, 0x44],
++  orange: [0xf9, 0x73, 0x16],
++  amber: [0xf5, 0x9e, 0x0b],
++  yellow: [0xea, 0xb3, 0x08],
++  lime: [0x84, 0xcc, 0x16],
++  green: [0x22, 0xc5, 0x5e],
++  emerald: [0x10, 0xb9, 0x81],
++  teal: [0x14, 0xb8, 0xa6],
++  cyan: [0x06, 0xb6, 0xd4],
++  sky: [0x0e, 0xa5, 0xe9],
++  blue: [0x3b, 0x82, 0xf6],
++  indigo: [0x63, 0x66, 0xf1],
++  violet: [0x8b, 0x5c, 0xf6],
++  purple: [0xa8, 0x55, 0xf7],
++  fuchsia: [0xd9, 0x46, 0xef],
++  pink: [0xec, 0x48, 0x99],
++  rose: [0xf4, 0x3f, 0x5e],
 +};
 +
-+/** @param {import("@t3tools/contracts").ProjectLucideIcon} icon */
-+export function renderProjectLucideIcon(icon) {
-+  const component = lucideIconByName(icon.name);
-+  return component
-+    ? Buffer.from(
-+        renderToStaticMarkup(createElement(component, { color: colors[icon.color], size: 96 })),
-+      )
-+    : null;
++/** @type {Map<string, Buffer>} */
++const pngCache = new Map();
++
++const CRC_TABLE = (() => {
++  const table = new Uint32Array(256);
++  for (let n = 0; n < 256; n += 1) {
++    let c = n;
++    for (let k = 0; k < 8; k += 1) {
++      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
++    }
++    table[n] = c >>> 0;
++  }
++  return table;
++})();
++
++/** @param {Uint8Array} bytes */
++function crc32(bytes) {
++  let c = 0xffffffff;
++  for (let i = 0; i < bytes.length; i += 1) {
++    c = (CRC_TABLE[(c ^ bytes[i]) & 0xff] ?? 0) ^ (c >>> 8);
++  }
++  return (c ^ 0xffffffff) >>> 0;
 +}
++
++/**
++ * @param {string} type
++ * @param {Uint8Array} data
++ */
++function pngChunk(type, data) {
++  const chunk = Buffer.allocUnsafe(12 + data.length);
++  chunk.writeUInt32BE(data.length, 0);
++  chunk.write(type, 4, 4, "ascii");
++  chunk.set(data, 8);
++  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + data.length)), 8 + data.length);
++  return chunk;
++}
++
++/**
++ * @param {number} width
++ * @param {number} height
++ * @param {Uint8Array} rgba
++ */
++function encodePngRgba(width, height, rgba) {
++  const stride = width * 4;
++  const raw = Buffer.allocUnsafe((stride + 1) * height);
++  for (let y = 0; y < height; y += 1) {
++    const rowOffset = y * (stride + 1);
++    raw[rowOffset] = 0;
++    raw.set(rgba.subarray(y * stride, (y + 1) * stride), rowOffset + 1);
++  }
++  const ihdr = Buffer.allocUnsafe(13);
++  ihdr.writeUInt32BE(width, 0);
++  ihdr.writeUInt32BE(height, 4);
++  ihdr[8] = 8; // 8-bit depth
++  ihdr[9] = 6; // RGBA
++  ihdr[10] = 0;
++  ihdr[11] = 0;
++  ihdr[12] = 0;
++  return Buffer.concat([
++    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
++    pngChunk("IHDR", ihdr),
++    pngChunk("IDAT", NodeZlib.deflateSync(raw, { level: 9 })),
++    pngChunk("IEND", Buffer.alloc(0)),
++  ]);
++}
++
++/**
++ * @param {string} attrString
++ * @returns {Record<string, string>}
++ */
++function parseAttributes(attrString) {
++  /** @type {Record<string, string>} */
++  const attrs = {};
++  const re = /([a-zA-Z_:][\w:.-]*)\s*=\s*"([^"]*)"/g;
++  let match;
++  while ((match = re.exec(attrString)) !== null) {
++    const key = match[1];
++    const value = match[2];
++    if (key !== undefined && value !== undefined) {
++      attrs[key] = value;
++    }
++  }
++  return attrs;
++}
++
++/** @param {string | undefined} value */
++function num(value, fallback = 0) {
++  if (value === undefined) return fallback;
++  const parsed = Number.parseFloat(value);
++  return Number.isFinite(parsed) ? parsed : fallback;
++}
++
++function addCubicSegments(segments, x0, y0, x1, y1, x2, y2, x3, y3) {
++  const steps = 16;
++  let px = x0;
++  let py = y0;
++  for (let i = 1; i <= steps; i += 1) {
++    const t = i / steps;
++    const u = 1 - t;
++    const nx = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3;
++    const ny = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
++    segments.push([px, py, nx, ny]);
++    px = nx;
++    py = ny;
++  }
++}
++
++function addQuadraticSegments(segments, x0, y0, x1, y1, x2, y2) {
++  const steps = 12;
++  let px = x0;
++  let py = y0;
++  for (let i = 1; i <= steps; i += 1) {
++    const t = i / steps;
++    const u = 1 - t;
++    const nx = u * u * x0 + 2 * u * t * x1 + t * t * x2;
++    const ny = u * u * y0 + 2 * u * t * y1 + t * t * y2;
++    segments.push([px, py, nx, ny]);
++    px = nx;
++    py = ny;
++  }
++}
++
++// W3C SVG 1.1 F.6.5-F.6.6 endpoint-to-center arc conversion.
++function addArcSegments(segments, x1, y1, rxIn, ryIn, phiDeg, largeArc, sweep, x2, y2) {
++  if (x1 === x2 && y1 === y2) return;
++  let rx = Math.abs(rxIn);
++  let ry = Math.abs(ryIn);
++  if (rx < 1e-6 || ry < 1e-6) {
++    segments.push([x1, y1, x2, y2]);
++    return;
++  }
++  const phi = (phiDeg * Math.PI) / 180;
++  const cosPhi = Math.cos(phi);
++  const sinPhi = Math.sin(phi);
++  const dx = (x1 - x2) / 2;
++  const dy = (y1 - y2) / 2;
++  const x1p = cosPhi * dx + sinPhi * dy;
++  const y1p = -sinPhi * dx + cosPhi * dy;
++  const rxSq = rx * rx;
++  const rySq = ry * ry;
++  const x1pSq = x1p * x1p;
++  const y1pSq = y1p * y1p;
++  const lambda = x1pSq / rxSq + y1pSq / rySq;
++  if (lambda > 1) {
++    const root = Math.sqrt(lambda);
++    rx *= root;
++    ry *= root;
++  }
++  const rx2 = rx * rx;
++  const ry2 = ry * ry;
++  const numTerm = Math.max(0, rx2 * ry2 - rx2 * y1pSq - ry2 * x1pSq);
++  const denTerm = rx2 * y1pSq + ry2 * x1pSq;
++  const coef = (largeArc === sweep ? -1 : 1) * Math.sqrt(denTerm > 0 ? numTerm / denTerm : 0);
++  const cxp = (coef * rx * y1p) / ry;
++  const cyp = (-coef * ry * x1p) / rx;
++  const cx = cosPhi * cxp - sinPhi * cyp + (x1 + x2) / 2;
++  const cy = sinPhi * cxp + cosPhi * cyp + (y1 + y2) / 2;
++
++  /**
++   * @param {number} ux
++   * @param {number} uy
++   * @param {number} vx
++   * @param {number} vy
++   */
++  const angle = (ux, uy, vx, vy) => {
++    const dot = ux * vx + uy * vy;
++    const len = Math.hypot(ux, uy) * Math.hypot(vx, vy);
++    const cos = len > 0 ? Math.max(-1, Math.min(1, dot / len)) : 1;
++    return (ux * vy - uy * vx < 0 ? -1 : 1) * Math.acos(cos);
++  };
++
++  const ux = (x1p - cxp) / rx;
++  const uy = (y1p - cyp) / ry;
++  const vx = (-x1p - cxp) / rx;
++  const vy = (-y1p - cyp) / ry;
++  const theta1 = angle(1, 0, ux, uy);
++  let deltaTheta = angle(ux, uy, vx, vy);
++  if (sweep === 0 && deltaTheta > 0) deltaTheta -= 2 * Math.PI;
++  if (sweep === 1 && deltaTheta < 0) deltaTheta += 2 * Math.PI;
++
++  const steps = Math.max(8, Math.ceil(Math.abs(deltaTheta) / (Math.PI / 16)));
++  let px = x1;
++  let py = y1;
++  for (let i = 1; i <= steps; i += 1) {
++    const theta = theta1 + (deltaTheta * i) / steps;
++    const cosT = Math.cos(theta);
++    const sinT = Math.sin(theta);
++    const nx = cx + cosPhi * rx * cosT - sinPhi * ry * sinT;
++    const ny = cy + sinPhi * rx * cosT + cosPhi * ry * sinT;
++    segments.push([px, py, nx, ny]);
++    px = nx;
++    py = ny;
++  }
++}
++
++/**
++ * @param {string} d
++ * @param {Array<[number, number, number, number]>} segments
++ */
++function parsePathData(d, segments) {
++  let index = 0;
++  const len = d.length;
++  const skipWs = () => {
++    while (index < len) {
++      const ch = d.charCodeAt(index);
++      if (ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 44) {
++        index += 1;
++      } else {
++        break;
++      }
++    }
++  };
++  const readNumber = () => {
++    skipWs();
++    const match = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(d.slice(index));
++    if (!match) return null;
++    index += match[0].length;
++    return Number.parseFloat(match[0]);
++  };
++  const readFlag = () => {
++    skipWs();
++    const ch = d[index];
++    if (ch !== "0" && ch !== "1") return null;
++    index += 1;
++    return ch === "1" ? 1 : 0;
++  };
++  const hasMoreNumbers = () => {
++    skipWs();
++    if (index >= len) return false;
++    const ch = d[index] ?? "";
++    return (ch >= "0" && ch <= "9") || ch === "+" || ch === "-" || ch === ".";
++  };
++
++  let cx = 0;
++  let cy = 0;
++  let sx = 0;
++  let sy = 0;
++  let lastCmd = "";
++  let lastCtrlX = 0;
++  let lastCtrlY = 0;
++
++  while (index < len) {
++    skipWs();
++    if (index >= len) break;
++    const ch = d[index];
++    if (ch === undefined) break;
++    let cmd = ch;
++    if ((ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z")) {
++      index += 1;
++    } else if (lastCmd !== "") {
++      cmd = lastCmd === "M" ? "L" : lastCmd === "m" ? "l" : lastCmd;
++    } else {
++      break;
++    }
++
++    const rel = cmd >= "a" && cmd <= "z";
++    const upper = cmd.toUpperCase();
++
++    if (upper === "Z") {
++      if (cx !== sx || cy !== sy) {
++        segments.push([cx, cy, sx, sy]);
++      }
++      cx = sx;
++      cy = sy;
++      lastCmd = cmd;
++      continue;
++    }
++
++    let isFirstPair = true;
++    while (isFirstPair || hasMoreNumbers()) {
++      if (upper === "M" || upper === "L") {
++        const x = readNumber();
++        const y = readNumber();
++        if (x === null || y === null) break;
++        const nx = rel ? cx + x : x;
++        const ny = rel ? cy + y : y;
++        if (upper === "M" && isFirstPair) {
++          sx = nx;
++          sy = ny;
++        } else {
++          segments.push([cx, cy, nx, ny]);
++        }
++        cx = nx;
++        cy = ny;
++        lastCmd = upper === "M" && !isFirstPair ? (rel ? "l" : "L") : cmd;
++        isFirstPair = false;
++      } else if (upper === "H") {
++        isFirstPair = false;
++        const x = readNumber();
++        if (x === null) break;
++        const nx = rel ? cx + x : x;
++        segments.push([cx, cy, nx, cy]);
++        cx = nx;
++        lastCmd = cmd;
++      } else if (upper === "V") {
++        isFirstPair = false;
++        const y = readNumber();
++        if (y === null) break;
++        const ny = rel ? cy + y : y;
++        segments.push([cx, cy, cx, ny]);
++        cy = ny;
++        lastCmd = cmd;
++      } else if (upper === "C") {
++        isFirstPair = false;
++        const x1 = readNumber();
++        const y1 = readNumber();
++        const x2 = readNumber();
++        const y2 = readNumber();
++        const x = readNumber();
++        const y = readNumber();
++        if (x1 === null || y1 === null || x2 === null || y2 === null || x === null || y === null) {
++          break;
++        }
++        const ax1 = rel ? cx + x1 : x1;
++        const ay1 = rel ? cy + y1 : y1;
++        const ax2 = rel ? cx + x2 : x2;
++        const ay2 = rel ? cy + y2 : y2;
++        const ax = rel ? cx + x : x;
++        const ay = rel ? cy + y : y;
++        addCubicSegments(segments, cx, cy, ax1, ay1, ax2, ay2, ax, ay);
++        lastCtrlX = ax2;
++        lastCtrlY = ay2;
++        cx = ax;
++        cy = ay;
++        lastCmd = cmd;
++      } else if (upper === "S") {
++        isFirstPair = false;
++        const x2 = readNumber();
++        const y2 = readNumber();
++        const x = readNumber();
++        const y = readNumber();
++        if (x2 === null || y2 === null || x === null || y === null) break;
++        const prevUpper = lastCmd.toUpperCase();
++        const ax1 = prevUpper === "C" || prevUpper === "S" ? 2 * cx - lastCtrlX : cx;
++        const ay1 = prevUpper === "C" || prevUpper === "S" ? 2 * cy - lastCtrlY : cy;
++        const ax2 = rel ? cx + x2 : x2;
++        const ay2 = rel ? cy + y2 : y2;
++        const ax = rel ? cx + x : x;
++        const ay = rel ? cy + y : y;
++        addCubicSegments(segments, cx, cy, ax1, ay1, ax2, ay2, ax, ay);
++        lastCtrlX = ax2;
++        lastCtrlY = ay2;
++        cx = ax;
++        cy = ay;
++        lastCmd = cmd;
++      } else if (upper === "Q") {
++        isFirstPair = false;
++        const x1 = readNumber();
++        const y1 = readNumber();
++        const x = readNumber();
++        const y = readNumber();
++        if (x1 === null || y1 === null || x === null || y === null) break;
++        const ax1 = rel ? cx + x1 : x1;
++        const ay1 = rel ? cy + y1 : y1;
++        const ax = rel ? cx + x : x;
++        const ay = rel ? cy + y : y;
++        addQuadraticSegments(segments, cx, cy, ax1, ay1, ax, ay);
++        lastCtrlX = ax1;
++        lastCtrlY = ay1;
++        cx = ax;
++        cy = ay;
++        lastCmd = cmd;
++      } else if (upper === "T") {
++        isFirstPair = false;
++        const x = readNumber();
++        const y = readNumber();
++        if (x === null || y === null) break;
++        const prevUpper = lastCmd.toUpperCase();
++        const ax1 = prevUpper === "Q" || prevUpper === "T" ? 2 * cx - lastCtrlX : cx;
++        const ay1 = prevUpper === "Q" || prevUpper === "T" ? 2 * cy - lastCtrlY : cy;
++        const ax = rel ? cx + x : x;
++        const ay = rel ? cy + y : y;
++        addQuadraticSegments(segments, cx, cy, ax1, ay1, ax, ay);
++        lastCtrlX = ax1;
++        lastCtrlY = ay1;
++        cx = ax;
++        cy = ay;
++        lastCmd = cmd;
++      } else if (upper === "A") {
++        isFirstPair = false;
++        const rx = readNumber();
++        const ry = readNumber();
++        const rot = readNumber();
++        const largeArc = readFlag();
++        const sweep = readFlag();
++        const x = readNumber();
++        const y = readNumber();
++        if (
++          rx === null ||
++          ry === null ||
++          rot === null ||
++          largeArc === null ||
++          sweep === null ||
++          x === null ||
++          y === null
++        ) {
++          break;
++        }
++        const ax = rel ? cx + x : x;
++        const ay = rel ? cy + y : y;
++        addArcSegments(segments, cx, cy, rx, ry, rot, largeArc, sweep, ax, ay);
++        cx = ax;
++        cy = ay;
++        lastCmd = cmd;
++      } else {
++        break;
++      }
++    }
++  }
++}
++
++/**
++ * @param {string} pointsAttr
++ * @param {boolean} closed
++ * @param {Array<[number, number, number, number]>} segments
++ */
++function addPolylineSegments(pointsAttr, closed, segments) {
++  const nums = pointsAttr.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g);
++  if (!nums || nums.length < 4) return;
++  const pts = [];
++  for (let i = 0; i + 1 < nums.length; i += 2) {
++    pts.push([Number.parseFloat(nums[i] ?? "0"), Number.parseFloat(nums[i + 1] ?? "0")]);
++  }
++  for (let i = 1; i < pts.length; i += 1) {
++    const a = pts[i - 1];
++    const b = pts[i];
++    if (a && b) segments.push([a[0] ?? 0, a[1] ?? 0, b[0] ?? 0, b[1] ?? 0]);
++  }
++  if (closed && pts.length > 2) {
++    const first = pts[0];
++    const last = pts[pts.length - 1];
++    if (first && last) segments.push([last[0] ?? 0, last[1] ?? 0, first[0] ?? 0, first[1] ?? 0]);
++  }
++}
++
++function addEllipseSegments(cx, cy, rx, ry, segments) {
++  if (rx <= 0 || ry <= 0) {
++    segments.push([cx, cy, cx, cy]);
++    return;
++  }
++  const steps = 36;
++  let px = cx + rx;
++  let py = cy;
++  for (let i = 1; i <= steps; i += 1) {
++    const theta = (2 * Math.PI * i) / steps;
++    const nx = cx + rx * Math.cos(theta);
++    const ny = cy + ry * Math.sin(theta);
++    segments.push([px, py, nx, ny]);
++    px = nx;
++    py = ny;
++  }
++}
++
++function addRectSegments(x, y, w, h, rxIn, ryIn, segments) {
++  if (w <= 0 || h <= 0) return;
++  let rx = rxIn;
++  let ry = ryIn;
++  if (rx <= 0 && ry > 0) rx = ry;
++  if (ry <= 0 && rx > 0) ry = rx;
++  rx = Math.min(Math.max(rx, 0), w / 2);
++  ry = Math.min(Math.max(ry, 0), h / 2);
++  if (rx === 0 && ry === 0) {
++    segments.push([x, y, x + w, y]);
++    segments.push([x + w, y, x + w, y + h]);
++    segments.push([x + w, y + h, x, y + h]);
++    segments.push([x, y + h, x, y]);
++    return;
++  }
++  segments.push([x + rx, y, x + w - rx, y]);
++  addArcSegments(segments, x + w - rx, y, rx, ry, 0, 0, 1, x + w, y + ry);
++  segments.push([x + w, y + ry, x + w, y + h - ry]);
++  addArcSegments(segments, x + w, y + h - ry, rx, ry, 0, 0, 1, x + w - rx, y + h);
++  segments.push([x + w - rx, y + h, x + rx, y + h]);
++  addArcSegments(segments, x + rx, y + h, rx, ry, 0, 0, 1, x, y + h - ry);
++  segments.push([x, y + h - ry, x, y + ry]);
++  addArcSegments(segments, x, y + ry, rx, ry, 0, 0, 1, x + rx, y);
++}
++
++/**
++ * @param {string} svg
++ * @returns {Array<[number, number, number, number]>}
++ */
++function extractSegments(svg) {
++  /** @type {Array<[number, number, number, number]>} */
++  const segments = [];
++  const elementRe = /<(path|circle|ellipse|rect|line|polyline|polygon)\b([^>]*)\/?>/g;
++  let match;
++  while ((match = elementRe.exec(svg)) !== null) {
++    const tag = match[1];
++    const attrs = parseAttributes(match[2] ?? "");
++    if (tag === "path" && attrs.d) {
++      parsePathData(attrs.d, segments);
++    } else if (tag === "circle") {
++      const r = num(attrs.r);
++      addEllipseSegments(num(attrs.cx), num(attrs.cy), r, r, segments);
++    } else if (tag === "ellipse") {
++      addEllipseSegments(num(attrs.cx), num(attrs.cy), num(attrs.rx), num(attrs.ry), segments);
++    } else if (tag === "rect") {
++      addRectSegments(
++        num(attrs.x),
++        num(attrs.y),
++        num(attrs.width),
++        num(attrs.height),
++        num(attrs.rx),
++        num(attrs.ry),
++        segments,
++      );
++    } else if (tag === "line") {
++      segments.push([num(attrs.x1), num(attrs.y1), num(attrs.x2), num(attrs.y2)]);
++    } else if (tag === "polyline" && attrs.points) {
++      addPolylineSegments(attrs.points, false, segments);
++    } else if (tag === "polygon" && attrs.points) {
++      addPolylineSegments(attrs.points, true, segments);
++    }
++  }
++  return segments;
++}
++
++/**
++ * @param {Array<[number, number, number, number]>} segments
++ * @param {readonly [number, number, number]} rgb
++ */
++function rasterizeSegmentsToPng(segments, rgb) {
++  const alpha = new Float32Array(ICON_SIZE * ICON_SIZE);
++  const radius = (DEFAULT_STROKE_WIDTH / 2) * SCALE;
++
++  for (const segment of segments) {
++    const ax = segment[0] * SCALE;
++    const ay = segment[1] * SCALE;
++    const bx = segment[2] * SCALE;
++    const by = segment[3] * SCALE;
++    const dx = bx - ax;
++    const dy = by - ay;
++    const lenSq = dx * dx + dy * dy;
++
++    const minX = Math.max(0, Math.floor(Math.min(ax, bx) - radius - 1));
++    const maxX = Math.min(ICON_SIZE - 1, Math.ceil(Math.max(ax, bx) + radius + 1));
++    const minY = Math.max(0, Math.floor(Math.min(ay, by) - radius - 1));
++    const maxY = Math.min(ICON_SIZE - 1, Math.ceil(Math.max(ay, by) + radius + 1));
++
++    for (let py = minY; py <= maxY; py += 1) {
++      const cy = py + 0.5;
++      const rowOffset = py * ICON_SIZE;
++      for (let px = minX; px <= maxX; px += 1) {
++        const cx = px + 0.5;
++        let t = 0;
++        if (lenSq > 1e-8) {
++          t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / lenSq));
++        }
++        const dist = Math.hypot(cx - (ax + t * dx), cy - (ay + t * dy));
++        const cov = radius + 0.5 - dist;
++        if (cov > 0) {
++          const clamped = cov >= 1 ? 1 : cov;
++          const idx = rowOffset + px;
++          if (clamped > (alpha[idx] ?? 0)) {
++            alpha[idx] = clamped;
++          }
++        }
++      }
++    }
++  }
++
++  const rgba = new Uint8Array(ICON_SIZE * ICON_SIZE * 4);
++  const [r, g, b] = rgb;
++  for (let i = 0; i < alpha.length; i += 1) {
++    const a = alpha[i] ?? 0;
++    if (a <= 0) continue;
++    const offset = i * 4;
++    rgba[offset] = r;
++    rgba[offset + 1] = g;
++    rgba[offset + 2] = b;
++    rgba[offset + 3] = Math.round(a * 255);
++  }
++  return encodePngRgba(ICON_SIZE, ICON_SIZE, rgba);
++}
++
++/** @param {string} name */
++export function hasProjectLucideIcon(name) {
++  return lucideIconByName(name) !== undefined;
++}
++
++/** @param {import("@t3tools/contracts").ProjectLucideIcon} icon */
++export function renderProjectLucideIconPng(icon) {
++  const cacheKey = `${icon.name}:${icon.color}`;
++  const cached = pngCache.get(cacheKey);
++  if (cached !== undefined) return cached;
++
++  const component = lucideIconByName(icon.name);
++  if (!component) return null;
++
++  const svg = renderToStaticMarkup(createElement(component, { size: VIEWBOX_SIZE }));
++  const segments = extractSegments(svg);
++  const png = rasterizeSegmentsToPng(segments, COLORS_RGB[icon.color]);
++
++  if (pngCache.size >= MAX_CACHE_ENTRIES) {
++    const oldest = pngCache.keys().next().value;
++    if (oldest !== undefined) pngCache.delete(oldest);
++  }
++  pngCache.set(cacheKey, png);
++  return png;
++}
+diff --git a/apps/server/src/ws.test.ts b/apps/server/src/ws.test.ts
+index d69aab1520f523db522f8bd7bb0947fdb9705c99..2bbff6f610cac28ad53d24ffe0a0a686eb9a8b3c 100644
+--- a/apps/server/src/ws.test.ts
++++ b/apps/server/src/ws.test.ts
+@@ -4371,6 +4371,81 @@ it.effect.each([
+     }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+ );
+ 
++it.effect(
++  "subscribeOrchestrationV2Shell adapts Lucide project icons only for mobile subscribers",
++  () =>
++    Effect.gen(function* () {
++      const now = "2026-01-01T00:00:00.000Z";
++      const project: OrchestrationProjectShell = {
++        id: ProjectId.make("project:lucide"),
++        title: "Lucide App",
++        workspaceRoot: "/tmp/lucide-app",
++        defaultModelSelection: null,
++        scripts: [],
++        faviconPath: "favicon.ico",
++        projectIcon: { kind: "lucide", name: "rocket", color: "blue" },
++        repositoryIdentity: null,
++        createdAt: now,
++        updatedAt: now,
++      };
++      const enrichmentPubSub = yield* PubSub.unbounded();
++      const provideServices = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
++        effect.pipe(
++          Effect.provideService(ThreadManagement.ThreadManagementService, {
++            listActiveShellIndex: () => Effect.succeed([]),
++            readShellSnapshot: () =>
++              Effect.succeed(
++                Effect.succeed({
++                  schemaVersion: 1,
++                  snapshotSequence: 0,
++                  threads: [],
++                  archivedThreads: [],
++                }),
++              ),
++            listActiveSubagentThreadIds: () => Effect.succeed([]),
++          } as unknown as ThreadManagement.ThreadManagementService["Service"]),
++          Effect.provideService(ProjectStore.ProjectStoreV2, {
++            listShells: () => Effect.succeed([project]),
++          } as unknown as ProjectStore.ProjectStoreV2["Service"]),
++          Effect.provideService(
++            ProjectService.ProjectService,
++            {} as ProjectService.ProjectService["Service"],
++          ),
++          Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
++            subscribeChanges: PubSub.subscribe(enrichmentPubSub),
++            getAvailable: () =>
++              Effect.succeed({
++                repositoryIdentity: null,
++                faviconPath: null,
++                repositoryIdentityResolved: false,
++              }),
++          } as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"]),
++        );
++
++      const loadFirstSnapshot = (adaptMobileProjectIcons: boolean) =>
++        Effect.gen(function* () {
++          const stream = yield* subscribeOrchestrationV2Shell({
++            requestCompletionMarker: true,
++            adaptMobileProjectIcons,
++          });
++          const items = yield* stream.pipe(
++            Stream.takeUntil((item) => item.kind === "synchronized"),
++            Stream.runCollect,
++          );
++          const snapshotItem = Array.from(items).find((item) => item.kind === "snapshot");
++          return snapshotItem?.kind === "snapshot" ? snapshotItem.snapshot.projects[0] : undefined;
++        });
++
++      const mobileProject = yield* provideServices(loadFirstSnapshot(true));
++      const webProject = yield* provideServices(loadFirstSnapshot(false));
++
++      assert.deepEqual(mobileProject?.projectIcon, null);
++      assert.strictEqual(mobileProject?.faviconPath, "lucide/rocket/blue.png");
++      assert.deepEqual(webProject?.projectIcon, { kind: "lucide", name: "rocket", color: "blue" });
++      assert.strictEqual(webProject?.faviconPath, "favicon.ico");
++    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
++);
++
+ const acpDriver = ProviderDriverKind.make("acpRegistry");
+ const acpInstanceId = ProviderInstanceId.make("acpRegistry_test");
+ const acpProjectId = ProjectId.make("project:acp");
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 15863f64b528f47db112a82c867abe66cc77fea5..a77f04b1b020dd63c479a1fd6b5a78f7e3e2e310 100644
+index c3c6edbe833d3cc28e3b727075623de9bfef0aef..2cf42cffd0d167524b6e6d8fd668aca2bd864f88 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -3458,6 +3458,7 @@ export const layerWsRpc = (
-             if (
-               input.resource._tag === "attachment" ||
-               input.resource._tag === "native-app-icon" ||
-+              input.resource._tag === "project-lucide-icon" ||
-               input.resource._tag === "environment-theme-background" ||
-               input.resource._tag === "tool-output-image" ||
-               input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
+@@ -221,6 +221,11 @@ import {
+ } from "./orchestration-v2/WireProjection.ts";
+ import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
+ import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
++import {
++  adaptProjectShellForMobileClient,
++  adaptProjectShellsForMobileClient,
++  mobileLucideProjectIcon,
++} from "./project/MobileProjectIcon.ts";
+ import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
+ import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
+ import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
+@@ -1672,6 +1677,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+     readonly compactShell?: boolean;
+     readonly compactIds?: boolean;
+     readonly acceptShellDeltas?: boolean;
++    readonly adaptMobileProjectIcons?: boolean;
+   }) {
+     const sql = yield* SqlClient.SqlClient;
+     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+@@ -1679,6 +1685,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+     const projects = yield* ProjectStore.ProjectStoreV2;
+     const projectService = yield* ProjectService.ProjectService;
+     const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
++    const adaptProjects = (shells: ReadonlyArray<OrchestrationProjectShell>) =>
++      input.adaptMobileProjectIcons === true
++        ? adaptProjectShellsForMobileClient(shells)
++        : Effect.succeed(shells);
++    const adaptProject = (shell: OrchestrationProjectShell) =>
++      input.adaptMobileProjectIcons === true
++        ? adaptProjectShellForMobileClient(shell)
++        : Effect.succeed(shell);
+     let subagentThreadIds = new Set<string>();
+     const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
+       shouldPublishShellApplicationEvent(stored, subagentThreadIds);
+@@ -1687,11 +1701,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+     const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
+       function* (snapshotSequence: number) {
+         const enriched = yield* enrichProjectShells(yield* projects.listShells());
++        const projected = yield* adaptProjects(enriched.projects);
+         return {
+           snapshot: {
+             schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
+             snapshotSequence,
+-            projects: enriched.projects,
++            projects: projected,
+             threads: [],
+             archivedThreads: [],
+           } as OrchestrationV2ShellSnapshot,
+@@ -1717,10 +1732,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+       });
+       subagentThreadIds = forSubscriber.subagentThreadIds;
+       const enriched = yield* enrichProjectShells(forSubscriber.snapshot.projects);
++      const projected = yield* adaptProjects(enriched.projects);
+       return {
+         snapshot: {
+           ...forSubscriber.snapshot,
+-          projects: enriched.projects,
++          projects: projected,
+         } as OrchestrationV2ShellSnapshot,
+         resolvedRepositoryIdentityRoots: enriched.resolvedRepositoryIdentityRoots,
+       };
+@@ -1736,18 +1752,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+         };
+       }
+       const project = yield* projectService.getShell(stored.aggregateId);
+-      return Option.match(project, {
+-        onNone: () => ({
++      if (Option.isNone(project)) {
++        return {
+           kind: "project.removed" as const,
+           sequence: stored.sequence,
+           projectId: stored.aggregateId,
+-        }),
+-        onSome: (value) => ({
+-          kind: "project.updated" as const,
+-          sequence: stored.sequence,
+-          project: value,
+-        }),
+-      });
++        };
++      }
++      return {
++        kind: "project.updated" as const,
++        sequence: stored.sequence,
++        project: yield* adaptProject(project.value),
++      };
+     });
+ 
+     const projectShellItems = Effect.fn("ws.orchestrationV2.projectShellItems")(function* (
+@@ -1820,12 +1836,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+             ]),
+           );
+           const snapshotSequence = yield* applicationEvents.latestApplicationSequence;
+-          const changedProjects = (yield* projects.listShells({
+-            workspaceRoots: [...identities.keys()],
+-          })).map((project) => ({
+-            ...project,
+-            repositoryIdentity: identities.get(project.workspaceRoot) ?? null,
+-          }));
++          const changedProjects = yield* adaptProjects(
++            (yield* projects.listShells({
++              workspaceRoots: [...identities.keys()],
++            })).map((project) => ({
++              ...project,
++              repositoryIdentity: identities.get(project.workspaceRoot) ?? null,
++            })),
++          );
+           return shellStreamItemFromEnrichmentRefresh({
+             snapshot: {
+               schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
+@@ -2046,6 +2064,7 @@ export const layerWsRpc = (
+       const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
+       const analytics = yield* AnalyticsService.AnalyticsService;
+       const originProps = clientAnalyticsProps;
++      const isMobileClient = clientAnalyticsProps.surface === "mobile";
+       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
+         const usage = commandFeatureUsage(command);
+         return Effect.all(
+@@ -2584,10 +2603,13 @@ export const layerWsRpc = (
+             latestSequence: applicationEvents.latestApplicationSequence,
+           });
+           const enriched = yield* enrichProjectShells(projects);
++          const shownProjects = isMobileClient
++            ? yield* adaptProjectShellsForMobileClient(enriched.projects)
++            : enriched.projects;
+           return {
+             schemaVersion: threads.schemaVersion,
+             snapshotSequence,
+-            projects: enriched.projects,
++            projects: shownProjects,
+             threads: threads.archivedThreads,
+             ...(input.compactShell === true ? { compactShell: true as const } : {}),
+             ...(input.compactIds === true ? { idTable: true as const } : {}),
+@@ -3128,7 +3150,12 @@ export const layerWsRpc = (
+             ),
+           ),
+         [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (input) =>
+-          Stream.unwrap(subscribeOrchestrationV2Shell(input)),
++          Stream.unwrap(
++            subscribeOrchestrationV2Shell({
++              ...input,
++              ...(isMobileClient ? { adaptMobileProjectIcons: true } : {}),
++            }),
++          ),
+         [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
+           Stream.unwrap(
+             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+@@ -4157,10 +4184,14 @@ export const layerWsRpc = (
+                   resource: input.resource,
+                 });
+               }
++              const projectLucideIcon = isMobileClient
++                ? mobileLucideProjectIcon(project.value.projectIcon)
++                : null;
+               // Clone projects precede their files; clients retry asset URLs after clone completion.
+               const clone = yield* projectCloneTracker.get(project.value.projectId);
+               return yield* issueAssetUrl({
+                 resource: input.resource,
++                ...(projectLucideIcon ? { projectLucideIcon } : {}),
+                 ...(project.value.faviconPath
+                   ? { projectFaviconPath: project.value.faviconPath }
+                   : {}),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 591988f593d3406cf603df0d000809a2179b61ea..d88a9191c4f16312caea744ee57d2784d56c7994 100644
+index 8c5c874f6a8e9b50395c46c5c4a085ad45c2fd86..b7420bdc9cf71e495bcf2dec37f7cb459bb0ef3c 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -76,7 +76,7 @@
@@ -532,224 +1505,6 @@ index 2b912415f07eff2fe63fb0ccbdbc0d95361fbbed..63203dab5b26f34ef9c1151d658f4108
 -  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 -}
 +export { lucideIconByName, lucideIconNames } from "@t3tools/shared/lucideIconByName";
-diff --git a/packages/client-runtime/src/projectFaviconCache.test.ts b/packages/client-runtime/src/projectFaviconCache.test.ts
-index dd03c314ecc4f0f9a46bee3b028dee1d3d62114e..2e691266be2d7dc0788e39702d8513ca051f3462 100644
---- a/packages/client-runtime/src/projectFaviconCache.test.ts
-+++ b/packages/client-runtime/src/projectFaviconCache.test.ts
-@@ -56,6 +56,21 @@ describe("persistent project favicon cache", () => {
-     expect(cache.peek({ ...target, environmentId: EnvironmentId.make("other") })).toBeNull();
-   });
- 
-+  it("restores a Lucide icon only for the matching name and color", async () => {
-+    const { cache, load, storage } = fixture();
-+    const icon = { kind: "lucide", name: "rocket", color: "blue" } as const;
-+    const lucide = { ...target, icon };
-+    await cache.resolve(lucide, url, signal());
-+    await cache.flush();
-+
-+    const offline = createProjectFaviconCache({ storage, load });
-+    await offline.hydrate();
-+    expect(offline.peek(lucide)).toBe(image);
-+    expect(offline.peek(target)).toBeNull();
-+    expect(offline.peek({ ...target, icon: { ...icon, color: "red" } })).toBeNull();
-+    expect(offline.peek({ ...target, icon: { ...icon, name: "alarm-clock" } })).toBeNull();
-+  });
-+
-   it.each([
-     {
-       scope: "one environment",
-diff --git a/packages/client-runtime/src/projectFaviconCache.ts b/packages/client-runtime/src/projectFaviconCache.ts
-index d779a27acebef887ea72cd1487f189eebe71ec5c..62a4d7700525fe033e5ccc9290030082a4b8605b 100644
---- a/packages/client-runtime/src/projectFaviconCache.ts
-+++ b/packages/client-runtime/src/projectFaviconCache.ts
-@@ -1,4 +1,4 @@
--import { EnvironmentId } from "@t3tools/contracts";
-+import { EnvironmentId, ProjectLucideIcon } from "@t3tools/contracts";
- import { mediaMimeType } from "@t3tools/shared/mediaPreview";
- import {
-   getProjectFaviconCacheKey,
-@@ -19,6 +19,7 @@ export interface ProjectFaviconTarget {
-   readonly environmentId: EnvironmentId;
-   readonly cwd: string;
-   readonly faviconPath?: string | null | undefined;
-+  readonly icon?: ProjectLucideIcon | undefined;
- }
- 
- const ImageDataUrl = Schema.String.check(
-@@ -31,6 +32,7 @@ const Entry = Schema.Struct({
-   environmentId: EnvironmentId,
-   cwd: Schema.String,
-   faviconPath: Schema.NullOr(Schema.String),
-+  icon: Schema.optional(ProjectLucideIcon),
-   revision: Schema.String,
-   dataUrl: ImageDataUrl,
- });
-@@ -39,7 +41,12 @@ const decodeEntry = Schema.decodeUnknownOption(Entry);
- const isImageDataUrl = Schema.is(ImageDataUrl);
- 
- function keyFor(target: ProjectFaviconTarget) {
--  return getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath);
-+  return getProjectFaviconResourceKey(
-+    target.environmentId,
-+    target.cwd,
-+    target.faviconPath,
-+    target.icon,
-+  );
- }
- 
- export interface ProjectFaviconStorage {
-@@ -205,6 +212,7 @@ export function createProjectFaviconCache(input: {
-           environmentId: target.environmentId,
-           cwd: target.cwd,
-           faviconPath: target.faviconPath || null,
-+          ...(target.icon ? { icon: target.icon } : {}),
-           revision,
-           dataUrl,
-         };
-diff --git a/packages/client-runtime/src/state/assets.test.ts b/packages/client-runtime/src/state/assets.test.ts
-index bb54bb9799afcf319103aef41ae100946b276f9f..2192a181e24d24956d0de443742573354e287a50 100644
---- a/packages/client-runtime/src/state/assets.test.ts
-+++ b/packages/client-runtime/src/state/assets.test.ts
-@@ -34,6 +34,32 @@ import {
- } from "./assets.ts";
- 
- describe("project favicon URL cache", () => {
-+  it("requests the selected Lucide asset and keys it separately from a file favicon", () => {
-+    const registry = AtomRegistry.make();
-+    const resources: AssetResource[] = [];
-+    const favicon = createProjectFaviconUrlAtomFamily({
-+      createUrl: ({ input }) => {
-+        resources.push(input.resource);
-+        return Atom.make(AsyncResult.initial<AssetCreateUrlResult, unknown>());
-+      },
-+      preparedConnection: () => Atom.make(Option.some({ httpBaseUrl: "https://remote.test" })),
-+    });
-+    const target = { environmentId: EnvironmentId.make("remote"), cwd: "/workspace" };
-+    const icon = { kind: "lucide", name: "rocket", color: "blue" } as const;
-+    try {
-+      expect(registry.get(favicon(target))).toBeNull();
-+      expect(registry.get(favicon({ ...target, icon }))).toBeNull();
-+      expect(registry.get(favicon({ ...target, icon: { ...icon, color: "red" } }))).toBeNull();
-+      expect(resources).toEqual([
-+        { _tag: "project-favicon", cwd: target.cwd },
-+        { _tag: "project-lucide-icon", icon },
-+        { _tag: "project-lucide-icon", icon: { ...icon, color: "red" } },
-+      ]);
-+    } finally {
-+      registry.dispose();
-+    }
-+  });
-+
-   it("does not reuse another environment, workspace, or selected icon's cached URL", () => {
-     const registry = AtomRegistry.make();
-     const result = Atom.make<AsyncResult.AsyncResult<AssetCreateUrlResult, unknown>>(
-diff --git a/packages/client-runtime/src/state/assets.ts b/packages/client-runtime/src/state/assets.ts
-index e0e511325cbb118a61c8c11fdf077fd8f3b39af5..c9d9c3ddca3be2be8760008cf69a7deec1fcba9a 100644
---- a/packages/client-runtime/src/state/assets.ts
-+++ b/packages/client-runtime/src/state/assets.ts
-@@ -5,6 +5,7 @@ import {
-   AssetResource,
-   EnvironmentId,
-   type ProjectCloneSnapshot,
-+  ProjectLucideIcon,
-   WS_METHODS,
- } from "@t3tools/contracts";
- import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
-@@ -345,29 +346,37 @@ export function createProjectFaviconUrlAtomFamily(input: {
-   ) => Atom.Atom<ReadonlyArray<ProjectCloneSnapshot>>;
- }) {
-   const decodeKey = Schema.decodeUnknownSync(
--    Schema.Tuple([EnvironmentId, Schema.String, Schema.NullOr(Schema.String)]),
-+    Schema.Tuple([
-+      EnvironmentId,
-+      Schema.String,
-+      Schema.NullOr(Schema.String),
-+      Schema.optional(ProjectLucideIcon),
-+    ]),
-   );
-   const projectClones = input.projectClones;
-   const family = Atom.family((key: string) => {
--    const [environmentId, cwd, path] = decodeKey(JSON.parse(key));
-+    const [environmentId, cwd, path, icon] = decodeKey(JSON.parse(key));
-     const query = input.createUrl({
-       environmentId,
--      input: { resource: projectFaviconResource(cwd, path) },
-+      input: {
-+        resource: icon ? { _tag: "project-lucide-icon", icon } : projectFaviconResource(cwd, path),
-+      },
-     });
-     // A cloned project exists before its files do, and the server reports its
-     // icon missing until the clone lands. Ask again whenever the clone's phase
-     // changes: the first list a client sees may already say done.
--    const request = projectClones
--      ? query.pipe(
--          Atom.makeRefreshOnSignal(
--            Atom.make(
--              (get) =>
--                get(projectClones(environmentId)).find((clone) => clone.destinationPath === cwd)
--                  ?.phase ?? null,
-+    const request =
-+      projectClones && !icon
-+        ? query.pipe(
-+            Atom.makeRefreshOnSignal(
-+              Atom.make(
-+                (get) =>
-+                  get(projectClones(environmentId)).find((clone) => clone.destinationPath === cwd)
-+                    ?.phase ?? null,
-+              ),
-             ),
--          ),
--        )
--      : query;
-+          )
-+        : query;
-     const resolvedUrl = Atom.make((get): string | null => {
-       const result = get(request);
-       const connection = get(input.preparedConnection(environmentId));
-@@ -380,7 +389,7 @@ export function createProjectFaviconUrlAtomFamily(input: {
-     const cache = input.imageCache;
-     if (!cache) return resolvedUrl;
- 
--    const target = { environmentId, cwd, faviconPath: path };
-+    const target = { environmentId, cwd, faviconPath: path, icon };
-     const image = Atom.make((get) => {
-       get(request);
-       const url = get(resolvedUrl);
-@@ -394,5 +403,12 @@ export function createProjectFaviconUrlAtomFamily(input: {
-     }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
-   });
-   return (target: ProjectFaviconTarget) =>
--    family(getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath));
-+    family(
-+      getProjectFaviconResourceKey(
-+        target.environmentId,
-+        target.cwd,
-+        target.faviconPath,
-+        target.icon,
-+      ),
-+    );
- }
-diff --git a/packages/contracts/src/assets.ts b/packages/contracts/src/assets.ts
-index 761cdb8114d9c26003f2f53d1f4dd46f4311d1c0..85158753f7e99db7d9944067df4a12497e15d223 100644
---- a/packages/contracts/src/assets.ts
-+++ b/packages/contracts/src/assets.ts
-@@ -6,7 +6,7 @@ import {
-   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
- } from "./chatAttachment.ts";
--import { ProjectFaviconPath } from "./project.ts";
-+import { ProjectFaviconPath, ProjectLucideIcon } from "./project.ts";
- import { ToolActivityNativeAppReference } from "./providerRuntime.ts";
- import { EnvironmentThemeId } from "./server.ts";
- 
-@@ -61,6 +61,7 @@ export const AssetResource = Schema.Union([
-     // Cache-key hint only; the project projection supplies the authoritative path.
-     path: Schema.optional(ProjectFaviconPath),
-   }),
-+  Schema.TaggedStruct("project-lucide-icon", { icon: ProjectLucideIcon }),
-   Schema.TaggedStruct("native-app-icon", {
-     app: NativeAppIconReference,
-   }),
 diff --git a/packages/contracts/src/project.ts b/packages/contracts/src/project.ts
 index 69c5efac99672ffa5daca7ea2babad7c0846b39c..feb76cb75c25e72b9ce2c2512c5704e5d31275ac 100644
 --- a/packages/contracts/src/project.ts
@@ -770,10 +1525,10 @@ index 69c5efac99672ffa5daca7ea2babad7c0846b39c..feb76cb75c25e72b9ce2c2512c5704e5
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 09ab3cf0f12df4e855b96b536dccdb44c04fcd34..5680a248a6b68e4bf60ae6efb0a2af14998c7bc7 100644
+index 26a01746884936ebffa6027426424c27bfd1570f..b1588fc9d9804a0db6d16ec17171f8c9496bf29b 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -735,6 +735,10 @@
+@@ -740,6 +740,10 @@
        "types": "./src/threadFindBlockTags.ts",
        "import": "./src/threadFindBlockTags.ts"
      },
@@ -784,7 +1539,7 @@ index 09ab3cf0f12df4e855b96b536dccdb44c04fcd34..5680a248a6b68e4bf60ae6efb0a2af14
      "./assistantInsights": {
        "types": "./src/assistantInsights.ts",
        "import": "./src/assistantInsights.ts"
-@@ -753,6 +757,7 @@
+@@ -766,6 +770,7 @@
      "get-east-asian-width": "^1.6.0",
      "gt-i18n": "2.0.0-samsara.15",
      "hast-util-sanitize": "^5.0.2",
@@ -824,43 +1579,21 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  const icon = lucideExports[toPascalName(name)];
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
-diff --git a/packages/shared/src/projectFavicon.ts b/packages/shared/src/projectFavicon.ts
-index 6da9c77b782c5ccb98a54464053f0baaed82cc8b..2f8fcf5b5651d42f1f965b08bfa9eb8a015d8c4c 100644
---- a/packages/shared/src/projectFavicon.ts
-+++ b/packages/shared/src/projectFavicon.ts
-@@ -1,3 +1,4 @@
-+import type { ProjectLucideIcon } from "@t3tools/contracts";
- import { WORKSPACE_IMAGE_PREVIEW_EXTENSIONS } from "./mediaPreview.ts";
- 
- export const PROJECT_FAVICON_FALLBACK_MARKER = "project-favicon-missing";
-@@ -13,7 +14,12 @@ export function getProjectFaviconResourceKey(
-   environmentId: string,
-   workspaceRoot: string,
-   faviconPath?: string | null,
-+  icon?: ProjectLucideIcon,
- ) {
-+  if (icon) {
-+    const { name, color } = icon;
-+    return JSON.stringify([environmentId, workspaceRoot, null, { kind: "lucide", name, color }]);
-+  }
-   return JSON.stringify([environmentId, workspaceRoot, faviconPath || null]);
- }
- 
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 85d594524cbfc636ffd3673498119167b3897fd7..4fd1b14f30ac2b031c271aa201d15d58a667d1db 100644
+index 9891b0aef7ba3b2d6fea9283df4de064682cb075..fa845231444ebc95b32056d366f93f3766ae2714 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -255,6 +255,9 @@ catalogs:
-     jose:
-       specifier: 6.2.2
-       version: 6.2.2
+@@ -258,6 +258,9 @@ catalogs:
+     jsonc-parser:
+       specifier: 3.3.1
+       version: 3.3.1
 +    lucide-react:
 +      specifier: ^0.564.0
 +      version: 0.564.0
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1191,6 +1194,12 @@ importers:
+@@ -1209,6 +1212,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -873,7 +1606,7 @@ index 85d594524cbfc636ffd3673498119167b3897fd7..4fd1b14f30ac2b031c271aa201d15d58
        saxes:
          specifier: 6.0.0
          version: 6.0.0
-@@ -1469,7 +1478,7 @@ importers:
+@@ -1499,7 +1508,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -882,7 +1615,7 @@ index 85d594524cbfc636ffd3673498119167b3897fd7..4fd1b14f30ac2b031c271aa201d15d58
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2376,6 +2385,9 @@ importers:
+@@ -2412,6 +2421,9 @@ importers:
        hast-util-sanitize:
          specifier: ^5.0.2
          version: 5.0.2
@@ -893,12 +1626,12 @@ index 85d594524cbfc636ffd3673498119167b3897fd7..4fd1b14f30ac2b031c271aa201d15d58
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 223ffcffe490911a12930ffccb755e8d8a68b5e9..24d72e2f43b051045114d99d99fc5ce0ddbe775e 100644
+index 11838e5978ecab7d2e4d25f4b7fc90e2ea4cf218..6e601d1485de08134c81eec7f312cbefd9d0caf1 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -78,6 +78,7 @@ catalog:
-   electron-webauthn: 1.3.1
+@@ -79,6 +79,7 @@ catalog:
    jose: 6.2.2
+   jsonc-parser: 3.3.1
    lightningcss: 1.33.0
 +  lucide-react: ^0.564.0
    objc-js: 1.5.0

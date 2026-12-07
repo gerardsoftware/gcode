@@ -12,19 +12,21 @@ Create, rename, move, and delete files and folders from the Files panel. When yo
 
 ![Creating a nested file in light mode, then renaming it in dark mode](patches/01_file-operations/preview.webp)
 
-### [Open Workspace Views in Full-Width Tabs](patches/02_tabs/README.md)
+### [Give Each Workspace Pane Its Own Tabs](patches/02_tabs/README.md)
 
-Open thread views, such as Files and Terminal, in full-width workspace tabs. Switch between them while keeping the thread and its views open. Choose **Split workspace below** from the main tab bar’s **+** menu to keep a terminal or file visible under the chat. The right sidebar can show its own tabs at the same time.
+Open thread views, such as Files, Terminal, Diff, and Browser, as workspace tabs. The main view, the lower split pane, and the side panel each keep their own tabs. Choose **Split workspace below** from the main tab bar’s **+** menu to keep a terminal or file visible under the chat.
 
-In **Settings → Appearance**, use **Open new tabs in** to choose Main view or Side panel for new workspace tabs. An explicit pane choice takes precedence.
+A link, file, diff, pull request, or browser page opens in the pane where you click it. If it is already open in another pane, it moves to that pane. To move a tab yourself, drag it to another pane’s tab bar, or use **Move to** in the tab’s menu or the command palette.
 
-![Opening and switching between full-width Files and Terminal tabs in dark and light modes](patches/02_tabs/preview.webp)
+Side chats and subagents follow **Settings → Chat → Open subagents and side chats in**. With **Main view**, they open as a tab in the main pane.
 
-![Split workspace below in the main tab menu, in light single-pane and dark double-pane layouts](patches/02_tabs/split-workspace-menu.webp)
+![Dragging a file tab from the main pane to the lower pane, then a terminal tab into the side panel, in light mode](patches/02_tabs/preview.webp)
+
+![The main pane and the side panel with separate tabs in the Ember dark theme](patches/02_tabs/panes-dark.webp)
 
 ### [Show Lucide Project Icons on Mobile](patches/03_mobile-icons/README.md)
 
-See the Lucide icon configured for each project in the mobile project list. Projects without a configured icon keep the existing favicon or folder fallback.
+The T3 Code mobile app shows the Lucide icon configured for each project when it connects to a G Code server. G Code sends the icon to the app as a project image, so the stock app needs no changes. Projects without a configured icon keep the existing favicon or folder fallback.
 
 <!-- END GENERATED FEATURES -->
 

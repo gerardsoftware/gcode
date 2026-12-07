@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/auth/RpcAuthorization.test.ts b/apps/server/src/auth/RpcAuthorization.test.ts
-index 2319216f64d602b0db2574656b6cb05f38b1ebe0..59a3c452832479e47970498333e8bfe3a9dd5d47 100644
+index 8760e9d63f2e2038745b128f0dc8291cbccf97ad..40f54e98c70a37f90f9eb87f12afeff3d4e00052 100644
 --- a/apps/server/src/auth/RpcAuthorization.test.ts
 +++ b/apps/server/src/auth/RpcAuthorization.test.ts
 @@ -2,6 +2,7 @@ import {
@@ -10,8 +10,8 @@ index 2319216f64d602b0db2574656b6cb05f38b1ebe0..59a3c452832479e47970498333e8bfe3
    AuthProvidersManageScope,
    AuthSettingsWriteScope,
    AuthAccessWriteScope,
-@@ -480,6 +481,88 @@ it.effect.each([WS_METHODS.subscribeVcsBranch, WS_METHODS.subscribeVcsStatus] as
-     }),
+@@ -404,6 +405,87 @@ it.effect("hands out a link code or a guest link only within what the session it
+   }).pipe(Effect.scoped),
  );
  
 +it.effect.each([
@@ -95,15 +95,14 @@ index 2319216f64d602b0db2574656b6cb05f38b1ebe0..59a3c452832479e47970498333e8bfe3
 +    }
 +  }).pipe(Effect.scoped),
 +);
-+
  describe("settings mutation authorization", () => {
    const group = WsRpcGroup.omit(
      ...[...WsRpcGroup.requests.keys()].filter(
 diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
-index ace05fd99f40f2d45f31a700f3fa8373ff87b5d6..ce6022ef2b5180bc4632feba071c4e7a7d288b53 100644
+index 12f44c0740631a9ca2697e9bf6a57943c8443567..ecdef59d82849f16c85a88875108b22d56ac4ec5 100644
 --- a/apps/server/src/auth/RpcAuthorization.ts
 +++ b/apps/server/src/auth/RpcAuthorization.ts
-@@ -191,6 +191,10 @@ export const RPC_REQUIRED_SCOPES = {
+@@ -198,6 +198,10 @@ export const RPC_REQUIRED_SCOPES = {
    [WS_METHODS.projectsSearchContents]: AuthFilesystemReadScope,
    [WS_METHODS.projectsSearchEntries]: AuthFilesystemReadScope,
    [WS_METHODS.projectsWriteFile]: AuthFilesystemWriteScope,
@@ -115,10 +114,10 @@ index ace05fd99f40f2d45f31a700f3fa8373ff87b5d6..ce6022ef2b5180bc4632feba071c4e7a
    [WS_METHODS.projectsCreateNew]: AuthOrchestrationOperateScope,
    [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index eec53f45d74824aa971450b8a99857b14c2d6543..860310b83fe4f55257eff6bf384a9427eecfefc8 100644
+index 8158f5e96facd05e9c37cc89492367c4259a374d..89e31918030b8c4f48e6efeb7c26beec117ad860 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
-@@ -202,6 +202,10 @@ const RPC_AGGREGATES = {
+@@ -208,6 +208,10 @@ const RPC_AGGREGATES = {
    [WS_METHODS.projectsSearchContents]: "workspace",
    [WS_METHODS.projectsSearchEntries]: "workspace",
    [WS_METHODS.projectsWriteFile]: "workspace",
@@ -130,10 +129,10 @@ index eec53f45d74824aa971450b8a99857b14c2d6543..860310b83fe4f55257eff6bf384a9427
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.test.ts b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-index 5760f438ab70386243e4c3ae8a7975d967d3a36e..2611ac857dfeb721e41bd270506823ccf92f42a6 100644
+index 3004ceb23eb4cf747a9ded6ed54e4c53d56bec47..f04e1acd732039f445eb94c0f5f93e5789bb8af9 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-@@ -685,6 +685,326 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
+@@ -409,6 +409,326 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
      );
    });
  
@@ -461,7 +460,7 @@ index 5760f438ab70386243e4c3ae8a7975d967d3a36e..2611ac857dfeb721e41bd270506823cc
      it.effect("rejects writes outside a known workspace", () =>
        Effect.gen(function* () {
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.ts b/apps/server/src/workspace/WorkspaceFileSystem.ts
-index bff7956efb391a2dbbd310ffc66ac1283e7e4c4c..4f96fbdbb97867914cfa12c89bfa198eee4a006f 100644
+index 66b229bb53fa3446e07ce7922d328633d9143901..69ecca045fe340026d6eb1378925086dd36f80f2 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.ts
 @@ -10,6 +10,10 @@ import type {
@@ -746,10 +745,10 @@ index bff7956efb391a2dbbd310ffc66ac1283e7e4c4c..4f96fbdbb97867914cfa12c89bfa198e
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 26131edc75e5c0636edec1d43fbd53f05046ed0a..15863f64b528f47db112a82c867abe66cc77fea5 100644
+index fe7c394efa8bcc746b9e43a3188ece441d73aa49..c3c6edbe833d3cc28e3b727075623de9bfef0aef 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -92,6 +92,8 @@ import {
+@@ -101,6 +101,8 @@ import {
    ProjectSearchContentsError,
    ProjectSearchEntriesError,
    ProjectWriteFileError,
@@ -758,7 +757,7 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..15863f64b528f47db112a82c867abe66
    ProjectMutationError,
    ProviderUploadFeedbackError,
    ProviderSetupError,
-@@ -752,6 +754,30 @@ function projectFileFailureContext(
+@@ -1174,6 +1176,30 @@ function projectFileFailureContext(
    }
  }
  
@@ -789,7 +788,7 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..15863f64b528f47db112a82c867abe66
  const PROVIDER_STATUS_DEBOUNCE_MS = 200;
  
  // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
-@@ -2011,6 +2037,9 @@ export const layerWsRpc = (
+@@ -2517,6 +2543,9 @@ export const layerWsRpc = (
            shellThreadFamilies: true,
            threadLinkMetadata: true,
            shellOlderSettled: true,
@@ -799,7 +798,7 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..15863f64b528f47db112a82c867abe66
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -3315,6 +3344,54 @@ export const layerWsRpc = (
+@@ -3981,6 +4010,54 @@ export const layerWsRpc = (
                  }),
              ),
            ),
@@ -1400,10 +1399,10 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 85e3935b93b81fda3b5ef7c861b10ba31e6c4aba..d1e717f0e5c0ef0c1823c872fe5970595eef09d3 100644
+index 77c370a71798ee50b1776349b485a4da04da0a7f..7104fcebef901bd04661cecd3ae947b2ba1eaa06 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -170,6 +170,7 @@ interface FilePreviewPanelProps {
+@@ -172,6 +172,7 @@ interface FilePreviewPanelProps {
    revealLine: number | null;
    revealRequestId: number;
    onOpenFile: (relativePath: string) => void;
@@ -1411,7 +1410,7 @@ index 85e3935b93b81fda3b5ef7c861b10ba31e6c4aba..d1e717f0e5c0ef0c1823c872fe597059
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1311,6 +1312,7 @@ function FilePreviewPanelContent({
+@@ -1346,6 +1347,7 @@ function FilePreviewPanelContent({
    revealLine,
    revealRequestId,
    onOpenFile,
@@ -1419,7 +1418,7 @@ index 85e3935b93b81fda3b5ef7c861b10ba31e6c4aba..d1e717f0e5c0ef0c1823c872fe597059
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2058,6 +2060,8 @@ function FilePreviewPanelContent({
+@@ -2093,6 +2095,8 @@ function FilePreviewPanelContent({
                    setRenderMarkdownPreferred(true);
                    onOpenFile(path);
                  }}
@@ -1429,10 +1428,10 @@ index 85e3935b93b81fda3b5ef7c861b10ba31e6c4aba..d1e717f0e5c0ef0c1823c872fe597059
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 3b8eed5c50ed3065ee8d858b6a48cdd25fa5eb4e..5776f87f669451b925a94d668212825f62e69613 100644
+index 651e652dc90a42f3334dfa5cf4518c25ccccbcd9..4836c0e90dc3030bc4dd8f8dd560334aa2bc8bab 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -22590,5 +22590,50 @@
+@@ -23106,5 +23106,50 @@
      " erneut über die Update-Schaltfläche."
    ],
    "c0c3e4ea794510a1": "G Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
@@ -1485,10 +1484,10 @@ index 3b8eed5c50ed3065ee8d858b6a48cdd25fa5eb4e..5776f87f669451b925a94d668212825f
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1cb97db7b90c9a1eda96188efe254053b421a30a..3470f0ee82bde6d26e68d860f62f9fac86be2360 100644
+index 251f2a6c2b31c28bd29211ceb6e030fe88953d3e..668e49da01920108ee4c596cff532cbdbc9b017c 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -22231,5 +22231,50 @@
+@@ -22745,5 +22745,50 @@
      " again from the update button."
    ],
    "c0c3e4ea794510a1": "G Code reads these from each agent, system-wide. Pick which agents to allow.",
@@ -1541,10 +1540,10 @@ index 1cb97db7b90c9a1eda96188efe254053b421a30a..3470f0ee82bde6d26e68d860f62f9fac
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 1d5c0b31b3d5cd5010d6254291428fb88f1d2194..946d90a02f3be8127e243b9ff9051d98dd16ebc0 100644
+index d002cc3ed64423c411c40efad7793160e0b602a1..e31282832c3981a0534e737481e417a74f4f40b6 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -22524,5 +22524,50 @@
+@@ -23032,5 +23032,50 @@
      " desde el botón de actualizar."
    ],
    "c0c3e4ea794510a1": "G Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
@@ -1597,10 +1596,10 @@ index 1d5c0b31b3d5cd5010d6254291428fb88f1d2194..946d90a02f3be8127e243b9ff9051d98
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 75386420b9e5d489d182d5523845e6863ecb2d89..c73fabb8a642962b206cc49a85cb5db34752c720 100644
+index c20e66ac365c96b172a2e3820437ec40fcc2bd71..b03a2089d82650af53ed92664a9181c388b198f6 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -22635,5 +22635,50 @@
+@@ -23143,5 +23143,50 @@
      " depuis le bouton de mise à jour."
    ],
    "c0c3e4ea794510a1": "G Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
@@ -1653,10 +1652,10 @@ index 75386420b9e5d489d182d5523845e6863ecb2d89..c73fabb8a642962b206cc49a85cb5db3
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 362f0a7c8428180c4f4697f36988d4fca0b99585..9d76823adc67bf43720ba6c08827e921a8012b25 100644
+index 3655a34dee6eb66b510036eb4ff6477f984be911..670ab66e778f0728459bc0475fdde7183d75a669 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -21531,5 +21531,50 @@
+@@ -22029,5 +22029,50 @@
      " をインストールしてください。"
    ],
    "c0c3e4ea794510a1": "G Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
@@ -1709,10 +1708,10 @@ index 362f0a7c8428180c4f4697f36988d4fca0b99585..9d76823adc67bf43720ba6c08827e921
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index ae4535e872cb77735a07e14e8c5e327f4dc46649..d3088399810923ad7d89a2fc9da68cd5273ec97d 100644
+index 16cd9cfbc269e130d0c41981c272591cf9b5dfc1..787e30b4c481038c207b37a4101109c952107115 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -21379,5 +21379,50 @@
+@@ -21861,5 +21861,50 @@
      "을(를) 다시 설치하세요."
    ],
    "c0c3e4ea794510a1": "G Code는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
@@ -1765,10 +1764,10 @@ index ae4535e872cb77735a07e14e8c5e327f4dc46649..d3088399810923ad7d89a2fc9da68cd5
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 2130021f2d17dfb08a137ada93d8d81ecb222b57..ebca4b67a202b8c5904e386337b22768a098d047 100644
+index 5fbc80814a25c604d2a6b5da6b39663ac9ee157c..e50c9952a94df3d4c0fcf35810315cddbb8a5bd8 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -24144,5 +24144,50 @@
+@@ -24672,5 +24672,50 @@
      " ponownie z przycisku aktualizacji."
    ],
    "c0c3e4ea794510a1": "G Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
@@ -1821,10 +1820,10 @@ index 2130021f2d17dfb08a137ada93d8d81ecb222b57..ebca4b67a202b8c5904e386337b22768
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 6b1524202e3b1c260da6d5235e639057fc9e4894..403e93cbaf8764b8e6b2a3123491ef85b26cfe31 100644
+index 3af60d79922ce274419c249249e79ddd6a11827d..5006457efd9a58f08c91c6d7b1e3c30f0de07fa0 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -22540,5 +22540,50 @@
+@@ -23048,5 +23048,50 @@
      " novamente pelo botão de atualização."
    ],
    "c0c3e4ea794510a1": "O G Code lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
@@ -1877,10 +1876,10 @@ index 6b1524202e3b1c260da6d5235e639057fc9e4894..403e93cbaf8764b8e6b2a3123491ef85
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 8278eeaf81442048ea0da2529676a33cc39d9945..3a1089d899edeba6221f0d5ee20587b78fe533bd 100644
+index ca4c11e0dc9eaea1c736b302cbbf0d9013424f48..3e930e9a8061a93efd12c92756d39eecb1565599 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -23983,5 +23983,50 @@
+@@ -24511,5 +24511,50 @@
      " снова с помощью кнопки обновления."
    ],
    "c0c3e4ea794510a1": "G Code читает это у каждого агента по всей системе. Выберите, каким агентам это разрешить.",
@@ -1933,10 +1932,10 @@ index 8278eeaf81442048ea0da2529676a33cc39d9945..3a1089d899edeba6221f0d5ee20587b7
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index d388befe273a4c9da7fef2ab22134e853b415ade..b0f7beaddddd8af306dd93247f05ba8477f6685f 100644
+index 98066592abbc2e50ff6f4c87a060bd3e3e912306..8a6cdce46e700407f3664a4a326629078f228613 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -22377,5 +22377,50 @@
+@@ -22881,5 +22881,50 @@
      " igen med uppdateringsknappen."
    ],
    "c0c3e4ea794510a1": "G Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
@@ -1989,10 +1988,10 @@ index d388befe273a4c9da7fef2ab22134e853b415ade..b0f7beaddddd8af306dd93247f05ba84
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index fd27f9283b31248b67407993bd64d86802d66123..21dc3df6cdfc18ca38f55ab2f1e50a2adc55a4c4 100644
+index 3f0ab8f81dc86fbc5121b08f053d86d69220afb3..238b15dd6b279fcc13601345f5b23441002661ff 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -20991,5 +20991,50 @@
+@@ -21468,5 +21468,50 @@
    ],
    "f1e31738c36b770a": ["G Code 仍为 ", ["current"], "。请通过更新按钮重新安装 ", ["version"], "。"],
    "c0c3e4ea794510a1": "G Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
@@ -2045,10 +2044,10 @@ index fd27f9283b31248b67407993bd64d86802d66123..21dc3df6cdfc18ca38f55ab2f1e50a2a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index 506bbcec52b6d275b11f96e9ed95fee134b5cd50..dd19e26a9a655d07e65620d7e2193305840e7fe6 100644
+index e81b2a817e6b99c0cbfd04e041c7bb5ab66052e8..59176be26f4404dead53e3ec4693d92870d84247 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
-@@ -174,6 +174,19 @@ Select an image or video attachment or link to preview it.
+@@ -208,6 +208,19 @@ Select an image or video attachment or link to preview it.
  
  File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
  
@@ -2069,10 +2068,10 @@ index 506bbcec52b6d275b11f96e9ed95fee134b5cd50..dd19e26a9a655d07e65620d7e2193305
  
  Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
 diff --git a/docs/user/remote-access.md b/docs/user/remote-access.md
-index fde4f8556987b38018483bdfef013b4431a3ab4a..94b3306e155a37fda1014dcd12d1a7ef3dc31807 100644
+index e9a5cf33a908b315dae62548e0ac0c1eb4a40672..4977913b63f8c0816d24474ac87c1860cf169845 100644
 --- a/docs/user/remote-access.md
 +++ b/docs/user/remote-access.md
-@@ -110,6 +110,8 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
+@@ -130,6 +130,8 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
  
  Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
  
@@ -2082,7 +2081,7 @@ index fde4f8556987b38018483bdfef013b4431a3ab4a..94b3306e155a37fda1014dcd12d1a7ef
  
  See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) for step-by-step connection diagnostics, and [Outside agents](./outside-agents.md) for MCP connections.
 diff --git a/packages/client-runtime/src/state/commandPermissions.test.ts b/packages/client-runtime/src/state/commandPermissions.test.ts
-index 12b86b2f8b45974d52167bbfd008b8cde5f068e9..f886f8bf730d1a28ad033f47ae10d98dad6cd39d 100644
+index cc359d08fd25fc30f31facc8e8e330ce496eed58..51654544b6623adcc72dd44096257576830b4154 100644
 --- a/packages/client-runtime/src/state/commandPermissions.test.ts
 +++ b/packages/client-runtime/src/state/commandPermissions.test.ts
 @@ -10,6 +10,7 @@ import {
@@ -2093,7 +2092,7 @@ index 12b86b2f8b45974d52167bbfd008b8cde5f068e9..f886f8bf730d1a28ad033f47ae10d98d
    AuthOrchestrationOperateScope,
    AuthTerminalOperateScope,
    AuthOrchestrationReadScope,
-@@ -70,6 +71,40 @@ const setup = Effect.gen(function* () {
+@@ -67,6 +68,40 @@ const setup = Effect.gen(function* () {
  });
  
  describe("command permissions", () => {
@@ -2403,7 +2402,7 @@ index 730558343ab2803fd492186c1aa6649479f7f7bf..fd8d857d3a5da08ae239d914334d4e43
        label: "environment-data:projects:write-file",
        tag: WS_METHODS.projectsWriteFile,
 diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
-index f841c5e870fafdca470208662022d0217041b537..af3faf4b61a4ebd849a71267b11d78debb2f985d 100644
+index ad0e49044fe476f89d43681c3ef0ec2d6eb7d7d2..b4738522f890a8da48f23a946c2e4d2755a324a8 100644
 --- a/packages/contracts/src/clientRpcPermissions.ts
 +++ b/packages/contracts/src/clientRpcPermissions.ts
 @@ -3,6 +3,7 @@ import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./gi
@@ -2414,9 +2413,9 @@ index f841c5e870fafdca470208662022d0217041b537..af3faf4b61a4ebd849a71267b11d78de
    AuthOrchestrationOperateScope,
    AuthOrchestrationReadScope,
    AuthPreviewOperateScope,
-@@ -23,6 +24,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
-   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
-   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
+@@ -26,6 +27,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
+   [WS_METHODS.mcpGatewaySignInComplete]: AuthProvidersManageScope,
+   [WS_METHODS.mcpGatewaySignOut]: AuthProvidersManageScope,
    [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
 +  [WS_METHODS.projectsCreateFile]: AuthFilesystemWriteScope,
 +  [WS_METHODS.projectsCreateDirectory]: AuthFilesystemWriteScope,
@@ -2489,10 +2488,10 @@ index b06b5e3e19297ea4d8a8a63892c606a3026c3a75..69c5efac99672ffa5daca7ea2babad7c
    projectId: ProjectId,
  });
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index 0142c17535d7c03c265672ae8235da2310ab4316..6c0b8a28459f2d238561b278daedb7b2ab0dabce 100644
+index 7c623ba9ff4b46651c003f1ac462795a5e3c7cb0..b185417c8b024cc2e7cabf0e8143fb474186199c 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
-@@ -324,6 +324,12 @@ import {
+@@ -336,6 +336,12 @@ import {
    ProjectSearchEntriesInput,
    ProjectSearchEntriesResult,
    ProjectWriteFileError,
@@ -2505,7 +2504,7 @@ index 0142c17535d7c03c265672ae8235da2310ab4316..6c0b8a28459f2d238561b278daedb7b2
    ProjectWriteFileInput,
    ProjectWriteFileResult,
  } from "./project.ts";
-@@ -510,6 +516,10 @@ export const WS_METHODS = {
+@@ -523,6 +529,10 @@ export const WS_METHODS = {
    projectsSearchContents: "projects.searchContents",
    projectsSearchEntries: "projects.searchEntries",
    projectsWriteFile: "projects.writeFile",
@@ -2516,7 +2515,7 @@ index 0142c17535d7c03c265672ae8235da2310ab4316..6c0b8a28459f2d238561b278daedb7b2
    projectsMutate: "projects.mutate",
    projectsEnsureScratch: "projects.ensureScratch",
    projectsCreateNew: "projects.createNew",
-@@ -1760,6 +1770,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
+@@ -1791,6 +1801,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
    error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
  });
  
@@ -2546,7 +2545,7 @@ index 0142c17535d7c03c265672ae8235da2310ab4316..6c0b8a28459f2d238561b278daedb7b2
  const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
    payload: ProjectMutation,
    success: Project,
-@@ -2773,6 +2806,10 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2857,6 +2890,10 @@ export const WsRpcGroup = RpcGroup.make(
    WsProjectsCreateFromThreadRpc,
    WsThreadsMoveWorkspaceRpc,
    WsProjectsWriteFileRpc,
@@ -2558,10 +2557,10 @@ index 0142c17535d7c03c265672ae8235da2310ab4316..6c0b8a28459f2d238561b278daedb7b2
    WsShellOpenInEditorRpc,
    WsFilesystemBrowseRpc,
 diff --git a/packages/contracts/src/server.ts b/packages/contracts/src/server.ts
-index 4c2ef9fac27c6203a23731d91b5ff0ec8cd010e3..143090101b9755b7cd3a43127ac242031e5b35a3 100644
+index 53bcb580322ff9fc15aa35265d4cd6eba0d2284c..27a3f8382a6fb9620a81bb2b463edf6c91a693a8 100644
 --- a/packages/contracts/src/server.ts
 +++ b/packages/contracts/src/server.ts
-@@ -770,6 +770,9 @@ export const ServerConfig = Schema.Struct({
+@@ -1105,6 +1105,9 @@ export const ServerConfig = Schema.Struct({
     * `getOlderSettledThreads` serves them. Only servers that also advertise `shellThreadFamilies`.
     */
    shellOlderSettled: Schema.optionalKey(Schema.Boolean),
