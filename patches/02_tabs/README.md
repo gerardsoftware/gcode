@@ -11,4 +11,4 @@ Side chats and subagents follow **Settings → Chat → Open subagents and side 
 
 ![Dragging a file tab from the main pane to the lower pane, then a terminal tab into the side panel, in light mode](./preview.webp)
 
-![The main pane and the side panel with separate tabs in the Ember dark theme](./panes-dark.webp)
+![The main pane, the lower pane, and the side panel, each with its own tabs, in the Ocean dark theme](./panes-dark.webp)
