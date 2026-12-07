@@ -12,7 +12,12 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
     false,
     ts.ScriptKind.JS,
   );
-  const visit = (node: ts.Node): void => {
+  const pending: ts.Node[] = [module];
+  const enqueueChild = (child: ts.Node): void => {
+    pending.push(child);
+  };
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const node = next;
     const dynamic =
       ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
     const specifierNode =
@@ -30,8 +35,7 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
         specifiers.add(specifier);
       }
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(module);
+    ts.forEachChild(node, enqueueChild);
+  }
   return [...specifiers].sort();
 }
