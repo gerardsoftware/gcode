@@ -8367,18 +8367,19 @@ index f8533b343f53ef4f48edd8cc2699604a75718def..b25282c4bea0d81f30ced9d848fe3243
      }),
  ).pipe(
 diff --git a/apps/server/src/binCli.ts b/apps/server/src/binCli.ts
-index 2ae78f272cd6be1f9a84fb4da7f147c00e4d9f1f..cfebc46b99832d0a241242673e2f0c7c62d82a4d 100644
+index 2ae78f272cd6be1f9a84fb4da7f147c00e4d9f1f..46af7230a9bca1073697e39873689198d30ba7db 100644
 --- a/apps/server/src/binCli.ts
 +++ b/apps/server/src/binCli.ts
-@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer";
- import { Argument, Command } from "effect/cli";
+@@ -9,7 +9,7 @@ import { Argument, Command } from "effect/cli";
  import * as CliError from "effect/cli/CliError";
  
-+import { T3_CODE_UPSTREAM_TAG } from "@t3tools/shared/buildProvenance";
  import * as NetService from "@t3tools/shared/Net";
- import packageJson from "../package.json" with { type: "json" };
+-import packageJson from "../package.json" with { type: "json" };
++import { cliVersion } from "./cliVersion.ts";
  import { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
-@@ -62,7 +63,7 @@ const connectUnavailableCommand = Command.make("connect", {
+ import { authCommand } from "./cli/auth.ts";
+ import { environmentCommand } from "./cli/environment.ts";
+@@ -62,7 +62,7 @@ const connectUnavailableCommand = Command.make("connect", {
    Command.withHandler(() =>
      Effect.fail(
        new CliError.ShowHelp({
@@ -8387,7 +8388,7 @@ index 2ae78f272cd6be1f9a84fb4da7f147c00e4d9f1f..cfebc46b99832d0a241242673e2f0c7c
          errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
        }),
      ),
-@@ -70,16 +71,16 @@ const connectUnavailableCommand = Command.make("connect", {
+@@ -70,16 +70,16 @@ const connectUnavailableCommand = Command.make("connect", {
  );
  
  export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
@@ -8407,16 +8408,12 @@ index 2ae78f272cd6be1f9a84fb4da7f147c00e4d9f1f..cfebc46b99832d0a241242673e2f0c7c
          ),
        ),
        acpMcpBridgeCommand,
-@@ -137,7 +138,11 @@ export function runCli() {
+@@ -137,7 +137,7 @@ export function runCli() {
      Effect.catchDefect(() => Effect.succeed(true)),
      Effect.flatMap((proceed) =>
        proceed
 -        ? Command.run(cli, { version: packageJson.version })
-+        ? Command.run(cli, {
-+            version: T3_CODE_UPSTREAM_TAG
-+              ? `${packageJson.version}\nBased on T3 Code ${T3_CODE_UPSTREAM_TAG}`
-+              : packageJson.version,
-+          })
++        ? Command.run(cli, { version: cliVersion })
          : Effect.sync(() => {
              process.exitCode = 130;
            }),
@@ -10702,6 +10699,36 @@ index 5014bde9930edc9f19013a8b64211d9704aa481a..85252ebeb8f8271cd69b5be79a2cfb8c
            validate: "Checking the new executable...",
            cached: "Using the downloaded release...",
          };
+diff --git a/apps/server/src/cliVersion.ts b/apps/server/src/cliVersion.ts
+index 8b67eb451e6d667f71f64a3049179be71063668c..52c8dcce71924f8ee6e12494bc876e0cabc0030d 100644
+--- a/apps/server/src/cliVersion.ts
++++ b/apps/server/src/cliVersion.ts
+@@ -1,7 +1,13 @@
+ // A static JSON import: rolldown drops the manifest's named exports from the shared chunk when
+ // binMain reads `.default` off a dynamic `import("../package.json")`, breaking the whole bundle.
++import { T3_CODE_UPSTREAM_TAG } from "@t3tools/shared/buildProvenance";
++
+ import packageJson from "../package.json" with { type: "json" };
+ 
++export const cliVersion = T3_CODE_UPSTREAM_TAG
++  ? `${packageJson.version}\nBased on T3 Code ${T3_CODE_UPSTREAM_TAG}`
++  : packageJson.version;
++
+ /** Prints what Effect's `Command.run` prints for `--version`, without loading Effect's CLI. */
+ export function printCliVersion(): void {
+   const { NO_COLOR, FORCE_COLOR, TERM } = process.env;
+@@ -10,8 +16,9 @@ export function printCliVersion(): void {
+     !NO_COLOR &&
+     ((!!FORCE_COLOR && FORCE_COLOR !== "0" && FORCE_COLOR.toLowerCase() !== "false") ||
+       process.stdout.isTTY === true);
+-  const { version } = packageJson;
+   process.stdout.write(
+-    color ? `\x1b[1mt3\x1b[0m \x1b[2mv\x1b[0m\x1b[1m${version}\x1b[0m\n` : `t3 v${version}\n`,
++    color
++      ? `\x1b[1mgcode\x1b[0m \x1b[2mv\x1b[0m\x1b[1m${cliVersion}\x1b[0m\n`
++      : `gcode v${cliVersion}\n`,
+   );
+ }
 diff --git a/apps/server/src/cloud/bootService.test.ts b/apps/server/src/cloud/bootService.test.ts
 index b7874dbe9bec96fc7f0f6f484f9a2f4224e2f312..79e61d49a12efc1f5a33c937041f8c43bc543014 100644
 --- a/apps/server/src/cloud/bootService.test.ts
