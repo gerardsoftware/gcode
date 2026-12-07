@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { hasPatchSource, nightlyPattern, readSource, shaPattern } from "./assemble.mjs";
 
 const releaseDir = new URL("../", import.meta.url);
@@ -180,6 +180,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else if (command === "validate") validate();
   else if (command === "verify") verify(arg);
   else if (command === "pending") console.log(pendingFiles().length);
-  else if (command === "changelog") process.stdout.write(changelog(arg));
+  else if (command === "changelog") {
+    const directory = process.argv[4];
+    process.stdout.write(changelog(arg, directory ? pathToFileURL(`${resolve(directory)}/`) : undefined));
+  }
   else throw new Error("Use prepare, validate, verify, pending, or changelog.");
 }

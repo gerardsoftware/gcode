@@ -1907,7 +1907,7 @@ index 276b41cf4b6decad5ad3b9fd018f36035ee71fbd..168f82d50471f47fed3b17d948a54481
  
  ## Documentation
 diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
-index 8780eda18a5d1c87fcf598eb4ec6dac5133a3655..d62a257776a1bb15a2c7df026889cd264ce07669 100644
+index 8780eda18a5d1c87fcf598eb4ec6dac5133a3655..b8685bc66000a43d7708aa7563d859df47031fc6 100644
 --- a/CONTRIBUTING.md
 +++ b/CONTRIBUTING.md
 @@ -1,147 +1,67 @@
@@ -1932,7 +1932,7 @@ index 8780eda18a5d1c87fcf598eb4ec6dac5133a3655..d62a257776a1bb15a2c7df026889cd26
 +## Change a Patch
  
 -If you're looking for things to contribute, here's my advice: Don't.
-+1. Keep the root checkout on `main`. Develop and test application changes in a checkout under `.worktrees/`. To set up a checkout, see the [development runbook](docs/operations/00_development.md#first-checkout).
++1. Clone `https://github.com/gerardsoftware/gcode.git` and keep the root checkout on `main`. Develop and test application changes in a checkout under `.worktrees/`, such as `git worktree add .worktrees/02_tabs 02_tabs`. Use the [development runbook](docs/operations/00_development.md#first-checkout) for tool setup, not for cloning.
 +2. Put each patch in `patches/NN_name/` on `dev` with a `changes.patch` file and a `README.md` file. Set `title`, `summary`, and `branch` in YAML front matter. The summary is one sentence for the feature list.
 +3. Give each patch a unique two-digit prefix. The assembler applies patches in ascending order:
 +   - `00_gcode` comes first. It holds the G Code changes that stay the same between releases: branding, packaging, the build workflow, and the repository identity files (README, NOTICE, AGENTS, CONTRIBUTING, SECURITY, and GitHub templates).
