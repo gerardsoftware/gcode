@@ -854,10 +854,10 @@ index fe7c394efa8bcc746b9e43a3188ece441d73aa49..c3c6edbe833d3cc28e3b727075623de9
            workspaceFileSystem.writeFile(input).pipe(
              Effect.mapError(
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index c016e21c82901b80f6772acbae6d79fc6dabe49b..78dfba794c908ccc2b97d1c1e05705730ce0c486 100644
+index 364ad4c03349d5951aad703f245668e32064cbcd..b0225af445398063780a1cbd38e09236bd4ac02e 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-@@ -297,6 +297,9 @@ export function RightPanelSurfaceContent(props: {
+@@ -301,6 +301,9 @@ export function RightPanelSurfaceContent(props: {
              revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
              onOpenFile={files.onOpenFile}
              onAttachFile={files.onAttachFile}
@@ -1183,7 +1183,7 @@ index 0000000000000000000000000000000000000000..9e4b40719ebdd30d2c1fccf412fff920
 +  );
 +}
 diff --git a/apps/web/src/components/files/FileBrowserPanel.tsx b/apps/web/src/components/files/FileBrowserPanel.tsx
-index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36ea0a8b124 100644
+index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f541bedb6b7 100644
 --- a/apps/web/src/components/files/FileBrowserPanel.tsx
 +++ b/apps/web/src/components/files/FileBrowserPanel.tsx
 @@ -14,7 +14,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -1196,7 +1196,7 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
  
  import { Button } from "~/components/ui/button";
  import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
-@@ -52,6 +53,10 @@ import { useProjectPathSearch } from "~/state/queries";
+@@ -53,6 +54,10 @@ import type { FileTabMode } from "~/rightPanelStore";
  import { isMacPlatform } from "~/lib/utils";
  import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
  import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -1207,16 +1207,16 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
  
  interface FileBrowserPanelProps {
    environmentId: EnvironmentId;
-@@ -61,6 +66,8 @@ interface FileBrowserPanelProps {
+@@ -62,6 +67,8 @@ interface FileBrowserPanelProps {
    selectedPathRevealId: number;
-   onOpenFile: (relativePath: string) => void;
+   onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
    onOpenFilePreview?: (relativePath: string) => void;
 +  onClearSelection?: (() => void) | undefined;
 +  selectedFilePending?: boolean;
    /** Host-folder entries use absolute paths. Avoid full traversal: disable expand-all and search only
     * loaded folders. */
    hostFolder?: boolean;
-@@ -178,6 +185,8 @@ export default function FileBrowserPanel({
+@@ -179,6 +186,8 @@ export default function FileBrowserPanel({
    selectedPathRevealId,
    onOpenFile,
    onOpenFilePreview,
@@ -1225,7 +1225,7 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
    onRefreshSelectedFile,
    workspaceMutationId,
    hostFolder = false,
-@@ -191,6 +200,31 @@ export default function FileBrowserPanel({
+@@ -192,6 +201,31 @@ export default function FileBrowserPanel({
    const composerRef = useComposerHandleContext();
    const fileContextMenu = useFileContextMenu(environmentId);
    const downloadFile = useFileDownload(environmentId);
@@ -1257,7 +1257,7 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
    const {
      entries: directoryEntries,
      load,
-@@ -260,6 +294,13 @@ export default function FileBrowserPanel({
+@@ -261,6 +295,13 @@ export default function FileBrowserPanel({
          const clicked = await api.contextMenu.show(
            [
              ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
@@ -1271,7 +1271,7 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
              ...fileMenuItems,
              ...(downloadFile && item.kind !== "directory"
                ? [{ id: "download", label: gt({ context: "verb, saves a file" })`Download` }]
-@@ -272,6 +313,21 @@ export default function FileBrowserPanel({
+@@ -273,6 +314,21 @@ export default function FileBrowserPanel({
            pointerIsFresh ? pointer.source : undefined,
          );
          if (clicked === null) return;
@@ -1293,7 +1293,7 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
          // Open-with submenu ids are absent from the top-level item list.
          const isFileMenuAction =
            fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
-@@ -325,6 +381,22 @@ export default function FileBrowserPanel({
+@@ -326,6 +382,22 @@ export default function FileBrowserPanel({
      },
    );
  
@@ -1316,7 +1316,7 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
    const loadingDirectoriesRef = useRef(loadingDirectories);
    const revalidateDirectory = useStableCallback(revalidate);
    const dragMention = createFileTreeDragMentionController(
-@@ -715,6 +787,56 @@ export default function FileBrowserPanel({
+@@ -716,6 +788,56 @@ export default function FileBrowserPanel({
            {gt`${{ error: error ?? pathSearch.error }} Click to retry.`}
          </button>
        ) : null}
@@ -1373,7 +1373,7 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
        {query.trim() && pathSearch.truncated && !pathSearch.isPending ? (
          <div className="px-3 py-1 text-xs text-muted-foreground">
            <T>More matches available. Refine your search.</T>
-@@ -733,16 +855,19 @@ export default function FileBrowserPanel({
+@@ -734,16 +856,19 @@ export default function FileBrowserPanel({
          </div>
        )}
        {hasNoSearchMatches ? (
@@ -1399,18 +1399,18 @@ index f30fdf99bf054013af4d7829014dba201e731c9a..6aa7cac45e70d4885b5a23cdfba5c36e
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 77c370a71798ee50b1776349b485a4da04da0a7f..7104fcebef901bd04661cecd3ae947b2ba1eaa06 100644
+index 5e61c17d16e7bb88ba66b5e83d044419f6d39587..17f5f40e90b7646577c229612d05d94615cd7fac 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -172,6 +172,7 @@ interface FilePreviewPanelProps {
+@@ -173,6 +173,7 @@ interface FilePreviewPanelProps {
    revealLine: number | null;
    revealRequestId: number;
-   onOpenFile: (relativePath: string) => void;
+   onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
 +  onClearSelection?: () => void;
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1346,6 +1347,7 @@ function FilePreviewPanelContent({
+@@ -1348,6 +1349,7 @@ function FilePreviewPanelContent({
    revealLine,
    revealRequestId,
    onOpenFile,
@@ -1418,7 +1418,7 @@ index 77c370a71798ee50b1776349b485a4da04da0a7f..7104fcebef901bd04661cecd3ae947b2
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2093,6 +2095,8 @@ function FilePreviewPanelContent({
+@@ -2099,6 +2101,8 @@ function FilePreviewPanelContent({
                    setRenderMarkdownPreferred(true);
                    onOpenFile(path);
                  }}
@@ -1428,10 +1428,10 @@ index 77c370a71798ee50b1776349b485a4da04da0a7f..7104fcebef901bd04661cecd3ae947b2
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 651e652dc90a42f3334dfa5cf4518c25ccccbcd9..4836c0e90dc3030bc4dd8f8dd560334aa2bc8bab 100644
+index 4e353535d12f5f8868a09f0afec97662488849d2..44c6cd219ea645ef2f981bc6bb7d0443af36e0ae 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23106,5 +23106,50 @@
+@@ -23107,5 +23107,50 @@
      " erneut über die Update-Schaltfläche."
    ],
    "c0c3e4ea794510a1": "G Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
@@ -1484,10 +1484,10 @@ index 651e652dc90a42f3334dfa5cf4518c25ccccbcd9..4836c0e90dc3030bc4dd8f8dd560334a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 251f2a6c2b31c28bd29211ceb6e030fe88953d3e..668e49da01920108ee4c596cff532cbdbc9b017c 100644
+index 979ca885e4a19b218ea4a1ab25b0959e430305da..3f77acc68c781ba0c68c2daa26907fd1c7dcba88 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -22745,5 +22745,50 @@
+@@ -22746,5 +22746,50 @@
      " again from the update button."
    ],
    "c0c3e4ea794510a1": "G Code reads these from each agent, system-wide. Pick which agents to allow.",
@@ -1540,10 +1540,10 @@ index 251f2a6c2b31c28bd29211ceb6e030fe88953d3e..668e49da01920108ee4c596cff532cbd
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index d002cc3ed64423c411c40efad7793160e0b602a1..e31282832c3981a0534e737481e417a74f4f40b6 100644
+index 5b718f0187ae7fd5aeb578cdce6bbe4c863e75c3..bc38e4a86294ea9f6dd3d1b06efa98a40a11786a 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23032,5 +23032,50 @@
+@@ -23033,5 +23033,50 @@
      " desde el botón de actualizar."
    ],
    "c0c3e4ea794510a1": "G Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
@@ -1596,10 +1596,10 @@ index d002cc3ed64423c411c40efad7793160e0b602a1..e31282832c3981a0534e737481e417a7
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index c20e66ac365c96b172a2e3820437ec40fcc2bd71..b03a2089d82650af53ed92664a9181c388b198f6 100644
+index a46663e20837e8d7939f2ae7ff603179f6e9eb1f..e9eb672ccd19a87d10173afbdbabc6acdee4f266 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23143,5 +23143,50 @@
+@@ -23144,5 +23144,50 @@
      " depuis le bouton de mise à jour."
    ],
    "c0c3e4ea794510a1": "G Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
@@ -1652,10 +1652,10 @@ index c20e66ac365c96b172a2e3820437ec40fcc2bd71..b03a2089d82650af53ed92664a9181c3
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 3655a34dee6eb66b510036eb4ff6477f984be911..670ab66e778f0728459bc0475fdde7183d75a669 100644
+index 79ba3cce0f55a081735ba36c1056bae560eda13e..f68d7d32178297460fd39c4f9c150b0e71f7e24b 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22029,5 +22029,50 @@
+@@ -22030,5 +22030,50 @@
      " をインストールしてください。"
    ],
    "c0c3e4ea794510a1": "G Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
@@ -1708,10 +1708,10 @@ index 3655a34dee6eb66b510036eb4ff6477f984be911..670ab66e778f0728459bc0475fdde718
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 16cd9cfbc269e130d0c41981c272591cf9b5dfc1..787e30b4c481038c207b37a4101109c952107115 100644
+index bdec259eb23dd0960f188a34e52759011f62d92d..c01a5e1441743eb991f96e5c3b8e93882d0e976a 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -21861,5 +21861,50 @@
+@@ -21862,5 +21862,50 @@
      "을(를) 다시 설치하세요."
    ],
    "c0c3e4ea794510a1": "G Code는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
@@ -1764,10 +1764,10 @@ index 16cd9cfbc269e130d0c41981c272591cf9b5dfc1..787e30b4c481038c207b37a4101109c9
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5fbc80814a25c604d2a6b5da6b39663ac9ee157c..e50c9952a94df3d4c0fcf35810315cddbb8a5bd8 100644
+index daccacd4b2c4c1560d7541419d57fd348fe7d7ae..26716988f0b3351177187278e93b2b386c64f116 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -24672,5 +24672,50 @@
+@@ -24673,5 +24673,50 @@
      " ponownie z przycisku aktualizacji."
    ],
    "c0c3e4ea794510a1": "G Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
@@ -1820,10 +1820,10 @@ index 5fbc80814a25c604d2a6b5da6b39663ac9ee157c..e50c9952a94df3d4c0fcf35810315cdd
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 3af60d79922ce274419c249249e79ddd6a11827d..5006457efd9a58f08c91c6d7b1e3c30f0de07fa0 100644
+index 9c10fe497cc2291b2e3e2bb1745c5c8629ab6ad6..93ae370589aa881725a828e292371f7698d2c636 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23048,5 +23048,50 @@
+@@ -23049,5 +23049,50 @@
      " novamente pelo botão de atualização."
    ],
    "c0c3e4ea794510a1": "O G Code lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
@@ -1876,10 +1876,10 @@ index 3af60d79922ce274419c249249e79ddd6a11827d..5006457efd9a58f08c91c6d7b1e3c30f
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index ca4c11e0dc9eaea1c736b302cbbf0d9013424f48..3e930e9a8061a93efd12c92756d39eecb1565599 100644
+index 30dc9e92644eb983f5952c97807a29d46be466fd..e6a2ddb7288b6e8595050a3b7f7b97a6af27baa9 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -24511,5 +24511,50 @@
+@@ -24512,5 +24512,50 @@
      " снова с помощью кнопки обновления."
    ],
    "c0c3e4ea794510a1": "G Code читает это у каждого агента по всей системе. Выберите, каким агентам это разрешить.",
@@ -1932,10 +1932,10 @@ index ca4c11e0dc9eaea1c736b302cbbf0d9013424f48..3e930e9a8061a93efd12c92756d39eec
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 98066592abbc2e50ff6f4c87a060bd3e3e912306..8a6cdce46e700407f3664a4a326629078f228613 100644
+index 6b3f250cb2b057b2a49d259d08aec99c815c218f..888c6e1ae14336bdc89c2a80e691c7f75f6efc92 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -22881,5 +22881,50 @@
+@@ -22882,5 +22882,50 @@
      " igen med uppdateringsknappen."
    ],
    "c0c3e4ea794510a1": "G Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
@@ -1988,10 +1988,10 @@ index 98066592abbc2e50ff6f4c87a060bd3e3e912306..8a6cdce46e700407f3664a4a32662907
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 3f0ab8f81dc86fbc5121b08f053d86d69220afb3..238b15dd6b279fcc13601345f5b23441002661ff 100644
+index 54c7bcd2178da6c055db7e3a8a5b5976193e8498..320b8cc12a348b19b74a680f8bf9d3ace4b563e0 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21468,5 +21468,50 @@
+@@ -21469,5 +21469,50 @@
    ],
    "f1e31738c36b770a": ["G Code 仍为 ", ["current"], "。请通过更新按钮重新安装 ", ["version"], "。"],
    "c0c3e4ea794510a1": "G Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
@@ -2044,7 +2044,7 @@ index 3f0ab8f81dc86fbc5121b08f053d86d69220afb3..238b15dd6b279fcc13601345f5b23441
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index e81b2a817e6b99c0cbfd04e041c7bb5ab66052e8..59176be26f4404dead53e3ec4693d92870d84247 100644
+index a1324fda3810617faf378296dc94d9b4e3da515a..e2d2312ed97a8f20e28ba951bcce74fd096bf924 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
 @@ -208,6 +208,19 @@ Select an image or video attachment or link to preview it.
