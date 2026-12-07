@@ -18,6 +18,7 @@ import {
   NativeAppIconReference,
   TurnItemId,
   EnvironmentThemeId,
+  ProjectLucideIcon,
 } from "@t3tools/contracts";
 import {
   hostPreviewMimeTypeFromExtension,
@@ -183,6 +184,13 @@ const AssetClaimsSchema = Schema.Union([
   }),
   Schema.Struct({
     version: Schema.Literal(1),
+    kind: Schema.Literal("project-lucide-icon"),
+    icon: ProjectLucideIcon,
+    fileName: Schema.String,
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
     kind: Schema.Literal("native-app-icon"),
     app: NativeAppIconReference,
     expiresAt: Schema.Number,
@@ -286,6 +294,19 @@ const readToolOutputImage = Effect.fn("AssetAccess.readToolOutputImage")(functio
     ? null
     : { mimeType: image.mimeType, bytes: Buffer.from(image.data, "base64") };
 });
+
+const renderProjectLucideIcon = (icon: ProjectLucideIcon, resource: AssetResource) =>
+  Effect.tryPromise({
+    try: async () => {
+      const renderer = await import("../project/ProjectLucideIconImage.mjs");
+      return renderer.renderProjectLucideIconPng(icon);
+    },
+    catch: (cause) =>
+      new AssetProjectFaviconInspectionError({
+        resource,
+        cause,
+      }),
+  });
 
 // Browsers cannot draw .icns; serve its embedded PNG.
 const projectFaviconAsset = Effect.fn("AssetAccess.projectFaviconAsset")(function* (
@@ -647,6 +668,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   readonly resource: AssetResource;
   readonly workspaceRoot?: string;
   readonly projectFaviconPath?: string;
+  readonly projectLucideIcon?: ProjectLucideIcon;
   /** Where a cloned project's checkout stands, while the clone tracker still knows it. */
   readonly projectCheckout?: "pending" | "cloned";
 }) {
@@ -810,6 +832,28 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       break;
     }
     case "project-favicon": {
+      if (input.projectLucideIcon) {
+        const png = yield* renderProjectLucideIcon(input.projectLucideIcon, input.resource);
+        if (png !== null) {
+          const digest = yield* Digest.Digest;
+          const revision = yield* digest.digest(Digest.sha256, png).pipe(
+            Effect.map(Hex.encode),
+            Effect.mapError(
+              (cause) =>
+                new AssetProjectFaviconInspectionError({ resource: input.resource, cause }),
+            ),
+          );
+          fileName = `lucide-${revision}.png`;
+          claims = {
+            version: 1,
+            kind: "project-lucide-icon",
+            icon: input.projectLucideIcon,
+            fileName,
+            expiresAt,
+          };
+          break;
+        }
+      }
       const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(input.resource.cwd).pipe(
         Effect.mapError(
           (cause) =>
@@ -992,7 +1036,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
     }
   }
 
-  if (claims.kind === "project-favicon" || claims.kind === "project-favicon-external") {
+  if (
+    claims.kind === "project-favicon" ||
+    claims.kind === "project-favicon-external" ||
+    claims.kind === "project-lucide-icon"
+  ) {
     const issuedAt = yield* Clock.currentTimeMillis;
     expiresAt =
       (Math.floor(issuedAt / PROJECT_FAVICON_TOKEN_BUCKET_MS) + 2) *
@@ -1145,6 +1193,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       Effect.orElseSucceed(() => null),
     );
     return file ? ({ kind: "file", path: background.path, file } satisfies ResolvedAsset) : null;
+  }
+
+  if (claims.kind === "project-lucide-icon") {
+    if (relativePath !== claims.fileName) return null;
+    const bytes = yield* renderProjectLucideIcon(claims.icon, {
+      _tag: "project-favicon",
+      cwd: "lucide",
+    }).pipe(
+      Effect.tapError((cause) => Effect.logError("Failed to render project Lucide icon.", cause)),
+      Effect.orElseSucceed(() => null),
+    );
+    return bytes ? ({ kind: "bytes", bytes, mimeType: "image/png" } satisfies ResolvedAsset) : null;
   }
 
   if (claims.kind === "native-app-icon") {
