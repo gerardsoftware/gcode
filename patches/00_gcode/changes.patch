@@ -512627,3 +512627,47 @@ index 9a8f9e3b34991f2ae7889d048dcf637e7a49e008..76fb36b0487af78b1891c7ef54843922
    const bundledLibatomic = path.join(contentDir, "lib/libatomic.so.1");
    for (const required of [
      executable,
+diff --git a/scripts/lib/cli-executable-imports.ts b/scripts/lib/cli-executable-imports.ts
+index f86e7b7933e78fc235c3c9e9e7bd4f79291b9ae6..dea46305fec9912fc64c3d059ed82823259a12e5 100644
+--- a/scripts/lib/cli-executable-imports.ts
++++ b/scripts/lib/cli-executable-imports.ts
+@@ -12,7 +12,12 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
+     false,
+     ts.ScriptKind.JS,
+   );
+-  const visit = (node: ts.Node): void => {
++  const pending: ts.Node[] = [module];
++  const enqueueChild = (child: ts.Node): void => {
++    pending.push(child);
++  };
++  for (let next = pending.pop(); next; next = pending.pop()) {
++    const node = next;
+     const dynamic =
+       ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+     const specifierNode =
+@@ -30,8 +35,7 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
+         specifiers.add(specifier);
+       }
+     }
+-    ts.forEachChild(node, visit);
+-  };
+-  visit(module);
++    ts.forEachChild(node, enqueueChild);
++  }
+   return [...specifiers].sort();
+ }
+diff --git a/scripts/lib/cli-external-packages.test.ts b/scripts/lib/cli-external-packages.test.ts
+index ca64493a115ea5dcd82d05ac65b7fe41461dac6d..db70fca7a997fc4950d26d5b326bcf0b43607c40 100644
+--- a/scripts/lib/cli-external-packages.test.ts
++++ b/scripts/lib/cli-external-packages.test.ts
+@@ -199,4 +199,10 @@ describe("findEsmImportsOfExternalPackages", () => {
+       "node-pty",
+     ]);
+   });
++
++  it("finds imports in deeply nested bundle expressions", () => {
++    const source = `const expression = import("node-pty")${" + 1".repeat(12_000)};`;
++
++    assert.deepStrictEqual(findEsmImportsOfExternalPackages(source), ["node-pty"]);
++  });
+ });
