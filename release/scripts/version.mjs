@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { hasPatchSource, nightlyPattern, readSource, shaPattern } from "./assemble.mjs";
 
 const releaseDir = new URL("../", import.meta.url);
@@ -11,7 +11,6 @@ const root = new URL("../../", import.meta.url);
 const config = new URL("package.json", root);
 const notesPath = (version) => new URL(`versions/${version}.md`, releaseDir);
 const recordPath = (version) => new URL(`versions/${version}.json`, releaseDir);
-const changelog = new URL("CHANGELOG.md", root);
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -125,9 +124,19 @@ function prepare() {
   mkdirSync(new URL("versions/", releaseDir), { recursive: true });
   writeFileSync(recordPath(version), JSON.stringify(record, null, 2) + "\n", { flag: "wx" });
   writeFileSync(notesPath(version), notes, { flag: "wx" });
-  const title = "# G Code Changelog\n";
-  const previousLog = existsSync(changelog) ? readFileSync(changelog, "utf8").slice(title.length) : "";
-  writeFileSync(changelog, `${title}\n## ${version}\n\n${notes}${previousLog}`);
+}
+
+// main owns CHANGELOG.md. The release layer rebuilds it from the recorded notes up to the released version.
+export function changelog(version, directory = new URL("versions/", releaseDir)) {
+  const compare = new Intl.Collator("en", { numeric: true }).compare;
+  const versions = readdirSync(directory)
+    .filter((name) => name.endsWith(".md"))
+    .map((name) => name.slice(0, -3))
+    .filter((entry) => versionPattern.test(entry) && compare(entry, version) <= 0)
+    .sort((a, b) => compare(b, a));
+  if (versions[0] !== version) throw new Error(`No release notes record G Code ${version}.`);
+  const sections = versions.map((entry) => `\n## ${entry}\n\n${readFileSync(new URL(`${entry}.md`, directory), "utf8")}`);
+  return `# G Code Changelog\n${sections.join("")}`;
 }
 
 function validate() {
@@ -171,5 +180,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else if (command === "validate") validate();
   else if (command === "verify") verify(arg);
   else if (command === "pending") console.log(pendingFiles().length);
-  else throw new Error("Use prepare, validate, verify, or pending.");
+  else if (command === "changelog") {
+    const directory = process.argv[4];
+    process.stdout.write(changelog(arg, directory ? pathToFileURL(`${resolve(directory)}/`) : undefined));
+  }
+  else throw new Error("Use prepare, validate, verify, pending, or changelog.");
 }

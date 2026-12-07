@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { assemble, nightlyPattern } from "../scripts/assemble.mjs";
 import { checkCatalogs } from "../scripts/check-catalogs.mjs";
-import { releaseNotes, validateUpstreamHighlight } from "../scripts/version.mjs";
+import { updateReadme } from "../scripts/update-readme.mjs";
+import { changelog, releaseNotes, validateUpstreamHighlight } from "../scripts/version.mjs";
 
 test("release notes preserve Markdown and put upstream last in a fixed order", () => {
   const tag = "v0.1.13-nightly.20261125.5258";
@@ -127,4 +128,42 @@ test("catalog check discovers pinned locales and checks only G Code's new keys",
   git("rm", "apps/web/src/i18n/translations/pl.json");
   git("commit", "-qm", "remove pinned locale");
   assert.throws(() => checkCatalogs(candidate, upstream), /Missing translation catalog .*pl\.json/);
+});
+
+test("changelog lists recorded notes newest first and stops at the released version", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "gcode-changelog-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  for (const version of ["0.2.9", "0.2.10", "0.2.11"]) {
+    writeFileSync(join(directory, `${version}.md`), `Notes for ${version}.\n`);
+  }
+  writeFileSync(join(directory, "0.2.10.json"), "{}\n");
+  const versions = new URL(`file://${directory}/`);
+
+  assert.equal(
+    changelog("0.2.10", versions),
+    "# G Code Changelog\n\n## 0.2.10\n\nNotes for 0.2.10.\n\n## 0.2.9\n\nNotes for 0.2.9.\n",
+  );
+  assert.throws(() => changelog("0.2.12", versions), /No release notes record G Code 0\.2\.12/);
+});
+
+test("feature list links each numbered patch from its front matter", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "gcode-readme-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const patch = (name, front) => {
+    mkdirSync(join(directory, name));
+    writeFileSync(join(directory, name, "README.md"), `---\n${front}\n---\n\nDetails.\n`);
+  };
+  patch("00_gcode", "title: Brand\nsummary: Branding.\nbranch: 00_gcode");
+  patch("01_files", "title: Manage Files\nsummary: Create files.\nbranch: 01_files");
+  const patches = new URL(`file://${directory}/`);
+  const readme = "# G Code\n\n<!-- BEGIN GENERATED FEATURES -->\nstale\n<!-- END GENERATED FEATURES -->\n";
+
+  assert.equal(
+    updateReadme(readme, "https://example.com/blob/dev/", patches),
+    "# G Code\n\n<!-- BEGIN GENERATED FEATURES -->\n\n" +
+      "- **[Manage Files](https://example.com/blob/dev/patches/01_files/README.md)**: Create files.\n\n" +
+      "<!-- END GENERATED FEATURES -->\n",
+  );
+  patch("02_tabs", "title: Tabs\nbranch: 02_tabs");
+  assert.throws(() => updateReadme(readme, "", patches), /one-line summary in patches\/02_tabs/);
 });

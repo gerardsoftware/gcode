@@ -24,7 +24,7 @@ if [[ "$(git ls-remote --refs origin refs/heads/dev | cut -f1)" != "$base" ]]; t
   exit 0
 fi
 
-git add .changeset package.json package-lock.json CHANGELOG.md release/versions
+git add .changeset package.json package-lock.json release/versions
 git -c user.name='G Code Release' -c user.email=release@gcode.codes \
   -c commit.gpgsign=false commit -m "chore(release): prepare G Code $VERSION"
 git push "--force-with-lease=$branch_ref:$previous" origin "HEAD:$branch_ref"
