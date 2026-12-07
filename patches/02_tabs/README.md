@@ -1,5 +1,6 @@
 ---
 title: Give Each Workspace Panel Its Own Tabs
+summary: Open Files, Terminal, Diff, and Browser as tabs in the main, bottom, and side panels.
 branch: 02_tabs
 ---
 
@@ -9,6 +10,6 @@ A link, file, diff, pull request, or browser page opens in the panel where you c
 
 Side chats and subagents follow **Settings → Chat → Open subagents and side chats in**. With **Main view**, they open as a tab in the main panel.
 
-![Dragging a file tab from the main panel to the bottom panel, then a terminal tab into the side panel, in light mode](./preview.webp)
+![Splitting down to open a terminal, dragging a file tab into the bottom panel, then splitting right and dragging the terminal into the side panel, in light mode](./preview.webp)
 
 ![The main panel, the bottom panel, and the side panel, each with its own tabs, in the Ocean dark theme](./panes-dark.webp)

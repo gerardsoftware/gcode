@@ -8,16 +8,21 @@ git -C "$SOURCE_DIR" cat-file -e HEAD:.github/workflows/release-desktop.yml
 mkdir -p "$SOURCE_DIR/.gcode-release"
 cp "$RECORD" "$SOURCE_DIR/.gcode-release/release.json"
 cp "$NOTES" "$SOURCE_DIR/.gcode-release/notes.md"
-# Take the changelog from the commit that recorded this version, so a rerun produces the same commit.
-recorded="$(git log -1 --format=%H --diff-filter=A -- "release/versions/$VERSION.json")"
-[[ -n "$recorded" ]] || { echo "No commit records G Code $VERSION." >&2; exit 1; }
-git show "$recorded:CHANGELOG.md" > "$SOURCE_DIR/CHANGELOG.md"
+# main owns the changelog and the feature list. Both come from recorded inputs, so a rerun produces the same commit.
+node release/scripts/version.mjs changelog "$VERSION" > "$SOURCE_DIR/CHANGELOG.md"
+patches_commit="$(jq -r '.source.patchesCommit // empty' "$RECORD")"
+if [[ -n "$patches_commit" ]] && grep -q '<!-- BEGIN GENERATED FEATURES -->' "$SOURCE_DIR/README.md"; then
+  recorded_patches="$(mktemp -d)"
+  git archive "$patches_commit" patches | tar -x -C "$recorded_patches"
+  node release/scripts/update-readme.mjs --readme "$SOURCE_DIR/README.md" --patches "$recorded_patches/patches" \
+    --link-base "https://github.com/$GITHUB_REPOSITORY/blob/dev/"
+fi
 date="$(git -C "$SOURCE_DIR" show -s --format=%aI HEAD)"
 # GitHub discovers manual and scheduled workflows from the default branch.
 for workflow in release-prepare.yml release-assemble.yml release-check.yml upstream-nightly.yml; do
   cp ".github/workflows/$workflow" "$SOURCE_DIR/.github/workflows/$workflow"
 done
-git -C "$SOURCE_DIR" add .gcode-release .github/workflows CHANGELOG.md
+git -C "$SOURCE_DIR" add .gcode-release .github/workflows CHANGELOG.md README.md
 GIT_AUTHOR_DATE="$date" GIT_COMMITTER_DATE="$date" \
   git -C "$SOURCE_DIR" commit -m "chore(release): build G Code $VERSION"
 

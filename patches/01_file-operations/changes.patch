@@ -1428,7 +1428,7 @@ index 5e61c17d16e7bb88ba66b5e83d044419f6d39587..17f5f40e90b7646577c229612d05d946
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 4e353535d12f5f8868a09f0afec97662488849d2..44c6cd219ea645ef2f981bc6bb7d0443af36e0ae 100644
+index 328d7548309aab5c3ee66178d60a829a17c3f13e..3bd0d054f64af70a1c026b796f903a4bd8659fbd 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
 @@ -23107,5 +23107,50 @@
@@ -1484,7 +1484,7 @@ index 4e353535d12f5f8868a09f0afec97662488849d2..44c6cd219ea645ef2f981bc6bb7d0443
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 979ca885e4a19b218ea4a1ab25b0959e430305da..3f77acc68c781ba0c68c2daa26907fd1c7dcba88 100644
+index 82c859c07248b61bb0d19f2c932c2dbf4866d187..e79f6f422f3df05fd8bb43f7a9655fccca5d6cf4 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
 @@ -22746,5 +22746,50 @@
@@ -1540,7 +1540,7 @@ index 979ca885e4a19b218ea4a1ab25b0959e430305da..3f77acc68c781ba0c68c2daa26907fd1
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 5b718f0187ae7fd5aeb578cdce6bbe4c863e75c3..bc38e4a86294ea9f6dd3d1b06efa98a40a11786a 100644
+index 2444cbaf0a216c72d59a168dcc97705f1a9fa858..02d5e38a06ad5f2e829e18d21774d71e560e7869 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
 @@ -23033,5 +23033,50 @@
@@ -1596,7 +1596,7 @@ index 5b718f0187ae7fd5aeb578cdce6bbe4c863e75c3..bc38e4a86294ea9f6dd3d1b06efa98a4
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index a46663e20837e8d7939f2ae7ff603179f6e9eb1f..e9eb672ccd19a87d10173afbdbabc6acdee4f266 100644
+index 47989723f30b09155036efd76601062e46af0a39..68c5bf8246959396af572470724b2d87bb5907d8 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
 @@ -23144,5 +23144,50 @@
@@ -1652,7 +1652,7 @@ index a46663e20837e8d7939f2ae7ff603179f6e9eb1f..e9eb672ccd19a87d10173afbdbabc6ac
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 79ba3cce0f55a081735ba36c1056bae560eda13e..f68d7d32178297460fd39c4f9c150b0e71f7e24b 100644
+index 03e5b834e1609cc0401ee08bb16bdcfe06cc805b..4852623a5f7130d35c571ef463d5e06d46d7229c 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
 @@ -22030,5 +22030,50 @@
@@ -1708,7 +1708,7 @@ index 79ba3cce0f55a081735ba36c1056bae560eda13e..f68d7d32178297460fd39c4f9c150b0e
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index bdec259eb23dd0960f188a34e52759011f62d92d..c01a5e1441743eb991f96e5c3b8e93882d0e976a 100644
+index 6e1dc19f0739101d0ae257e615c5f4d92c354a5a..79cc33581f6bca3b16f0685dfc3581b99aa1a3d3 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
 @@ -21862,5 +21862,50 @@
@@ -1764,7 +1764,7 @@ index bdec259eb23dd0960f188a34e52759011f62d92d..c01a5e1441743eb991f96e5c3b8e9388
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index daccacd4b2c4c1560d7541419d57fd348fe7d7ae..26716988f0b3351177187278e93b2b386c64f116 100644
+index 838a48d972c1d49d09d259e53918cb08a9ce3a42..f86b46e52cc844b26be8b1e59dde6e231eac4930 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
 @@ -24673,5 +24673,50 @@
@@ -1820,7 +1820,7 @@ index daccacd4b2c4c1560d7541419d57fd348fe7d7ae..26716988f0b3351177187278e93b2b38
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 9c10fe497cc2291b2e3e2bb1745c5c8629ab6ad6..93ae370589aa881725a828e292371f7698d2c636 100644
+index cfdd4231a38faf9812622bf9bfe782052e4a783e..a9553e31454abaaebc499fc179c787884cd819f4 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
 @@ -23049,5 +23049,50 @@
@@ -1876,7 +1876,7 @@ index 9c10fe497cc2291b2e3e2bb1745c5c8629ab6ad6..93ae370589aa881725a828e292371f76
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 30dc9e92644eb983f5952c97807a29d46be466fd..e6a2ddb7288b6e8595050a3b7f7b97a6af27baa9 100644
+index a10f3e8fad1a78442ff98bb8f97b3cb858041922..4cc21ccac0c3a7df0624b14dd137d4348d0412fd 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
 @@ -24512,5 +24512,50 @@
@@ -1932,7 +1932,7 @@ index 30dc9e92644eb983f5952c97807a29d46be466fd..e6a2ddb7288b6e8595050a3b7f7b97a6
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 6b3f250cb2b057b2a49d259d08aec99c815c218f..888c6e1ae14336bdc89c2a80e691c7f75f6efc92 100644
+index 9e781eaf07c07a0d9d5c9008058ea8e9a3f5fdd7..4ed2f58158793ea797d6db9f529799b2cc10a300 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
 @@ -22882,5 +22882,50 @@
@@ -1988,7 +1988,7 @@ index 6b3f250cb2b057b2a49d259d08aec99c815c218f..888c6e1ae14336bdc89c2a80e691c7f7
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 54c7bcd2178da6c055db7e3a8a5b5976193e8498..320b8cc12a348b19b74a680f8bf9d3ace4b563e0 100644
+index 7c1613030b79321db070b2ea5535a6b3019fc396..0eded1ad96661ebdce2f4149e620203b6515be36 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
 @@ -21469,5 +21469,50 @@

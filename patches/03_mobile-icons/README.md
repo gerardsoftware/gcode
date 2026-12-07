@@ -1,5 +1,6 @@
 ---
 title: Show Lucide Project Icons on Mobile
+summary: See each project's Lucide icon in the T3 Code mobile app.
 branch: 03_mobile-icons
 ---
 

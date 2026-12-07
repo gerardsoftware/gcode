@@ -1525,10 +1525,10 @@ index 69c5efac99672ffa5daca7ea2babad7c0846b39c..feb76cb75c25e72b9ce2c2512c5704e5
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 26a01746884936ebffa6027426424c27bfd1570f..b1588fc9d9804a0db6d16ec17171f8c9496bf29b 100644
+index 53992aaba7c748ac0e8bf89faecee64562df347e..536f8d0a80f70d0d382fdc3769bb6dabab66d3e1 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -740,6 +740,10 @@
+@@ -744,6 +744,10 @@
        "types": "./src/threadFindBlockTags.ts",
        "import": "./src/threadFindBlockTags.ts"
      },
@@ -1539,7 +1539,7 @@ index 26a01746884936ebffa6027426424c27bfd1570f..b1588fc9d9804a0db6d16ec17171f8c9
      "./assistantInsights": {
        "types": "./src/assistantInsights.ts",
        "import": "./src/assistantInsights.ts"
-@@ -766,6 +770,7 @@
+@@ -770,6 +774,7 @@
      "get-east-asian-width": "^1.6.0",
      "gt-i18n": "2.0.0-samsara.15",
      "hast-util-sanitize": "^5.0.2",
@@ -1580,7 +1580,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 9891b0aef7ba3b2d6fea9283df4de064682cb075..fa845231444ebc95b32056d366f93f3766ae2714 100644
+index d47171f28643f9de28caf01c64efcea4133c0f0a..fdb1ffe31fc331d6a58c5c7c089346f16d9ceac0 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -258,6 +258,9 @@ catalogs:
