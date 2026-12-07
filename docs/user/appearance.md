@@ -14,6 +14,16 @@ Customize T3 Code's theme, light/dark appearance, math rendering, motion, and cu
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
 
+## Views
+
+On web and desktop, each thread has three tab strips for views such as Files, Diff, Browser, and Terminal:
+
+- **Main panel**: click **+** next to the thread title to open a full-width tab. Click the thread title to return to the conversation; the thread keeps its draft and scroll position.
+- **Bottom panel**: open **+** next to the thread title and select **Split down**, or move a tab to the bottom panel. Closing the last tab in the bottom panel collapses it automatically.
+- **Side panel**: open **+** next to the thread title and select **Split right**, or click the right sidebar button, to open views beside the thread.
+
+Links clicked inside a panel open as tabs in that same panel (moving an existing tab there instead of duplicating it). Drag tabs between visible tab strips, or right-click a tab (or use the command palette) to move it to the main panel, bottom panel, or side panel. To close a view, hover over its tab and click **×**.
+
 ## Math
 
 Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.

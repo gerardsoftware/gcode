@@ -704,6 +704,18 @@ export function answerRpc(method: string, handler: (input: never) => unknown): D
   };
 }
 
+/** Sends the current fixtures to an app that kept its shell subscription between renders. */
+export async function emitShellSnapshot(): Promise<void> {
+  if (shellSubscriber === null) throw new Error("No shell subscription");
+  sequence += 1;
+  await Effect.runPromise(Queue.offer(shellSubscriber, shellSnapshot()));
+}
+
+export async function emitTerminalMetadata(event: TerminalMetadataStreamEvent): Promise<void> {
+  if (terminalMetadataSubscriber === null) throw new Error("No terminal metadata subscription");
+  await Effect.runPromise(Queue.offer(terminalMetadataSubscriber, event));
+}
+
 /** Delivers one domain event, such as a run or turn-item update, to the thread's subscription. */
 export async function emitThreadEvent(
   threadId: ThreadId,

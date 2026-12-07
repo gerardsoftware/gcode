@@ -22850,7 +22850,6 @@
     "."
   ],
   "ab203727862a7f76": "G Code no pudo confirmar este espacio de trabajo.",
-  "e0033adf2d6b2171": "Te damos la bienvenida a G Code",
   "77f11706c6dbdd6d": [
     "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
     " ",
@@ -23078,5 +23077,21 @@
   "aba29e77e52bca46": "Eliminar",
   "8e999a3e77c6d9cc": "New file",
   "b746ff89419e03ef": "New folder",
-  "dda0b75fc5854fda": "Delete"
+  "dda0b75fc5854fda": "Delete",
+  "1941ca332a4e7ab3": "Move to bottom panel",
+  "53bdab274d4436c8": "Split down",
+  "d51abfdfc9026b8f": "Split right",
+  "16c5b11fb88f3133": "Resize bottom panel",
+  "1eaa8cb66bacddf7": "Bottom panel",
+  "0f597232871fa53d": "Close bottom panel",
+  "a5f92717eb78d3cb": "Tabs: Next Tab",
+  "4cbc68822cd4c780": "Tabs: Previous Tab",
+  "7c1ce6f361046cfb": "Tabs: Return to Thread",
+  "0ba53fc190d8fde5": "Open Pull Requests",
+  "766a8e253cf73c4c": ["Tabs: Jump to Tab ", ["n"]],
+  "57ad6798e8fddd8a": "Mover pestaña activa al panel principal",
+  "3ec50d8ad65a6b40": "Mover pestaña activa al panel inferior",
+  "283ff4c864151fec": "Mover pestaña activa al panel lateral",
+  "8e9597fe7a040ae4": "Mover al panel principal",
+  "59bfd3ac51b46785": "Mover al panel lateral"
 }
