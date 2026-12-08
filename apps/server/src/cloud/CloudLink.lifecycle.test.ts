@@ -152,7 +152,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const config = yield* ServerConfigModule.ServerConfig;
-      const statePath = path.join(config.baseDir, "runtime", SERVICE_STATE_FILE);
+      const statePath = path.join(config.baseDir, "gcode", SERVICE_STATE_FILE);
       yield* Effect.promise(() =>
         writeServiceState(statePath, {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
