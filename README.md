@@ -1,121 +1,82 @@
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
+  <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="G Code logo" />
 </p>
 
-<h1 align="center">T3 Code</h1>
+<h1 align="center">G Code</h1>
 
-<p align="center">The open-source control plane for coding agents.</p>
+<p align="center">An unofficial fork of T3 Code with extra workspace features.</p>
 
 <p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
+  <a href="https://github.com/gerardsoftware/gcode/releases/latest"><strong>Download</strong></a> ·
+  <a href="./CHANGELOG.md">Changelog</a> ·
   <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
+  <a href="https://github.com/gerardsoftware/gcode/issues">Report an issue</a>
 </p>
 
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
+  <img src="./.github/readme/gcode-hero.webp" width="100%" alt="G Code in dark mode with a finished Claude thread in the main panel, a source file and the file tree in the bottom panel, and its diff in the side panel" />
 </p>
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+G Code is built on [T3 Code](https://github.com/pingdotgg/t3code), the open-source workspace for coding agents. It runs the agents you already use, such as Claude Code and Codex, and adds features that T3 Code does not have. Each G Code release follows a recent T3 Code nightly.
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+G Code is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 
-## What you get
+## Features
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+<!-- BEGIN GENERATED FEATURES -->
+
+- **[Manage Files and Folders in the Workspace Explorer](https://github.com/gerardsoftware/gcode/blob/dev/patches/01_file-operations/README.md)**: Create, rename, move, and delete files and folders from the Files panel.
+- **[Give Each Workspace Panel Its Own Tabs](https://github.com/gerardsoftware/gcode/blob/dev/patches/02_tabs/README.md)**: Open Files, Terminal, Diff, and Browser as tabs in the main, bottom, and side panels.
+- **[Show Lucide Project Icons on Mobile](https://github.com/gerardsoftware/gcode/blob/dev/patches/03_mobile-icons/README.md)**: See each project's Lucide icon in the T3 Code mobile app.
+
+<!-- END GENERATED FEATURES -->
+
+See the [G Code documentation](./docs/README.md) for everything else.
 
 ## Install
 
 ### Desktop app
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
-
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
+[Download G Code](https://github.com/gerardsoftware/gcode/releases/latest) for Apple silicon Macs, or for Windows and Linux on x64 or ARM64. Desktop builds are unsigned.
 
 ### Command line
 
-This installs the `t3` command. Run `t3` to start the server and open the web app.
+In the desktop app, open **Settings → About → gcode command**. You can also install the CLI directly.
 
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
+On macOS or Linux, run this command.
+
+```sh
+curl -fsSL https://github.com/gerardsoftware/gcode/releases/latest/download/install.sh | sh
 ```
 
-On Windows, in PowerShell:
+On Windows, run this command in PowerShell.
 
 ```powershell
-irm https://t3.codes/install.ps1 | iex
+irm https://github.com/gerardsoftware/gcode/releases/latest/download/install.ps1 | iex
 ```
 
-To try it once without an install, run `npx t3@latest`.
-
-### Phone
-
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+Run `gcode` to start G Code. Run `gcode update` to update the CLI.
 
 ### Sign in to an agent
 
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
+G Code needs at least one [supported coding agent](./docs/user/install.md#providers) that is installed and signed in. Set one up before you start your first thread.
 
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
+## Switch from T3 Code
 
-## "Wait, what are you selling me?"
-
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
-
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
-
-## Documentation
-
-- [Install and first run](./docs/user/install.md)
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Source control](./docs/user/source-control.md)
-- [Connect outside agents over MCP](./docs/user/outside-agents.md)
-- [FAQ](./docs/user/faq.md)
-
-[All docs](./docs/README.md) has the full list.
+G Code uses `~/.t3` for your existing projects, threads, and settings. Run one app at a time when they share this directory. If T3 Code runs as a background service, run `t3 service uninstall` before you start G Code.
 
 ## Contributing
 
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
+G Code is assembled from a pinned T3 Code nightly and a stack of patches on the `dev` branch. See [CONTRIBUTING.md](./CONTRIBUTING.md) to change a patch, update the nightly, or publish a release.
 
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
+Report G Code problems in [G Code issues](https://github.com/gerardsoftware/gcode/issues). If the problem also occurs in official T3 Code, report it to [T3 Code](https://github.com/pingdotgg/t3code/issues) instead.
 
-## License
+## Privacy
 
-The source code in this repository is licensed under the [MIT License](./LICENSE).
+G Code has no separate privacy policy. When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. The [T3 Code Privacy Policy](https://t3.codes/privacy-policy) describes how T3 Tools handles data it receives, including data from T3 Connect, and how to opt out of usage reporting.
 
-## Trademarks and forks
+## License and trademarks
 
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
+G Code is distributed under the [MIT License](./LICENSE). See [third-party licenses](./third-party-licenses/) for additional notices.
 
-If you fork, redistribute, or build on T3 Code's source code:
-
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
-
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+"T3 Code" and the T3 logos are trademarks of T3 Tools, Inc. G Code uses the name only to identify the source of its code. See the [notice](./NOTICE.md) and the T3 Tools [trademark policy](./TRADEMARK.md).

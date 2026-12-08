@@ -1,6 +1,12 @@
 // A static JSON import: rolldown drops the manifest's named exports from the shared chunk when
 // binMain reads `.default` off a dynamic `import("../package.json")`, breaking the whole bundle.
+import { T3_CODE_UPSTREAM_TAG } from "@t3tools/shared/buildProvenance";
+
 import packageJson from "../package.json" with { type: "json" };
+
+export const cliVersion = T3_CODE_UPSTREAM_TAG
+  ? `${packageJson.version}\nBased on T3 Code ${T3_CODE_UPSTREAM_TAG}`
+  : packageJson.version;
 
 /** Prints what Effect's `Command.run` prints for `--version`, without loading Effect's CLI. */
 export function printCliVersion(): void {
@@ -10,8 +16,9 @@ export function printCliVersion(): void {
     !NO_COLOR &&
     ((!!FORCE_COLOR && FORCE_COLOR !== "0" && FORCE_COLOR.toLowerCase() !== "false") ||
       process.stdout.isTTY === true);
-  const { version } = packageJson;
   process.stdout.write(
-    color ? `\x1b[1mt3\x1b[0m \x1b[2mv\x1b[0m\x1b[1m${version}\x1b[0m\n` : `t3 v${version}\n`,
+    color
+      ? `\x1b[1mgcode\x1b[0m \x1b[2mv\x1b[0m\x1b[1m${cliVersion}\x1b[0m\n`
+      : `gcode v${cliVersion}\n`,
   );
 }
