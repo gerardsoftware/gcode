@@ -161,9 +161,9 @@ test("feature list links each numbered patch from its front matter", (t) => {
   assert.equal(
     updateReadme(readme, "https://example.com/blob/dev/", patches),
     "# G Code\n\n<!-- BEGIN GENERATED FEATURES -->\n\n" +
-      "- **[Manage Files](https://example.com/blob/dev/patches/01_files/README.md)**: Create files.\n\n" +
+      "- **[Manage Files](https://example.com/blob/dev/patches/01_files/README.md)**\n\n" +
       "<!-- END GENERATED FEATURES -->\n",
   );
-  patch("02_tabs", "title: Tabs\nbranch: 02_tabs");
-  assert.throws(() => updateReadme(readme, "", patches), /one-line summary in patches\/02_tabs/);
+  patch("02_tabs", "title: Tabs\nsummary: Tabs.");
+  assert.throws(() => updateReadme(readme, "", patches), /one-line branch in patches\/02_tabs/);
 });

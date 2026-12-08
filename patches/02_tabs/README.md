@@ -1,6 +1,5 @@
 ---
 title: Give Each Workspace Panel Its Own Tabs
-summary: Open Files, Terminal, Diff, and Browser as tabs in the main, bottom, and side panels.
 branch: 02_tabs
 ---
 

@@ -20,7 +20,7 @@ export function featureList(linkBase, patches = defaultPatches) {
       if (!frontMatter) throw new Error(`Expected YAML front matter in patches/${path}.`);
 
       const metadata = parse(frontMatter[1]);
-      for (const field of ["title", "summary", "branch"]) {
+      for (const field of ["title", "branch"]) {
         if (typeof metadata?.[field] !== "string" || !metadata[field].trim() || /[\r\n]/.test(metadata[field])) {
           throw new Error(`Expected a one-line ${field} in patches/${path}.`);
         }
@@ -28,7 +28,7 @@ export function featureList(linkBase, patches = defaultPatches) {
       if (!source.slice(frontMatter[0].length).trim()) {
         throw new Error(`Expected a patch description in patches/${path}.`);
       }
-      return `- **[${metadata.title.trim()}](${linkBase}patches/${path})**: ${metadata.summary.trim()}`;
+      return `- **[${metadata.title.trim()}](${linkBase}patches/${path})**`;
     })
     .join("\n");
 }
