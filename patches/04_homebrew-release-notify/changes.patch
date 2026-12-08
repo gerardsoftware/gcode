@@ -1,0 +1,29 @@
+diff --git a/.github/workflows/gcode-build.yml b/.github/workflows/gcode-build.yml
+--- a/.github/workflows/gcode-build.yml
++++ b/.github/workflows/gcode-build.yml
+@@ -400,3 +400,25 @@
+           PREVIOUS_TAG: ${{ needs.preflight.outputs.previous_tag }}
+           NOTES: .gcode-release/notes.md
+         run: bash scripts/gcode-publish.sh
++
++      - name: Mint a token for the Homebrew tap
++        id: tap-app
++        if: success()
++        continue-on-error: true
++        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
++        with:
++          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
++          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
++          owner: gerardsoftware
++          repositories: homebrew-tap
++          permission-contents: write
++
++      - name: Notify the Homebrew tap
++        if: steps.tap-app.outcome == 'success'
++        continue-on-error: true
++        env:
++          GH_TOKEN: ${{ steps.tap-app.outputs.token }}
++        run: |
++          gh api --method POST repos/gerardsoftware/homebrew-tap/dispatches \
++            -f event_type=homebrew-release-ready \
++            -f 'client_payload[package]=gcode'
