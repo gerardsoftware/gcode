@@ -1637,3 +1637,47 @@ index 7cfdabf6d8281794fd8f24b4831eb55a9c5452de..398f2895c5e8ad388801555052726943
    objc-js: 1.5.0
    pele: ^1.8.0
    # The relay deploy runs Alchemy migrations, whose Postgres executor needs the raw pg driver.
+diff --git a/scripts/lib/cli-executable-imports.ts b/scripts/lib/cli-executable-imports.ts
+index f86e7b7933e78fc235c3c9e9e7bd4f79291b9ae6..dbddec33de727a35c558893f848789220ee35c4e 100644
+--- a/scripts/lib/cli-executable-imports.ts
++++ b/scripts/lib/cli-executable-imports.ts
+@@ -12,7 +12,9 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
+     false,
+     ts.ScriptKind.JS,
+   );
+-  const visit = (node: ts.Node): void => {
++  // Bundled CommonJS export blocks are comma chains thousands deep; recursion overflows the stack.
++  const pending: Array<ts.Node> = [module];
++  for (let node = pending.pop(); node; node = pending.pop()) {
+     const dynamic =
+       ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+     const specifierNode =
+@@ -30,8 +32,9 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
+         specifiers.add(specifier);
+       }
+     }
+-    ts.forEachChild(node, visit);
+-  };
+-  visit(module);
++    ts.forEachChild(node, (child) => {
++      pending.push(child);
++    });
++  }
+   return [...specifiers].sort();
+ }
+diff --git a/scripts/lib/cli-external-packages.test.ts b/scripts/lib/cli-external-packages.test.ts
+index ca64493a115ea5dcd82d05ac65b7fe41461dac6d..fe25b76cadf5e1f296d814c00f8b676092ae6952 100644
+--- a/scripts/lib/cli-external-packages.test.ts
++++ b/scripts/lib/cli-external-packages.test.ts
+@@ -199,4 +199,11 @@ describe("findEsmImportsOfExternalPackages", () => {
+       "node-pty",
+     ]);
+   });
++
++  it("scans bundled export blocks that nest thousands of expressions deep", () => {
++    const exports = Array.from({ length: 20_000 }, (_, index) => `e.Icon${index}=i`).join(",");
++    const source = `${exports};\nconst pty = () => import("node-pty");`;
++
++    assert.deepStrictEqual(findEsmImportsOfExternalPackages(source), ["node-pty"]);
++  });
+ });
