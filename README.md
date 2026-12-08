@@ -25,9 +25,9 @@ G Code is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 
 <!-- BEGIN GENERATED FEATURES -->
 
-- **[Manage Files and Folders in the Workspace Explorer](https://github.com/gerardsoftware/gcode/blob/dev/patches/01_file-operations/README.md)**: Create, rename, move, and delete files and folders from the Files panel.
-- **[Give Each Workspace Panel Its Own Tabs](https://github.com/gerardsoftware/gcode/blob/dev/patches/02_tabs/README.md)**: Open Files, Terminal, Diff, and Browser as tabs in the main, bottom, and side panels.
-- **[Show Lucide Project Icons on Mobile](https://github.com/gerardsoftware/gcode/blob/dev/patches/03_mobile-icons/README.md)**: See each project's Lucide icon in the T3 Code mobile app.
+- **[Manage Files and Folders in the Workspace Explorer](https://github.com/gerardsoftware/gcode/blob/dev/patches/01_file-operations/README.md)**
+- **[Give Each Workspace Panel Its Own Tabs](https://github.com/gerardsoftware/gcode/blob/dev/patches/02_tabs/README.md)**
+- **[Show Lucide Project Icons on Mobile](https://github.com/gerardsoftware/gcode/blob/dev/patches/03_mobile-icons/README.md)**
 
 <!-- END GENERATED FEATURES -->
 
