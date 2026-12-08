@@ -221,6 +221,11 @@ import {
 } from "./orchestration-v2/WireProjection.ts";
 import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
+import {
+  adaptProjectShellForMobileClient,
+  adaptProjectShellsForMobileClient,
+  mobileLucideProjectIcon,
+} from "./project/MobileProjectIcon.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
@@ -1672,6 +1677,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     readonly compactShell?: boolean;
     readonly compactIds?: boolean;
     readonly acceptShellDeltas?: boolean;
+    readonly adaptMobileProjectIcons?: boolean;
   }) {
     const sql = yield* SqlClient.SqlClient;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -1679,6 +1685,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const projects = yield* ProjectStore.ProjectStoreV2;
     const projectService = yield* ProjectService.ProjectService;
     const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
+    const adaptProjects = (shells: ReadonlyArray<OrchestrationProjectShell>) =>
+      input.adaptMobileProjectIcons === true
+        ? adaptProjectShellsForMobileClient(shells)
+        : Effect.succeed(shells);
+    const adaptProject = (shell: OrchestrationProjectShell) =>
+      input.adaptMobileProjectIcons === true
+        ? adaptProjectShellForMobileClient(shell)
+        : Effect.succeed(shell);
     let subagentThreadIds = new Set<string>();
     const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
       shouldPublishShellApplicationEvent(stored, subagentThreadIds);
@@ -1687,11 +1701,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
       function* (snapshotSequence: number) {
         const enriched = yield* enrichProjectShells(yield* projects.listShells());
+        const projected = yield* adaptProjects(enriched.projects);
         return {
           snapshot: {
             schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
             snapshotSequence,
-            projects: enriched.projects,
+            projects: projected,
             threads: [],
             archivedThreads: [],
           } as OrchestrationV2ShellSnapshot,
@@ -1717,10 +1732,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
       });
       subagentThreadIds = forSubscriber.subagentThreadIds;
       const enriched = yield* enrichProjectShells(forSubscriber.snapshot.projects);
+      const projected = yield* adaptProjects(enriched.projects);
       return {
         snapshot: {
           ...forSubscriber.snapshot,
-          projects: enriched.projects,
+          projects: projected,
         } as OrchestrationV2ShellSnapshot,
         resolvedRepositoryIdentityRoots: enriched.resolvedRepositoryIdentityRoots,
       };
@@ -1736,18 +1752,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         };
       }
       const project = yield* projectService.getShell(stored.aggregateId);
-      return Option.match(project, {
-        onNone: () => ({
+      if (Option.isNone(project)) {
+        return {
           kind: "project.removed" as const,
           sequence: stored.sequence,
           projectId: stored.aggregateId,
-        }),
-        onSome: (value) => ({
-          kind: "project.updated" as const,
-          sequence: stored.sequence,
-          project: value,
-        }),
-      });
+        };
+      }
+      return {
+        kind: "project.updated" as const,
+        sequence: stored.sequence,
+        project: yield* adaptProject(project.value),
+      };
     });
 
     const projectShellItems = Effect.fn("ws.orchestrationV2.projectShellItems")(function* (
@@ -1820,12 +1836,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
             ]),
           );
           const snapshotSequence = yield* applicationEvents.latestApplicationSequence;
-          const changedProjects = (yield* projects.listShells({
-            workspaceRoots: [...identities.keys()],
-          })).map((project) => ({
-            ...project,
-            repositoryIdentity: identities.get(project.workspaceRoot) ?? null,
-          }));
+          const changedProjects = yield* adaptProjects(
+            (yield* projects.listShells({
+              workspaceRoots: [...identities.keys()],
+            })).map((project) => ({
+              ...project,
+              repositoryIdentity: identities.get(project.workspaceRoot) ?? null,
+            })),
+          );
           return shellStreamItemFromEnrichmentRefresh({
             snapshot: {
               schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
@@ -2046,6 +2064,7 @@ export const layerWsRpc = (
       const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
       const analytics = yield* AnalyticsService.AnalyticsService;
       const originProps = clientAnalyticsProps;
+      const isMobileClient = clientAnalyticsProps.surface === "mobile";
       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
         const usage = commandFeatureUsage(command);
         return Effect.all(
@@ -2589,10 +2608,13 @@ export const layerWsRpc = (
             latestSequence: applicationEvents.latestApplicationSequence,
           });
           const enriched = yield* enrichProjectShells(projects);
+          const shownProjects = isMobileClient
+            ? yield* adaptProjectShellsForMobileClient(enriched.projects)
+            : enriched.projects;
           return {
             schemaVersion: threads.schemaVersion,
             snapshotSequence,
-            projects: enriched.projects,
+            projects: shownProjects,
             threads: threads.archivedThreads,
             ...(input.compactShell === true ? { compactShell: true as const } : {}),
             ...(input.compactIds === true ? { idTable: true as const } : {}),
@@ -3133,7 +3155,12 @@ export const layerWsRpc = (
             ),
           ),
         [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (input) =>
-          Stream.unwrap(subscribeOrchestrationV2Shell(input)),
+          Stream.unwrap(
+            subscribeOrchestrationV2Shell({
+              ...input,
+              ...(isMobileClient ? { adaptMobileProjectIcons: true } : {}),
+            }),
+          ),
         [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
           Stream.unwrap(
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -4162,10 +4189,14 @@ export const layerWsRpc = (
                   resource: input.resource,
                 });
               }
+              const projectLucideIcon = isMobileClient
+                ? mobileLucideProjectIcon(project.value.projectIcon)
+                : null;
               // Clone projects precede their files; clients retry asset URLs after clone completion.
               const clone = yield* projectCloneTracker.get(project.value.projectId);
               return yield* issueAssetUrl({
                 resource: input.resource,
+                ...(projectLucideIcon ? { projectLucideIcon } : {}),
                 ...(project.value.faviconPath
                   ? { projectFaviconPath: project.value.faviconPath }
                   : {}),

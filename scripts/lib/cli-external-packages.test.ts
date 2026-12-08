@@ -199,4 +199,11 @@ describe("findEsmImportsOfExternalPackages", () => {
       "node-pty",
     ]);
   });
+
+  it("scans bundled export blocks that nest thousands of expressions deep", () => {
+    const exports = Array.from({ length: 20_000 }, (_, index) => `e.Icon${index}=i`).join(",");
+    const source = `${exports};\nconst pty = () => import("node-pty");`;
+
+    assert.deepStrictEqual(findEsmImportsOfExternalPackages(source), ["node-pty"]);
+  });
 });
