@@ -4951,7 +4951,7 @@ index c7c5e6bcb24215c175a3ee0bca67c86fa06b1025..afc673986ecb5044589ee71422374760
 +  });
 +});
 diff --git a/apps/web/src/components/Sidebar.logic.ts b/apps/web/src/components/Sidebar.logic.ts
-index 488d163967d5bd0ce17b420243ccb2a5684afdd7..89a200d2cf80a73ad90cf6f8513a2006a7bbbdcc 100644
+index 785b377c26410471ca0bcde4c90c9917409bb973..b5dbf458d16dddd848deba3d14c58c8f5a0b5490 100644
 --- a/apps/web/src/components/Sidebar.logic.ts
 +++ b/apps/web/src/components/Sidebar.logic.ts
 @@ -1,3 +1,4 @@
@@ -4959,7 +4959,7 @@ index 488d163967d5bd0ce17b420243ccb2a5684afdd7..89a200d2cf80a73ad90cf6f8513a2006
  import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
  import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
  import {
-@@ -60,7 +61,12 @@ import { isPreviewFocused } from "../lib/previewFocus";
+@@ -63,7 +64,12 @@ import { isPreviewFocused } from "../lib/previewFocus";
  import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPickerVisibility";
  import { shortcutModifierStore } from "../shortcutModifierState";
  import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -4973,7 +4973,7 @@ index 488d163967d5bd0ce17b420243ccb2a5684afdd7..89a200d2cf80a73ad90cf6f8513a2006
  
  export function shouldNavigateAfterThreadPark(input: {
    readonly threadKey: string;
-@@ -621,8 +627,17 @@ type ThreadStatusInput = Pick<
+@@ -825,8 +831,17 @@ type ThreadStatusInput = Pick<
  };
  
  // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
@@ -4992,7 +4992,7 @@ index 488d163967d5bd0ce17b420243ccb2a5684afdd7..89a200d2cf80a73ad90cf6f8513a2006
      terminalFocus: isTerminalFocused(),
      terminalOpen:
        routeThreadRef !== null &&
-@@ -711,15 +726,13 @@ export function useThreadJumpHintsVisible(
+@@ -915,15 +930,13 @@ export function useThreadJumpHintsVisible(
    keybindings: ResolvedKeybindingsConfig,
    routeThreadRef: ScopedThreadRef | null,
  ): boolean {
@@ -5016,10 +5016,10 @@ index 488d163967d5bd0ce17b420243ccb2a5684afdd7..89a200d2cf80a73ad90cf6f8513a2006
  
  export function resolveThreadLastVisitedAt(
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 8377ced3ae94f0278677be301a843020bcb9b97b..93da8a997dca038c04eb5a689aa6cd03ac9189da 100644
+index aa70fa8ee6e5fedd5ff6ed00174a170abb20c560..d3c5fe20c95d1b4cf3ece4528e72d50e42265b69 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -1539,10 +1539,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1596,10 +1596,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
  
    const jumpLabelByKey = (() => {
      const mapping = new Map<string, string>();
@@ -5032,7 +5032,7 @@ index 8377ced3ae94f0278677be301a843020bcb9b97b..93da8a997dca038c04eb5a689aa6cd03
        if (label) mapping.set(rowKey, label);
      }
      return mapping;
-@@ -3179,7 +3180,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3392,7 +3393,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            capture
              ? threadTraversalDirectionFromCommand(candidate) !== null
              : threadJumpIndexFromCommand(candidate) !== null,
@@ -5354,7 +5354,7 @@ index 0000000000000000000000000000000000000000..4484aa3c39524a13778a6accc3997fdc
 +  );
 +}
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 99b5a69d1b2ba5fbc5225c2d84ac76c1587590e0..d703244ddaeed3799489901f9484d97623b32d75 100644
+index a4cf88331bf120e4da528224c62145eb41fb3451..ca65e86d74c3c97d592366ffe7b66cd585397dc6 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
 @@ -15,7 +15,8 @@ import {
@@ -5367,7 +5367,7 @@ index 99b5a69d1b2ba5fbc5225c2d84ac76c1587590e0..d703244ddaeed3799489901f9484d976
  import {
    importPastedComposerText,
    type PastedComposerClipboard,
-@@ -860,6 +861,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -870,6 +871,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
    const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
    const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
    const openPrLink = useOpenPrLink(routeThreadRef);
@@ -5375,7 +5375,7 @@ index 99b5a69d1b2ba5fbc5225c2d84ac76c1587590e0..d703244ddaeed3799489901f9484d976
    const [previewFileId, setPreviewFileId] = useState<string | null>(null);
    const previewFile = composerFiles.find((file) => file.id === previewFileId);
    const composerContextActions = {
-@@ -892,7 +894,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -902,7 +904,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
        )?.attachment;
        if (queuedFile && isQueuedFileAttachment(queuedFile)) onFileOpen(queuedFile);
      },
@@ -7806,10 +7806,10 @@ index dabe55dd8b0b22d1e6b8498c72abd08c39aa98ea..63ea0091373aa29c919903e9eb082322
      return resolve(msg`Thread: Jump: ${{ n: raw.slice("thread.jump.".length) }}`);
    }
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index 67f0179dd43265c66e29b357c837bffb1a502ba6..7164c66053c2ad0bb2b35b9a5050c12eddc5721f 100644
+index 3168ce149d175c0d5b2060ffbbdfed4d4726cf90..65eb5ce61b16d4b37e8a1968f158a6a3b256da00 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-@@ -79,7 +79,7 @@ import { msg, T, useGT, useMessages, Var, plural, part, n } from "gt-react";
+@@ -80,7 +80,7 @@ import { msg, T, useGT, useMessages, Var, plural, part, n } from "gt-react";
  
  import type { MessageResolver } from "../../i18n/messages";
  
@@ -7818,7 +7818,7 @@ index 67f0179dd43265c66e29b357c837bffb1a502ba6..7164c66053c2ad0bb2b35b9a5050c12e
  import { useOpenPrLink } from "../../lib/openPullRequestLink";
  import { useUiStateStore } from "../../uiStateStore";
  import { useThreadSelectionStore } from "../../threadSelectionStore";
-@@ -1279,7 +1279,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1301,7 +1301,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
      supportsMultiplePullRequests ? thread.pullRequests : undefined,
    );
    const openLinkedItems = () => {
@@ -8103,10 +8103,10 @@ index 14a57bb70a771e9501d8261dbae1fe34ac41ee97..941788acc61abbbdffb3f973fe6a5a60
  
    return {
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index aec07342b678b111112669bd69d228d1e58cdfb8..c53fdf6e2a2fb859d575d672de835bbf3bb99f4d 100644
+index 414bf81028a072cf01ff9d3d824a6860bf5ed46c..5cb6f4be9af448b1364d7b66fffdf5fda7ffae2e 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -22924,7 +22924,6 @@
+@@ -22950,7 +22950,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code konnte diesen Arbeitsbereich nicht bestätigen.",
@@ -8114,7 +8114,7 @@ index aec07342b678b111112669bd69d228d1e58cdfb8..c53fdf6e2a2fb859d575d672de835bbf
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -23156,5 +23155,21 @@
+@@ -23182,5 +23181,21 @@
    "aba29e77e52bca46": "Löschen",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8138,10 +8138,10 @@ index aec07342b678b111112669bd69d228d1e58cdfb8..c53fdf6e2a2fb859d575d672de835bbf
 +  "59bfd3ac51b46785": "In Seitenbereich verschieben"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 0a2682686f7236cfdbe4efcfd7261641f1ff4db5..6616e550005ddc17b98ff8bb59a78cc7962350dc 100644
+index 4da7c8add80df41c8f3a16bef7105e2825e67098..1f311d9851a9247ba30edf302468fc35ca4eaef7 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -22564,7 +22564,6 @@
+@@ -22590,7 +22590,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code could not confirm this workspace.",
@@ -8149,7 +8149,7 @@ index 0a2682686f7236cfdbe4efcfd7261641f1ff4db5..6616e550005ddc17b98ff8bb59a78cc7
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -22795,5 +22794,21 @@
+@@ -22821,5 +22820,21 @@
    "aba29e77e52bca46": "Delete",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8173,10 +8173,10 @@ index 0a2682686f7236cfdbe4efcfd7261641f1ff4db5..6616e550005ddc17b98ff8bb59a78cc7
 +  "59bfd3ac51b46785": "Move to side panel"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index d2f55b47d18bd632029dcc7e92c558640265a383..4a9e999e55b887645b1c6df1409a8cea99cedf55 100644
+index 5742c76731c07902200ddc9ddbdc47082062ba96..e67f1a93e069b4996bdf71fe91d8bb689599d15b 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -22854,7 +22854,6 @@
+@@ -22880,7 +22880,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code no pudo confirmar este espacio de trabajo.",
@@ -8184,7 +8184,7 @@ index d2f55b47d18bd632029dcc7e92c558640265a383..4a9e999e55b887645b1c6df1409a8cea
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -23082,5 +23081,21 @@
+@@ -23108,5 +23107,21 @@
    "aba29e77e52bca46": "Eliminar",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8208,10 +8208,10 @@ index d2f55b47d18bd632029dcc7e92c558640265a383..4a9e999e55b887645b1c6df1409a8cea
 +  "59bfd3ac51b46785": "Mover al panel lateral"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 26306a2a509f18a034f74a9114380dedb814d3c5..8e1cd0da315fa3135e55ea865de2dbfa2adf7f62 100644
+index 273700da4b036fde4efd760ce53fd13b3bb45b19..6cb03fa23b81b714ed697ef705f4aaae50e5d210 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -22960,7 +22960,6 @@
+@@ -22986,7 +22986,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code n’a pas pu confirmer cet espace de travail.",
@@ -8219,7 +8219,7 @@ index 26306a2a509f18a034f74a9114380dedb814d3c5..8e1cd0da315fa3135e55ea865de2dbfa
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -23193,5 +23192,21 @@
+@@ -23219,5 +23218,21 @@
    "aba29e77e52bca46": "Supprimer",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8243,10 +8243,10 @@ index 26306a2a509f18a034f74a9114380dedb814d3c5..8e1cd0da315fa3135e55ea865de2dbfa
 +  "59bfd3ac51b46785": "Déplacer vers le panneau latéral"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 4c6a4d94cabf04231bd8705e4dd2e9410e0bfe6a..65ea308fc08874420a8e4e29de76c9a79385168d 100644
+index 27ae4400038107328e211672a1a00b2107a901aa..2f6ea724d06c0750cf68fdc6715846ad62a3edf9 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -21847,7 +21847,6 @@
+@@ -21873,7 +21873,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code はこのワークスペースを確認できませんでした。",
@@ -8254,7 +8254,7 @@ index 4c6a4d94cabf04231bd8705e4dd2e9410e0bfe6a..65ea308fc08874420a8e4e29de76c9a7
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -22079,5 +22078,21 @@
+@@ -22105,5 +22104,21 @@
    "aba29e77e52bca46": "削除",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8278,10 +8278,10 @@ index 4c6a4d94cabf04231bd8705e4dd2e9410e0bfe6a..65ea308fc08874420a8e4e29de76c9a7
 +  "59bfd3ac51b46785": "サイドパネルに移動"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 71ce30832aac81434bfb97c6731af638e4e8907d..4afc4a01916ee3e06ae45e31167fca25cbe17989 100644
+index f2f12ad99cc56ad36fe4d2ba616b87a14a2eac02..4f6e2816232e4e375ccc673c35f195a32eac5ae9 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -21679,7 +21679,6 @@
+@@ -21705,7 +21705,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code에서 이 작업 영역을 확인할 수 없습니다.",
@@ -8289,7 +8289,7 @@ index 71ce30832aac81434bfb97c6731af638e4e8907d..4afc4a01916ee3e06ae45e31167fca25
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -21911,5 +21910,21 @@
+@@ -21937,5 +21936,21 @@
    "aba29e77e52bca46": "삭제",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8313,10 +8313,10 @@ index 71ce30832aac81434bfb97c6731af638e4e8907d..4afc4a01916ee3e06ae45e31167fca25
 +  "59bfd3ac51b46785": "사이드 패널로 이동"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 04530cd3fe19a6b8a8d378acefb5376dba0a175c..771bd2abd0939d8a094b64335b7f50ef2a851736 100644
+index 3c9078df9a84e6d10367bab96bec5f124c1c4dcf..1d383e58b2e76c998ef24552064157beddb6a95e 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -24490,7 +24490,6 @@
+@@ -24516,7 +24516,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code nie mógł potwierdzić tego obszaru roboczego.",
@@ -8324,7 +8324,7 @@ index 04530cd3fe19a6b8a8d378acefb5376dba0a175c..771bd2abd0939d8a094b64335b7f50ef
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -24722,5 +24721,21 @@
+@@ -24748,5 +24747,21 @@
    "aba29e77e52bca46": "Usuń",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8348,10 +8348,10 @@ index 04530cd3fe19a6b8a8d378acefb5376dba0a175c..771bd2abd0939d8a094b64335b7f50ef
 +  "59bfd3ac51b46785": "Przenieś do panelu bocznego"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 0485ea056e42c1978891096c87213ba556352667..856cdcd367dad9b9402ea75e3e3681930058a20a 100644
+index 90509350afc80eecdef7d95b2ce38c466444f192..9b227c0fba835096f56a33f17b0b69cfd429c2db 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -22861,7 +22861,6 @@
+@@ -22887,7 +22887,6 @@
      "."
    ],
    "ab203727862a7f76": "O G Code não conseguiu confirmar este workspace.",
@@ -8359,7 +8359,7 @@ index 0485ea056e42c1978891096c87213ba556352667..856cdcd367dad9b9402ea75e3e368193
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -23098,5 +23097,21 @@
+@@ -23124,5 +23123,21 @@
    "aba29e77e52bca46": "Excluir",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8383,10 +8383,10 @@ index 0485ea056e42c1978891096c87213ba556352667..856cdcd367dad9b9402ea75e3e368193
 +  "59bfd3ac51b46785": "Mover para o painel lateral"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index f28997c9f7101f399123974268bc019279d1a29d..5c9d5e857ffd6bdca63b41780efcf9521914d00f 100644
+index 1209db2abb122b77f66547d5c67ec095db41acaf..8cd48c08c18b1068dfa6d4e3ba0e68d5ee4afe5d 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -24325,7 +24325,6 @@
+@@ -24351,7 +24351,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code не удалось подтвердить эту рабочую область.",
@@ -8394,7 +8394,7 @@ index f28997c9f7101f399123974268bc019279d1a29d..5c9d5e857ffd6bdca63b41780efcf952
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -24561,5 +24560,21 @@
+@@ -24587,5 +24586,21 @@
    "aba29e77e52bca46": "Удалить",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8418,10 +8418,10 @@ index f28997c9f7101f399123974268bc019279d1a29d..5c9d5e857ffd6bdca63b41780efcf952
 +  "59bfd3ac51b46785": "Переместить на боковую панель"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index eb43673f9c448ed9212d6b6b9bf1e61acfeb164e..c809a03c7af4cab842cfc5dd9a4b9b444c0008d0 100644
+index 382c6c98e9c2cff1b50e52bf219ca69fa417527f..d558d831116da64af13ec29e5a23a2404f13e3ac 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -22704,7 +22704,6 @@
+@@ -22730,7 +22730,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code kunde inte bekräfta den här arbetsytan.",
@@ -8429,7 +8429,7 @@ index eb43673f9c448ed9212d6b6b9bf1e61acfeb164e..c809a03c7af4cab842cfc5dd9a4b9b44
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -22931,5 +22930,21 @@
+@@ -22957,5 +22956,21 @@
    "aba29e77e52bca46": "Ta bort",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8453,10 +8453,10 @@ index eb43673f9c448ed9212d6b6b9bf1e61acfeb164e..c809a03c7af4cab842cfc5dd9a4b9b44
 +  "59bfd3ac51b46785": "Flytta till sidopanelen"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 477aaea3cfdd1aaf675546a1f14d3d6544834e22..406b14ebf409c32cf6b3e7a2d6fceccd4b37cbec 100644
+index 5830c13f90f7da85ee2df14c045d39d898a79d66..e3edaca7aac8d5fcda17f625cdffc733080a8c56 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21296,7 +21296,6 @@
+@@ -21322,7 +21322,6 @@
      "."
    ],
    "ab203727862a7f76": "G Code 无法确认此工作区。",
@@ -8464,7 +8464,7 @@ index 477aaea3cfdd1aaf675546a1f14d3d6544834e22..406b14ebf409c32cf6b3e7a2d6fceccd
    "77f11706c6dbdd6d": [
      "When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the",
      " ",
-@@ -21518,5 +21517,21 @@
+@@ -21544,5 +21543,21 @@
    "aba29e77e52bca46": "删除",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8488,7 +8488,7 @@ index 477aaea3cfdd1aaf675546a1f14d3d6544834e22..406b14ebf409c32cf6b3e7a2d6fceccd
 +  "59bfd3ac51b46785": "移至侧边面板"
  }
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
-index a73380dd6c6f8815d2f5a8f9e2dd1c910c72b881..92a355a7fbc0f15c5a0780678a06a78f29034038 100644
+index b8c614ba2d0a7462137915f499092e7fdb7ef674..4f975e646c959a5fd32481f02b053f334c745cb6 100644
 --- a/apps/web/src/index.css
 +++ b/apps/web/src/index.css
 @@ -184,7 +184,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
@@ -8500,7 +8500,7 @@ index a73380dd6c6f8815d2f5a8f9e2dd1c910c72b881..92a355a7fbc0f15c5a0780678a06a78f
    --font-mono:
      ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
  }
-@@ -555,6 +555,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -556,6 +556,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    }
  }
  
@@ -8511,7 +8511,7 @@ index a73380dd6c6f8815d2f5a8f9e2dd1c910c72b881..92a355a7fbc0f15c5a0780678a06a78f
  @utility topbar-scroll-fade {
    -webkit-mask-image:
      linear-gradient(
-@@ -1567,6 +1571,156 @@ html[data-theme-token-probe] *::after {
+@@ -1570,6 +1574,156 @@ html[data-theme-token-probe] *::after {
    top: calc(100% + 0.35rem);
  }
  

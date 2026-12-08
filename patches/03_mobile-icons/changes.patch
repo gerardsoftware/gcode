@@ -1293,7 +1293,7 @@ index b45ba445d6785ee787b5504d909f632545a4692f..d08a26f974aa2da59bf3184e5b0bbc19
  const acpInstanceId = ProviderInstanceId.make("acpRegistry_test");
  const acpProjectId = ProjectId.make("project:acp");
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 73462574417490686f53d9cc8a9fbeedea182618..cda5989cf89ce6a1620a0e3b0f04b9f76bde94d9 100644
+index d13c943cb4a81253f398aea47e1ae3f0a94a27c8..2b6ff569973dc0eb40defb1feb72e4a6c05a5998 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -221,6 +221,11 @@ import {
@@ -1430,7 +1430,7 @@ index 73462574417490686f53d9cc8a9fbeedea182618..cda5989cf89ce6a1620a0e3b0f04b9f7
              threads: threads.archivedThreads,
              ...(input.compactShell === true ? { compactShell: true as const } : {}),
              ...(input.compactIds === true ? { idTable: true as const } : {}),
-@@ -3133,7 +3155,12 @@ export const layerWsRpc = (
+@@ -3134,7 +3156,12 @@ export const layerWsRpc = (
              ),
            ),
          [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (input) =>
@@ -1444,7 +1444,7 @@ index 73462574417490686f53d9cc8a9fbeedea182618..cda5989cf89ce6a1620a0e3b0f04b9f7
          [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
            Stream.unwrap(
              Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-@@ -4162,10 +4189,14 @@ export const layerWsRpc = (
+@@ -4163,10 +4190,14 @@ export const layerWsRpc = (
                    resource: input.resource,
                  });
                }
