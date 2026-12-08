@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { assemble, nightlyPattern } from "../scripts/assemble.mjs";
 import { checkCatalogs } from "../scripts/check-catalogs.mjs";
 import { updateReadme } from "../scripts/update-readme.mjs";
-import { changelog, releaseNotes, validateUpstreamHighlight } from "../scripts/version.mjs";
+import { changelog, releaseNotes, releasesPackage, validateUpstreamHighlight } from "../scripts/version.mjs";
 
 test("release notes preserve Markdown and put upstream last in a fixed order", () => {
   const tag = "v0.1.13-nightly.20261125.5258";
@@ -28,6 +28,12 @@ test("release notes preserve Markdown and put upstream last in a fixed order", (
   ].join("\n\n"));
   assert.match(releaseNotes([], tag, ""), /^#### Based on T3 Code /);
   assert.throws(() => releaseNotes([{ id: "no-title", summary: "Add search" }], tag, ""), /level-four heading/);
+});
+
+test("only Changesets that name a package start a release", () => {
+  assert.equal(releasesPackage("---\n---\n"), false);
+  assert.equal(releasesPackage("---\r\n---\r\n"), false);
+  assert.equal(releasesPackage('---\n"gcode": patch\n---\n\n#### Fix a crash\n'), true);
 });
 
 test("upstream highlights omit the link that release notes generate", () => {
