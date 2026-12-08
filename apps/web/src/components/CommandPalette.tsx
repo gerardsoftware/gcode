@@ -77,6 +77,10 @@ import {
   LinkIcon,
   MessageSquareIcon,
   PaletteIcon,
+  PanelBottomCloseIcon,
+  PanelBottomIcon,
+  PanelRightIcon,
+  PanelTopIcon,
   RotateCcwIcon,
   SettingsIcon,
   MonitorIcon,
@@ -186,10 +190,16 @@ import {
   useCommandPaletteStore,
 } from "../commandPaletteStore";
 import {
+  activeSurfaceIdInPlacement,
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
+  selectThreadRightPanelState,
+  surfacesInPlacement,
+  type SurfacePlacement,
   useRightPanelStore,
+  withSurfacePlacement,
 } from "../rightPanelStore";
+import { focusedSurfacePlacement } from "../lib/surfaceTabShortcuts";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -870,6 +880,9 @@ function OpenCommandPaletteDialog(props: {
       : null;
   const activeThreadPreviewOpen = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef) === "preview",
+  );
+  const activeThreadPanelState = useRightPanelStore((state) =>
+    selectThreadRightPanelState(state.byThreadKey, previewPanelThreadRef),
   );
   const supportsThreadFind =
     environments.find((environment) => environment.environmentId === activeThread?.environmentId)
@@ -1700,7 +1713,10 @@ function OpenCommandPaletteDialog(props: {
         !activeThread.issues?.length,
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
-        useRightPanelStore.getState().open(threadRef, "pull-requests");
+        const targetPlacement = focusedSurfacePlacement(getCommandPaletteReturnFocus()) ?? "main";
+        withSurfacePlacement(targetPlacement, () =>
+          useRightPanelStore.getState().open(threadRef, "pull-requests"),
+        );
       },
     });
   }
@@ -1717,6 +1733,110 @@ function OpenCommandPaletteDialog(props: {
         openGuestShareDialog(threadRef);
       },
     });
+  }
+
+  if (activeThread) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    const panelState = activeThreadPanelState;
+    const bottomSurfaces = surfacesInPlacement(panelState, "bottom");
+    const focusedPlacement = focusedSurfacePlacement(getCommandPaletteReturnFocus());
+    const activePlacement: SurfacePlacement | null = (() => {
+      if (focusedPlacement) {
+        const id = activeSurfaceIdInPlacement(panelState, focusedPlacement);
+        if (id && (focusedPlacement !== "sidebar" || panelState.isOpen)) return focusedPlacement;
+      }
+      if (panelState.mainActiveSurfaceId) return "main";
+      if (panelState.bottomActiveSurfaceId) return "bottom";
+      if (panelState.isOpen && panelState.activeSurfaceId) return "sidebar";
+      return null;
+    })();
+    const activeSurfaceId = activePlacement
+      ? activeSurfaceIdInPlacement(panelState, activePlacement)
+      : null;
+
+    if (activePlacement && activeSurfaceId) {
+      if (activePlacement !== "main") {
+        actionItems.push({
+          kind: "action",
+          value: "action:move-active-tab-to-main",
+          searchTerms: ["move", "tab", "main", "panel", "pane", "upper", "workspace"],
+          title: gt`Move active tab to main panel`,
+          icon: <PanelTopIcon className={ITEM_ICON_CLASS} />,
+          run: async () => {
+            useRightPanelStore.getState().moveSurfaceToPane(threadRef, activeSurfaceId, "main");
+          },
+        });
+      }
+      if (activePlacement !== "bottom") {
+        actionItems.push({
+          kind: "action",
+          value: "action:move-active-tab-to-bottom",
+          searchTerms: ["move", "tab", "lower", "bottom", "split", "panel", "pane"],
+          title: gt`Move active tab to bottom panel`,
+          icon: <PanelBottomIcon className={ITEM_ICON_CLASS} />,
+          run: async () => {
+            useRightPanelStore.getState().moveSurfaceToPane(threadRef, activeSurfaceId, "bottom");
+          },
+        });
+      }
+      if (activePlacement !== "sidebar") {
+        actionItems.push({
+          kind: "action",
+          value: "action:move-active-tab-to-sidebar",
+          searchTerms: ["move", "tab", "side", "sidebar", "right", "panel"],
+          title: gt`Move active tab to side panel`,
+          icon: <PanelRightIcon className={ITEM_ICON_CLASS} />,
+          run: async () => {
+            useRightPanelStore.getState().moveSurfaceToPane(threadRef, activeSurfaceId, "sidebar");
+          },
+        });
+      }
+    }
+
+    if (bottomSurfaces.length > 0) {
+      actionItems.push({
+        kind: "action",
+        value: "action:close-bottom-panel",
+        searchTerms: ["close", "lower", "bottom", "split", "panel", "pane", "workspace"],
+        title: gt`Close bottom panel`,
+        icon: <PanelBottomCloseIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          useRightPanelStore.getState().moveSurfacesToPane(
+            threadRef,
+            bottomSurfaces.map(({ id }) => id),
+            "main",
+          );
+          window.dispatchEvent(
+            new CustomEvent("t3code:workspace-split-pane", { detail: { action: "close" } }),
+          );
+        },
+      });
+    } else {
+      actionItems.push({
+        kind: "action",
+        value: "action:split-down",
+        searchTerms: ["split", "down", "workspace", "below", "lower", "bottom", "panel", "pane"],
+        title: gt`Split down`,
+        icon: <PanelBottomIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          window.dispatchEvent(
+            new CustomEvent("t3code:workspace-split-pane", { detail: { action: "open" } }),
+          );
+        },
+      });
+    }
+    if (!panelState.isOpen) {
+      actionItems.push({
+        kind: "action",
+        value: "action:split-right",
+        searchTerms: ["split", "right", "side", "panel", "workspace"],
+        title: gt`Split right`,
+        icon: <PanelRightIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          useRightPanelStore.getState().show(threadRef);
+        },
+      });
+    }
   }
 
   if (activeThread !== null) {

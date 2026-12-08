@@ -28,9 +28,15 @@ import {
   selectThreadPanelOpen,
   type FileTabMode,
   type RightPanelSurface,
+  type SurfacePlacement,
+  withSurfacePlacement,
+  surfacePlacementOf,
+  selectThreadRightPanelState,
   useRightPanelStore,
   withPullRequestUrlHost,
 } from "../../rightPanelStore";
+import { usePanePlacement } from "../../lib/panePlacementContext";
+import { focusedSurfacePlacement } from "../../lib/surfaceTabShortcuts";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { setActivePreviewTab } from "../../previewStateStore";
 import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
@@ -117,20 +123,36 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   } = input;
 
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
+  const panePlacement = usePanePlacement();
+  const focusedPanePlacement = (): SurfacePlacement =>
+    focusedSurfacePlacement(typeof document === "undefined" ? null : document.activeElement) ??
+    (rightPanelMaximized ? "sidebar" : "main");
   const onToggleDiff = () => {
     if (!diffOpen) {
       onDiffPanelOpen?.();
     }
     if (activeThreadRef) {
-      useRightPanelStore.getState().toggle(activeThreadRef, "diff");
+      const explicit = focusedSurfacePlacement(
+        typeof document === "undefined" ? null : document.activeElement,
+      );
+      const targetPlacement =
+        explicit ?? (diffOpen ? "sidebar" : rightPanelMaximized ? "sidebar" : "main");
+      withSurfacePlacement(targetPlacement, () =>
+        useRightPanelStore.getState().toggle(activeThreadRef, "diff"),
+      );
     }
   };
   const onToggleDiffStable = useStableCallback(onToggleDiff);
-  const createBrowserSurface = (profileId?: string, duplicateFrom?: PreviewSessionSnapshot) => {
+  const createBrowserSurface = (
+    profileId?: string,
+    duplicateFrom?: PreviewSessionSnapshot,
+    placement?: SurfacePlacement,
+  ) => {
     if (!activeThreadRef || !canOperatePreview) return;
     void addBrowserSurface({
       threadRef: activeThreadRef,
       openPreview,
+      ...(placement === undefined ? {} : { placement }),
       ...(profileId === undefined ? {} : { profileId }),
       ...(duplicateFrom === undefined ? {} : { duplicateFrom }),
     }).then((result) => {
@@ -147,10 +169,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       }
     });
   };
-  const duplicateBrowserSurface = (surface: RightPanelSurface) => {
+  const duplicateBrowserSurface = (surface: RightPanelSurface, placement?: SurfacePlacement) => {
     if (surface.kind !== "preview" || !surface.resourceId) return;
     const snapshot = activePreviewState.sessions[surface.resourceId];
-    if (snapshot) createBrowserSurface(undefined, snapshot);
+    if (snapshot) createBrowserSurface(undefined, snapshot, placement);
   };
   const duplicateBrowserSurfaceStable = useStableCallback(duplicateBrowserSurface);
   const createBrowserSurfaceStable = useStableCallback(createBrowserSurface);
@@ -175,13 +197,15 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
   };
   const addPullRequestsSurfaceStable = useStableCallback(addPullRequestsSurface);
-  const addDeviceSurface = () => {
+  const addDeviceSurface = (placement: SurfacePlacement = "sidebar") => {
     if (!activeThreadRef) return;
     if (needsDeviceSetup(readLoadedDeviceState(activeThreadRef.environmentId), serverSettings)) {
-      openDeviceSetupDialog(scopedThreadKey(activeThreadRef));
+      openDeviceSetupDialog(scopedThreadKey(activeThreadRef), placement);
       return;
     }
-    useRightPanelStore.getState().open(activeThreadRef, "device");
+    withSurfacePlacement(placement, () =>
+      useRightPanelStore.getState().open(activeThreadRef, "device"),
+    );
   };
   const addDeviceSurfaceStable = useStableCallback(addDeviceSurface);
   const openFileSurface = (relativePath: string, tabMode?: FileTabMode) => {
@@ -218,11 +242,14 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     }
     if (!canOperatePreview) return;
     const activeTabId = activePreviewState.activeTabId;
+    const targetPlacement = focusedPanePlacement();
     if (activeTabId) {
-      useRightPanelStore.getState().openBrowser(activeThreadRef, activeTabId);
+      withSurfacePlacement(targetPlacement, () =>
+        useRightPanelStore.getState().openBrowser(activeThreadRef, activeTabId),
+      );
       dockFloatingPreviewInPanel(activeThreadRef);
     } else {
-      createBrowserSurface();
+      createBrowserSurface(undefined, undefined, targetPlacement);
     }
   };
   const togglePreviewPanelStable = useStableCallback(togglePreviewPanel);
@@ -240,14 +267,21 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       const kind = sideThreadKindOf(
         readThreadShell(scopeThreadRef(activeThreadRef.environmentId, surface.threadId)),
       );
+      const panelState = selectThreadRightPanelState(
+        useRightPanelStore.getState().byThreadKey,
+        activeThreadRef,
+      );
+      const placement = surfacePlacementOf(panelState, surface.id);
+      const area =
+        placement === "main" ? "surface-tab" : placement === "bottom" ? "bottom-panel" : "panel";
       // A thread with no composer, or one not known yet, takes focus as any other tab does.
       requestWorkspaceFocus(
         kind !== null && sideThreadComposer(kind) === "composer"
           ? {
-              area: "panel",
+              area,
               selector: `[data-side-chat-pane="${CSS.escape(surface.threadId)}"] [data-workspace-area="composer"] [contenteditable="true"]`,
             }
-          : { area: "panel" },
+          : { area },
       );
     }
     if (surface.kind === "diff" && !diffOpen) {
@@ -339,7 +373,9 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const onOpenToolDiffStable = useStableCallback((target: ToolCallDiffTarget) => {
     if (!isServerThread || !activeThreadRef) return;
     useDiffPanelStore.getState().selectToolCall(activeThreadRef, target);
-    useRightPanelStore.getState().open(activeThreadRef, "diff");
+    withSurfacePlacement(panePlacement, () =>
+      useRightPanelStore.getState().open(activeThreadRef, "diff"),
+    );
     onDiffPanelOpen?.();
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the preview action bus to toggle the preview panel
