@@ -30,6 +30,15 @@ function pendingFiles() {
     .sort();
 }
 
+// An empty Changeset (`changeset add --empty`) records a patch change that waits for the next release.
+export function releasesPackage(changeset) {
+  const frontMatter = /^---\r?\n([\s\S]*?)^---/m.exec(changeset);
+  return Boolean(frontMatter?.[1].trim());
+}
+
+const releasingFiles = () =>
+  pendingFiles().filter((file) => releasesPackage(readFileSync(new URL(`.changeset/${file}`, root), "utf8")));
+
 export function releaseNotes(changesets, upstreamTag, highlights) {
   const sections = [...changesets]
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
@@ -67,16 +76,18 @@ function plan() {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+  const changesets = data.changesets.filter((entry) => entry.releases.length > 0);
+  if (data.releases.length === 0 && changesets.length === 0) return { changesets, release: undefined };
   const [release] = data.releases;
   if (data.releases.length !== 1 || release.name !== actual.name || release.oldVersion !== actual.version) {
     throw new Error("Pending Changesets must version the private gcode package.");
   }
-  for (const entry of data.changesets) {
+  for (const entry of changesets) {
     if (entry.releases.length !== 1 || entry.releases[0].name !== actual.name) {
       throw new Error(`Assign a G Code bump to ${entry.id}.md.`);
     }
   }
-  return { ...data, release };
+  return { ...data, changesets, release };
 }
 
 function upstreamHighlights(upstreamTag, oldVersion) {
@@ -103,6 +114,7 @@ function upstreamHighlights(upstreamTag, oldVersion) {
 
 function prepare() {
   const { changesets, release } = plan();
+  if (!release) throw new Error("No pending Changeset versions G Code.");
   const source = readSource();
   const { upstream } = source;
   if (source.patchFormat === "numbered") {
@@ -141,6 +153,10 @@ export function changelog(version, directory = new URL("versions/", releaseDir))
 
 function validate() {
   const { release, changesets } = plan();
+  if (!release) {
+    console.log("No release: the pending Changesets are empty.");
+    return;
+  }
   const { upstream } = readSource();
   releaseNotes(changesets, upstream.tag, upstreamHighlights(upstream.tag, release.oldVersion));
   console.log(release.newVersion);
@@ -179,7 +195,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (command === "prepare") prepare();
   else if (command === "validate") validate();
   else if (command === "verify") verify(arg);
-  else if (command === "pending") console.log(pendingFiles().length);
+  else if (command === "pending") console.log(releasingFiles().length);
   else if (command === "changelog") {
     const directory = process.argv[4];
     process.stdout.write(changelog(arg, directory ? pathToFileURL(`${resolve(directory)}/`) : undefined));
