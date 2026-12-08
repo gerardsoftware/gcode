@@ -24,7 +24,11 @@ import { useRef } from "react";
 import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { useRightPanelStore } from "../../rightPanelStore";
+import {
+  useRightPanelStore,
+  withSurfacePlacement,
+  type SurfacePlacement,
+} from "../../rightPanelStore";
 import { readThreadShell, waitForThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -73,6 +77,7 @@ export function useSideChat(input: {
   const start = async (
     threadRef: ScopedThreadRef,
     content: SideChatStart,
+    placement: SurfacePlacement,
     reuseUnconfirmed = true,
   ): Promise<boolean> => {
     const { message, draft } = content;
@@ -116,7 +121,7 @@ export function useSideChat(input: {
     if (!(await waitForThreadShell(targetRef))) {
       discard();
       // The resent fork's side chat was deleted since; start a new one instead.
-      if (reused !== null) return start(threadRef, content, false);
+      if (reused !== null) return start(threadRef, content, placement, false);
       input.onError(m(msg("The side chat was created, but it did not reach this client.")));
       return false;
     }
@@ -127,7 +132,8 @@ export function useSideChat(input: {
       return false;
     }
     // A reused side chat not yet loaded at the retry may turn out to have its own run.
-    if (reused !== null && sideChatHasStarted(sideChat)) return start(threadRef, content, false);
+    if (reused !== null && sideChatHasStarted(sideChat))
+      return start(threadRef, content, placement, false);
     if (runtimeMode !== sideChat.runtimeMode) {
       const mode = await setThreadRuntimeMode({
         environmentId: threadRef.environmentId,
@@ -167,20 +173,24 @@ export function useSideChat(input: {
       if (modelSelection !== undefined) drafts.setModelSelection(targetRef, modelSelection);
       if (draft !== undefined) drafts.setPrompt(targetRef, draft);
     }
-    useRightPanelStore.getState().openThread(threadRef, targetThreadId);
+    withSurfacePlacement(placement, () =>
+      useRightPanelStore.getState().openThread(threadRef, targetThreadId),
+    );
     return true;
   };
-  const begin = async (content: SideChatStart) => {
+  const begin = async (content: SideChatStart, placement: SurfacePlacement = "sidebar") => {
     const { threadRef } = input;
     if (!threadRef || pendingRef.current) return false;
     pendingRef.current = true;
-    return start(threadRef, content).finally(() => {
+    return start(threadRef, content, placement).finally(() => {
       pendingRef.current = false;
     });
   };
   return {
     available: input.threadRef !== null,
-    open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
+    open: useStableCallback((message?: SideChatMessage, placement?: SurfacePlacement) =>
+      begin(message ? { message } : {}, placement),
+    ),
     openDraft: useStableCallback((draft: string) => begin({ draft })),
   };
 }

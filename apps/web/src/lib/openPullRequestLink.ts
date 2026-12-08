@@ -19,7 +19,13 @@ import { useOpenLink } from "../browser/useOpenLink";
 import { useClientSettings } from "../hooks/useSettings";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { m } from "../i18n/messages";
-import { PULL_REQUESTS_PANEL_REF, rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
+import { usePanePlacement } from "./panePlacementContext";
+import {
+  PULL_REQUESTS_PANEL_REF,
+  rightPanelHostRef,
+  useRightPanelStore,
+  withSurfacePlacement,
+} from "../rightPanelStore";
 import {
   selectThreadBranchBaseRef,
   selectThreadDiffPanelSelection,
@@ -90,6 +96,7 @@ export function useOpenChangeRequestLink(
 ) => boolean {
   const navigate = useNavigate();
   const router = useRouter();
+  const panePlacement = usePanePlacement();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const openInApp = useClientSettings((settings) => settings.pullRequestLinksOpenInApp);
   const ignoreWhitespace = useClientSettings((settings) => settings.diffIgnoreWhitespace);
@@ -126,18 +133,20 @@ export function useOpenChangeRequestLink(
         selectedEnvironmentId: project.environmentId,
       };
       if (resolvedPanelRef) {
-        useRightPanelStore.getState().openPullRequest(resolvedPanelRef, {
-          // The standalone PR panel has a synthetic ref; each tab keeps its real environment.
-          ...(resolvedPanelRef.environmentId === project.environmentId
-            ? {}
-            : { environmentId: project.environmentId }),
-          projectId: project.id,
-          ...(host === undefined ? {} : { host }),
-          repository,
-          url: targetUrl,
-          ...(revealUrl === undefined ? {} : { revealUrl }),
-          number,
-        });
+        withSurfacePlacement(panePlacement, () =>
+          useRightPanelStore.getState().openPullRequest(resolvedPanelRef, {
+            // The standalone PR panel has a synthetic ref; each tab keeps its real environment.
+            ...(resolvedPanelRef.environmentId === project.environmentId
+              ? {}
+              : { environmentId: project.environmentId }),
+            projectId: project.id,
+            ...(host === undefined ? {} : { host }),
+            repository,
+            url: targetUrl,
+            ...(revealUrl === undefined ? {} : { revealUrl }),
+            number,
+          }),
+        );
         // The pull request list keeps its selection in the URL; the Issues page's panel does not.
         if (resolvedPanelRef === PULL_REQUESTS_PANEL_REF) {
           void navigate({
@@ -237,7 +246,9 @@ export function useOpenChangeRequestLink(
             )
           ) {
             useDiffPanelStore.getState().selectCommit(resolvedThreadRef, commit.sha, null);
-            useRightPanelStore.getState().open(resolvedThreadRef, "diff");
+            withSurfacePlacement(panePlacement, () =>
+              useRightPanelStore.getState().open(resolvedThreadRef, "diff"),
+            );
             return;
           }
           if (openPullRequest()) return;
