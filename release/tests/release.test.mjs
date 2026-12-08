@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { assemble, nightlyPattern } from "../scripts/assemble.mjs";
 import { checkCatalogs } from "../scripts/check-catalogs.mjs";
 import { updateReadme } from "../scripts/update-readme.mjs";
-import { changelog, releaseNotes, validateUpstreamHighlight } from "../scripts/version.mjs";
+import { changelog, releaseNotes, releasesPackage, validateUpstreamHighlight } from "../scripts/version.mjs";
 
 test("release notes preserve Markdown and put upstream last in a fixed order", () => {
   const tag = "v0.1.13-nightly.20261125.5258";
@@ -28,6 +28,12 @@ test("release notes preserve Markdown and put upstream last in a fixed order", (
   ].join("\n\n"));
   assert.match(releaseNotes([], tag, ""), /^#### Based on T3 Code /);
   assert.throws(() => releaseNotes([{ id: "no-title", summary: "Add search" }], tag, ""), /level-four heading/);
+});
+
+test("only Changesets that name a package start a release", () => {
+  assert.equal(releasesPackage("---\n---\n"), false);
+  assert.equal(releasesPackage("---\r\n---\r\n"), false);
+  assert.equal(releasesPackage('---\n"gcode": patch\n---\n\n#### Fix a crash\n'), true);
 });
 
 test("upstream highlights omit the link that release notes generate", () => {
@@ -161,9 +167,9 @@ test("feature list links each numbered patch from its front matter", (t) => {
   assert.equal(
     updateReadme(readme, "https://example.com/blob/dev/", patches),
     "# G Code\n\n<!-- BEGIN GENERATED FEATURES -->\n\n" +
-      "- **[Manage Files](https://example.com/blob/dev/patches/01_files/README.md)**: Create files.\n\n" +
+      "- **[Manage Files](https://example.com/blob/dev/patches/01_files/README.md)**\n\n" +
       "<!-- END GENERATED FEATURES -->\n",
   );
-  patch("02_tabs", "title: Tabs\nbranch: 02_tabs");
-  assert.throws(() => updateReadme(readme, "", patches), /one-line summary in patches\/02_tabs/);
+  patch("02_tabs", "title: Tabs\nsummary: Tabs.");
+  assert.throws(() => updateReadme(readme, "", patches), /one-line branch in patches\/02_tabs/);
 });
