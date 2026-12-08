@@ -1,5 +1,5 @@
 diff --git a/apps/server/package.json b/apps/server/package.json
-index b92040550b90e84c64180dc4a44c86ac7f7420ba..02dc090654b8f86adceed264a0f571d6f9e1d368 100644
+index ab1d6d26b70763a007a4321dbdd91f2087c5b761..61b131f33f28d6ed48d264414c1a500ce1a08ced 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
 @@ -73,6 +73,8 @@
@@ -1460,7 +1460,7 @@ index 73462574417490686f53d9cc8a9fbeedea182618..cda5989cf89ce6a1620a0e3b0f04b9f7
                    ? { projectFaviconPath: project.value.faviconPath }
                    : {}),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 79a9e0c57d3d7ceb1b86bddac6f550f548e71ce9..f159bfc490ce0b9733fa02d56299bf840fd0e024 100644
+index 440573773c8efed887f349b878942c8a7324a897..b5a311a9ec98796c9854f7111981bd91f02e7051 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -76,7 +76,7 @@

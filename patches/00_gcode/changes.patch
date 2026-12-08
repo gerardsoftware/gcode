@@ -10594,7 +10594,7 @@ index 8dff1156da63d07ac6e42238cbbc41729b4885d6..89dc13f9df9ea516420c3289f3bded22
        <Image assetName="T3Mark" modifiers={[resizable()]} />
      </HStack>
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 7f2e0d7390cbd7a90a98b2c972dc228d1a7551be..b92040550b90e84c64180dc4a44c86ac7f7420ba 100644
+index d6764d3ce6394aa160f8add9d486e3805dbdbbac..ab1d6d26b70763a007a4321dbdd91f2087c5b761 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
 @@ -8,7 +8,7 @@
