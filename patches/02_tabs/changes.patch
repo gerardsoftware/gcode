@@ -776,7 +776,7 @@ index 5ff5d3d82e8f376f53dc7618484c51ec9b7194af..27de5ec6d30539c3744f3a865b5b76d5
    await page.viewport(1400, 900);
    const thread = threadWithHistory("side-attachments", 1);
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173ee9fdd47e 100644
+index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..bbfd9543edc1ad00ae76d884e0b40dc9c21d7988 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -1,4 +1,12 @@
@@ -1129,7 +1129,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
    const getShortcutContextStable = useStableCallback(getShortcutContext);
    const timelineSkills = activeProviderStatus
      ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
-@@ -3113,12 +3279,21 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3113,12 +3279,16 @@ export default function ChatView(props: ChatViewProps) {
      }
    });
  
@@ -1137,11 +1137,6 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
 -  const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
 -    if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
 -    if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
-+  // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
-+  const askInSideChatStable = useStableCallback(
-+    (citation: AssistantCitation) =>
-+      void sideChat.openDraft(formatAssistantCitationForComposer(citation)),
-+  );
 +  const terminalSurfaceAvailable = activeProject !== null && canOperateTerminal;
 +  // Tabs: thread details live in the thread tab, so showing them shows that tab.
 +  const toggleThreadPanelInLayout = useStableCallback(() => {
@@ -1156,7 +1151,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
    useChatShortcuts({
      enabled: activeThreadId !== null && !backgroundThread,
      embedded,
-@@ -3136,17 +3311,25 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3136,17 +3306,25 @@ export default function ChatView(props: ChatViewProps) {
      commands: {
        ...terminalShortcuts,
        ...rightPanelShortcuts,
@@ -1186,7 +1181,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
          openThreadFind(activeThreadKey);
        },
        "composer.cycleHost": ({ event }) => {
-@@ -3183,6 +3366,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3183,6 +3361,7 @@ export default function ChatView(props: ChatViewProps) {
          if (!canInterruptRunningThread) return false;
          if (!event.repeat) void onInterruptStable();
        },
@@ -1194,7 +1189,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
      },
      fallback: (command) => {
        const scriptId = projectScriptIdFromCommand(command);
-@@ -3197,9 +3381,24 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3197,9 +3376,24 @@ export default function ChatView(props: ChatViewProps) {
    useEffect(() => {
      if (embedded || backgroundThread) return;
      return window.desktopBridge?.onMenuAction((action) => {
@@ -1222,7 +1217,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
      });
    }, [
      embedded,
-@@ -3207,6 +3406,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3207,6 +3401,8 @@ export default function ChatView(props: ChatViewProps) {
      toggleRightPanelStable,
      toggleRightPanelMaximizedStable,
      closeActiveRightPanelSurfaceStable,
@@ -1231,19 +1226,14 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
    ]);
  
    usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
-@@ -3257,12 +3458,6 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3257,7 +3453,6 @@ export default function ChatView(props: ChatViewProps) {
                    )
                  ? gt`Available once the thread's worktree is set up.`
                  : null;
 -  const openSideChatStable = useStableCallback(() => void sideChat.open());
--  // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
--  const askInSideChatStable = useStableCallback(
--    (citation: AssistantCitation) =>
--      void sideChat.openDraft(formatAssistantCitationForComposer(citation)),
--  );
-   const openSurfaceInMainView = useOpenSurfaceInMainView(activeThreadRef);
-   const sendSideChatStable = useStableCallback(sideChat.open);
-   const { onConfirmRevertStable, onForkFromRunStable, onRevertTimelineTurnStable } =
+   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
+   const askInSideChatStable = useStableCallback(
+     (citation: AssistantCitation) =>
 @@ -3725,68 +3920,141 @@ export default function ChatView(props: ChatViewProps) {
      runShellCommand: runSideChatShellCommandStable,
    };
@@ -1972,7 +1962,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
 +                    }
 +                    awaitingRequestId={
 +                      activePendingApproval?.requestId ?? activePendingUserInput?.requestId ?? null
-                     }
++                    }
 +                    activeTurnStartedAt={activeWorkStartedAt}
 +                    providerStartingLabel={
 +                      providerStartingRun?.providerStartingLabelMsg
@@ -1998,7 +1988,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
 +                      shownThreadSyncPhase === null ? null : (
 +                        <ThreadSyncStatus phase={shownThreadSyncPhase} />
 +                      )
-+                    }
+                     }
 +                    listRef={legendListRef}
 +                    runs={serverProjection?.runs ?? []}
 +                    latestRun={activeActivityRun}
