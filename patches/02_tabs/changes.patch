@@ -776,7 +776,7 @@ index 5ff5d3d82e8f376f53dc7618484c51ec9b7194af..27de5ec6d30539c3744f3a865b5b76d5
    await page.viewport(1400, 900);
    const thread = threadWithHistory("side-attachments", 1);
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173ee9fdd47e 100644
+index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..bbfd9543edc1ad00ae76d884e0b40dc9c21d7988 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -1,4 +1,12 @@
@@ -1129,7 +1129,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
    const getShortcutContextStable = useStableCallback(getShortcutContext);
    const timelineSkills = activeProviderStatus
      ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
-@@ -3113,12 +3279,21 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3113,12 +3279,16 @@ export default function ChatView(props: ChatViewProps) {
      }
    });
  
@@ -1137,11 +1137,6 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
 -  const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
 -    if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
 -    if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
-+  // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
-+  const askInSideChatStable = useStableCallback(
-+    (citation: AssistantCitation) =>
-+      void sideChat.openDraft(formatAssistantCitationForComposer(citation)),
-+  );
 +  const terminalSurfaceAvailable = activeProject !== null && canOperateTerminal;
 +  // Tabs: thread details live in the thread tab, so showing them shows that tab.
 +  const toggleThreadPanelInLayout = useStableCallback(() => {
@@ -1156,7 +1151,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
    useChatShortcuts({
      enabled: activeThreadId !== null && !backgroundThread,
      embedded,
-@@ -3136,17 +3311,25 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3136,17 +3306,25 @@ export default function ChatView(props: ChatViewProps) {
      commands: {
        ...terminalShortcuts,
        ...rightPanelShortcuts,
@@ -1186,7 +1181,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
          openThreadFind(activeThreadKey);
        },
        "composer.cycleHost": ({ event }) => {
-@@ -3183,6 +3366,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3183,6 +3361,7 @@ export default function ChatView(props: ChatViewProps) {
          if (!canInterruptRunningThread) return false;
          if (!event.repeat) void onInterruptStable();
        },
@@ -1194,7 +1189,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
      },
      fallback: (command) => {
        const scriptId = projectScriptIdFromCommand(command);
-@@ -3197,9 +3381,24 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3197,9 +3376,24 @@ export default function ChatView(props: ChatViewProps) {
    useEffect(() => {
      if (embedded || backgroundThread) return;
      return window.desktopBridge?.onMenuAction((action) => {
@@ -1222,7 +1217,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
      });
    }, [
      embedded,
-@@ -3207,6 +3406,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3207,6 +3401,8 @@ export default function ChatView(props: ChatViewProps) {
      toggleRightPanelStable,
      toggleRightPanelMaximizedStable,
      closeActiveRightPanelSurfaceStable,
@@ -1231,19 +1226,14 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
    ]);
  
    usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
-@@ -3257,12 +3458,6 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3257,7 +3453,6 @@ export default function ChatView(props: ChatViewProps) {
                    )
                  ? gt`Available once the thread's worktree is set up.`
                  : null;
 -  const openSideChatStable = useStableCallback(() => void sideChat.open());
--  // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
--  const askInSideChatStable = useStableCallback(
--    (citation: AssistantCitation) =>
--      void sideChat.openDraft(formatAssistantCitationForComposer(citation)),
--  );
-   const openSurfaceInMainView = useOpenSurfaceInMainView(activeThreadRef);
-   const sendSideChatStable = useStableCallback(sideChat.open);
-   const { onConfirmRevertStable, onForkFromRunStable, onRevertTimelineTurnStable } =
+   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
+   const askInSideChatStable = useStableCallback(
+     (citation: AssistantCitation) =>
 @@ -3725,68 +3920,141 @@ export default function ChatView(props: ChatViewProps) {
      runShellCommand: runSideChatShellCommandStable,
    };
@@ -1972,7 +1962,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
 +                    }
 +                    awaitingRequestId={
 +                      activePendingApproval?.requestId ?? activePendingUserInput?.requestId ?? null
-                     }
++                    }
 +                    activeTurnStartedAt={activeWorkStartedAt}
 +                    providerStartingLabel={
 +                      providerStartingRun?.providerStartingLabelMsg
@@ -1998,7 +1988,7 @@ index f95cd7bf6559ababc090d212cdd4d4a4f6848c62..c1b4110c960bc53c5aa976e5448d173e
 +                      shownThreadSyncPhase === null ? null : (
 +                        <ThreadSyncStatus phase={shownThreadSyncPhase} />
 +                      )
-+                    }
+                     }
 +                    listRef={legendListRef}
 +                    runs={serverProjection?.runs ?? []}
 +                    latestRun={activeActivityRun}
@@ -4782,7 +4772,7 @@ index a2419a4703e76ce623d7fe6c6e747e91333eb8fc..2a300e041028493f259d31d65806d867
    );
  }
 diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
-index b1855920d6c8fac8308952fa62a0325d3684c3c1..0e28fa501b43602f50262bb2abfa7f3494e44787 100644
+index 990d809cb2015cfce5fe0fdc2596f8125d6bf0df..4e1da504d7b1525a5099bb86ad9eca468385e52d 100644
 --- a/apps/web/src/components/Sidebar.browser.test.tsx
 +++ b/apps/web/src/components/Sidebar.browser.test.tsx
 @@ -166,7 +166,7 @@ describe("sidebar numbered jumps", () => {
@@ -7816,7 +7806,7 @@ index dabe55dd8b0b22d1e6b8498c72abd08c39aa98ea..63ea0091373aa29c919903e9eb082322
      return resolve(msg`Thread: Jump: ${{ n: raw.slice("thread.jump.".length) }}`);
    }
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index 338fcbf0f56c3877d482635f8bfdfe276ccf9176..a0f9095ea4c47085f8cf3328b30c0512b6c24453 100644
+index 67f0179dd43265c66e29b357c837bffb1a502ba6..7164c66053c2ad0bb2b35b9a5050c12eddc5721f 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 @@ -79,7 +79,7 @@ import { msg, T, useGT, useMessages, Var, plural, part, n } from "gt-react";
@@ -8498,7 +8488,7 @@ index 477aaea3cfdd1aaf675546a1f14d3d6544834e22..406b14ebf409c32cf6b3e7a2d6fceccd
 +  "59bfd3ac51b46785": "移至侧边面板"
  }
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
-index e2021e26eddcf67b518185ca1edc28e98438cb65..c427c6deeecf4d1bd62513fa994e73864195c048 100644
+index a73380dd6c6f8815d2f5a8f9e2dd1c910c72b881..92a355a7fbc0f15c5a0780678a06a78f29034038 100644
 --- a/apps/web/src/index.css
 +++ b/apps/web/src/index.css
 @@ -184,7 +184,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
@@ -8510,7 +8500,7 @@ index e2021e26eddcf67b518185ca1edc28e98438cb65..c427c6deeecf4d1bd62513fa994e7386
    --font-mono:
      ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
  }
-@@ -547,6 +547,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -555,6 +555,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    }
  }
  
@@ -8521,7 +8511,7 @@ index e2021e26eddcf67b518185ca1edc28e98438cb65..c427c6deeecf4d1bd62513fa994e7386
  @utility topbar-scroll-fade {
    -webkit-mask-image:
      linear-gradient(
-@@ -1557,6 +1561,156 @@ html[data-theme-token-probe] *::after {
+@@ -1567,6 +1571,156 @@ html[data-theme-token-probe] *::after {
    top: calc(100% + 0.35rem);
  }
  
