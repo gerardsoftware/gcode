@@ -1,6 +1,5 @@
 ---
 title: Brand and Package G Code Builds
-summary: Brand G Code, build its installers and CLI, and publish its releases.
 branch: 00_gcode
 ---
 
