@@ -11,5 +11,6 @@ To install G Code, see the [README on `main`](https://github.com/gerardsoftware/
 - **[Manage Files and Folders in the Workspace Explorer](patches/01_file-operations/README.md)**
 - **[Give Each Workspace Panel Its Own Tabs](patches/02_tabs/README.md)**
 - **[Show Lucide Project Icons on Mobile](patches/03_mobile-icons/README.md)**
+- **[Notify the Homebrew Tap After Publishing](patches/04_homebrew-release-notify/README.md)**
 
 <!-- END GENERATED FEATURES -->
