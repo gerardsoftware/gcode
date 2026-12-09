@@ -12,7 +12,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
+import { dispatchPreviewAction, getPreviewActionPlacement } from "./previewActionBus";
 
 import type { PreviewableServer } from "./useDiscoveredLocalServers";
 
@@ -302,5 +303,31 @@ describe("PreviewView", () => {
       .element(page.getByText("Open the chat this capture came from and try again."))
       .toBeVisible();
     expect(mocks.readArtifact).toHaveBeenCalledOnce();
+  });
+  it("targets one browser by pane origin or focus, including the hosted webview", async () => {
+    setup();
+    await using _screen = await render(
+      <>
+        <div data-testid="main-preview">
+          <PreviewView threadRef={TEST_THREAD_REF} tabId="tab-1" placement="main" visible />
+        </div>
+        <div data-testid="sidebar-preview">
+          <PreviewView threadRef={TEST_THREAD_REF} tabId={null} placement="sidebar" visible />
+        </div>
+        <button data-preview-viewport={TEST_RUNTIME_TAB_ID}>Hosted browser</button>
+      </>,
+    );
+    const mainAddress = page.getByTestId("main-preview").getByRole("textbox");
+    const sidebar = page.getByTestId("sidebar-preview");
+    const sidebarAddress = sidebar.getByRole("textbox");
+
+    await userEvent.click(page.getByRole("button", { name: "Hosted browser" }));
+    expect(getPreviewActionPlacement()).toBe("main");
+    await act(() => dispatchPreviewAction("focus-url"));
+    await expect.element(mainAddress).toHaveFocus();
+
+    await act(() => dispatchPreviewAction("focus-url", sidebar.element()));
+    await expect.element(sidebarAddress).toHaveFocus();
+    expect(getPreviewActionPlacement()).toBe("sidebar");
   });
 });

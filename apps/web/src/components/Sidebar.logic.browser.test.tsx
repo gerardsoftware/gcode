@@ -1,7 +1,18 @@
+import { EnvironmentId, ThreadId, type ResolvedKeybindingsConfig } from "@t3tools/contracts";
+import { compileResolvedKeybindingsConfig, isMacPlatform } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
-import { render } from "../../test/render";
-import { useSnoozeWakeClock } from "./Sidebar.logic";
+import { act, fakeTimers, render } from "../../test/render";
+import { registerModelPickerContent } from "../modelPickerVisibility";
+import { useRightPanelStore, withSurfacePlacement } from "../rightPanelStore";
+import { useTerminalUiStateStore } from "../terminalUiStateStore";
+import {
+  THREAD_JUMP_HINT_SHOW_DELAY_MS,
+  useSnoozeWakeClock,
+  useThreadJumpHintsVisible,
+  threadShortcutContext,
+} from "./Sidebar.logic";
 
 const MOUNTED_AT_MS = Date.parse("2026-10-24T08:00:00.000Z");
 
@@ -29,5 +40,142 @@ describe("useSnoozeWakeClock", () => {
     // The clock lands on the last elapsed wake, so every woken thread has left the shelf.
     const lastWakeMs = MOUNTED_AT_MS + 1 + 39 * 60_000;
     await expect.element(screen.getByRole("status")).toHaveTextContent(String(lastWakeMs));
+  });
+});
+
+const ROUTE_THREAD_REF = {
+  environmentId: EnvironmentId.make("local"),
+  threadId: ThreadId.make("thread-1"),
+};
+
+function JumpHints(props: { readonly keybindings: ResolvedKeybindingsConfig }) {
+  const shown = useThreadJumpHintsVisible(props.keybindings, ROUTE_THREAD_REF);
+  return <output>{shown ? "shown" : "hidden"}</output>;
+}
+
+describe("useThreadJumpHintsVisible", () => {
+  it("keeps Mod+1 on the thread tab and hides thread jump hints when other tabs are open", async () => {
+    const store = useRightPanelStore.getState();
+    withSurfacePlacement("main", () => {
+      store.open(ROUTE_THREAD_REF, "files");
+      store.close(ROUTE_THREAD_REF);
+    });
+    using _cleanup = { [Symbol.dispose]: () => store.removeThread(ROUTE_THREAD_REF) };
+    const keybindings = compileResolvedKeybindingsConfig([
+      { key: "mod+1", command: "thread.jump.1" },
+      { key: "mod+1", command: "tab.thread", when: "surfaceTabReturn" },
+    ]);
+    const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+    await using screen = await render(
+      <div data-chat-column>
+        <input aria-label="Composer" />
+        <JumpHints keybindings={keybindings} />
+      </div>,
+      { router: false },
+    );
+    await screen.getByRole("textbox", { name: "Composer" }).click();
+    expect(threadShortcutContext(ROUTE_THREAD_REF).surfaceTabReturn).toBe(true);
+    using _timers = fakeTimers();
+    await userEvent.keyboard(`{${modifier}>}`);
+    await act(() => vi.advanceTimersByTime(THREAD_JUMP_HINT_SHOW_DELAY_MS));
+    await expect.element(screen.getByRole("status")).toHaveTextContent("hidden");
+    await userEvent.keyboard(`{/${modifier}}`);
+  });
+
+  it("follows terminal focus and the route thread's terminal while the modifier is held", async () => {
+    using stack = new DisposableStack();
+    const terminal = document.createElement("div");
+    terminal.dataset.terminalOwner = "drawer";
+    const terminalInput = document.createElement("textarea");
+    terminal.append(terminalInput);
+    document.body.append(terminal);
+    stack.defer(() => terminal.remove());
+    stack.defer(() => useTerminalUiStateStore.getState().setTerminalOpen(ROUTE_THREAD_REF, false));
+    const keybindings = compileResolvedKeybindingsConfig([
+      { key: "mod+1", command: "thread.jump.1", when: "terminalOpen" },
+    ]);
+    const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+    await using screen = await render(<JumpHints keybindings={keybindings} />, {
+      // A bare hook host; nothing here links or navigates.
+      router: false,
+    });
+    using _timers = fakeTimers();
+    const output = screen.getByRole("status");
+
+    await userEvent.keyboard(`{${modifier}>}`);
+    await act(() => vi.advanceTimersByTime(THREAD_JUMP_HINT_SHOW_DELAY_MS));
+    await expect.element(output).toHaveTextContent("hidden");
+    await act(() => useTerminalUiStateStore.getState().setTerminalOpen(ROUTE_THREAD_REF, true));
+    await expect.element(output).toHaveTextContent("shown");
+    await act(() => terminalInput.focus());
+    await expect.element(output).toHaveTextContent("hidden");
+    await act(() => terminalInput.blur());
+    await expect.element(output).toHaveTextContent("shown");
+    await userEvent.keyboard(`{/${modifier}}`);
+    await expect.element(output).toHaveTextContent("hidden");
+  });
+
+  it("follows the route thread's right panel while the modifier is held", async () => {
+    using stack = new DisposableStack();
+    const panels = useRightPanelStore.getState();
+    stack.defer(() => useRightPanelStore.setState(panels, true));
+    const keybindings = compileResolvedKeybindingsConfig([
+      { key: "mod+1", command: "thread.jump.1", when: "rightPanelOpen" },
+    ]);
+    const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+    await using screen = await render(<JumpHints keybindings={keybindings} />, { router: false });
+    using _timers = fakeTimers();
+    const output = screen.getByRole("status");
+
+    await userEvent.keyboard(`{${modifier}>}`);
+    try {
+      await act(() => vi.advanceTimersByTime(THREAD_JUMP_HINT_SHOW_DELAY_MS));
+      expect(output.element()).toHaveTextContent("hidden");
+      await act(() => panels.toggle(ROUTE_THREAD_REF, "diff"));
+      expect(output.element()).toHaveTextContent("shown");
+      await act(() => panels.close(ROUTE_THREAD_REF));
+      expect(output.element()).toHaveTextContent("hidden");
+    } finally {
+      await userEvent.keyboard(`{/${modifier}}`);
+    }
+  });
+
+  it("returns when the model picker closes while the modifier is still held", async () => {
+    const keybindings = compileResolvedKeybindingsConfig([
+      { key: "mod+1", command: "thread.jump.1", when: "!modelPickerOpen" },
+    ]);
+    const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+    await using screen = await render(<JumpHints keybindings={keybindings} />, {
+      // A bare hook host; nothing here links or navigates.
+      router: false,
+    });
+    using _timers = fakeTimers();
+    const output = screen.getByRole("status");
+
+    await userEvent.keyboard(`{${modifier}>}`);
+    await act(() => vi.advanceTimersByTime(THREAD_JUMP_HINT_SHOW_DELAY_MS));
+    await expect.element(output).toHaveTextContent("shown");
+    let unregisterModelPicker = () => {};
+    await act(() => {
+      unregisterModelPicker = registerModelPickerContent();
+    });
+    await expect.element(output).toHaveTextContent("hidden");
+    await act(() => unregisterModelPicker());
+    await expect.element(output).toHaveTextContent("shown");
+    await userEvent.keyboard(`{/${modifier}}`);
+  });
+
+  it("shows after the delay for a jump binding without a modifier", async () => {
+    const keybindings = compileResolvedKeybindingsConfig([{ key: "f1", command: "thread.jump.1" }]);
+    // Mounting starts the hold delay.
+    using _timers = fakeTimers();
+    await using screen = await render(<JumpHints keybindings={keybindings} />, {
+      // A bare hook host; nothing here links or navigates.
+      router: false,
+    });
+    const output = screen.getByRole("status");
+
+    await act(() => vi.advanceTimersByTime(THREAD_JUMP_HINT_SHOW_DELAY_MS));
+    await expect.element(output).toHaveTextContent("shown");
   });
 });
