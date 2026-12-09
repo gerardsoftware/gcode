@@ -148,19 +148,19 @@ const withIdentity = <A, E, R>(
 };
 
 describe("DesktopAppIdentity", () => {
-  it.effect("isolates the V2 profile even when the legacy V1 profile exists", () =>
+  it.effect("uses a G Code profile even when T3 Code has a profile", () =>
     withIdentity(
       Effect.gen(function* () {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-v2");
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/gcode-v2");
       }),
       { legacyPathExists: true },
     ),
   );
 
-  it.effect.each([{ stage: "Beta", environment: {} }])(
+  it.effect.each([{ stage: "Latest", environment: {} }])(
     "uses a valid native User-Agent product name for $stage",
     ({ stage, environment }) => {
       const calls: ElectronAppCalls = {
@@ -176,9 +176,12 @@ describe("DesktopAppIdentity", () => {
 
           const runtimeName = calls.setName[0];
           assert.isDefined(runtimeName);
-          assert.equal(runtimeName, `T3 Code ${stage}`);
+          assert.equal(runtimeName, stage === "Latest" ? "G Code" : `G Code ${stage}`);
           assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `T3 Code (${stage})`);
+          assert.equal(
+            calls.setAboutPanelOptions[0]?.applicationName,
+            stage === "Latest" ? "G Code" : `G Code (${stage})`,
+          );
         }),
         { calls, environment },
       );
