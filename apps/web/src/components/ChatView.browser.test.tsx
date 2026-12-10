@@ -1,8 +1,20 @@
+import { installChatRouteCommands } from "../shortcuts/chatRouteCommands";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { ORCHESTRATION_V2_WS_METHODS, ThreadId, WS_METHODS } from "@t3tools/contracts";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationV2ProviderThread,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ProviderThreadId,
+  ProviderUploadFeedbackError,
+  type ProviderUploadFeedbackInput,
+  ThreadId,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -15,12 +27,22 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { startWorkspaceFocus } from "~/lib/workspaceFocus";
+import {
+  selectThreadRightPanelState,
+  useRightPanelStore,
+  withSurfacePlacement,
+} from "~/rightPanelStore";
+import { selectThreadTerminalUiState, useTerminalUiStateStore } from "~/terminalUiStateStore";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
   dispatchedCommands,
+  emitShellSnapshot,
+  emitTerminalMetadata,
+  emitThreadEvent,
   installFakeEnvironment,
   rejectPendingCommand,
   threadWithHistory,
@@ -264,7 +286,10 @@ it.each(["new", "existing"] as const)(
     using _uploads = acceptAttachmentUploads();
     const editor = page.getByTestId("composer-editor");
     await expect.element(editor).toBeVisible();
-    await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+    const project = page
+      .getByText("render", { exact: true })
+      .or(page.getByRole("button", { name: "New thread in render" }));
+    await expect.element(project.first()).toBeVisible();
 
     await userEvent.click(editor);
     const clipboardData = new DataTransfer();
@@ -451,6 +476,391 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
       expect.objectContaining({ manualContinuationOfRunId: interruptedRun.id }),
     ),
   );
+});
+
+it("keeps the chat, lower pane and sidebar visible together and collapses the lower pane on last tab close", async () => {
+  await page.viewport(1440, 900);
+  const thread = threadWithHistory("thread-split-panes", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+
+  const splitAction = page.getByRole("button", { name: "Split down" });
+  const mainTabMenu = page.getByRole("button", { name: "Open a surface", exact: true }).first();
+  const openSplit = async () => {
+    await expect.element(splitAction).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: "Toggle terminal drawer" }))
+      .toBeVisible();
+    await expect.element(mainTabMenu).toBeVisible();
+    expect(mainTabMenu.element().closest("[data-chat-header]")).not.toBeNull();
+    await mainTabMenu.click();
+    await splitAction.click();
+  };
+  await openSplit();
+  const lowerPane = page.getByRole("region", { name: "Bottom panel" });
+  await lowerPane.getByRole("button", { name: /^Files/ }).click();
+  await expect.element(lowerPane.getByRole("button", { name: "Files", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Toggle right panel", exact: true }).click();
+  await page.getByRole("button", { name: /^Diff/ }).click();
+  await expect.element(page.getByRole("button", { name: "Diff", exact: true })).toBeVisible();
+  await expect.element(lowerPane.getByRole("button", { name: "Files", exact: true })).toBeVisible();
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+
+  const splitter = page.getByRole("separator", { name: "Resize bottom panel" });
+  await splitter.element().focus();
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(splitter).toHaveAttribute("aria-valuenow", "41");
+
+  // Closing the last tab in the lower pane collapses it automatically.
+  await lowerPane.getByRole("button", { name: "Close Files", exact: true }).click({ force: true });
+  await expect.element(lowerPane).not.toBeInTheDocument();
+
+  // Reopening split and closing via the lower pane close button also works.
+  await openSplit();
+  await expect.element(lowerPane).toBeVisible();
+  await lowerPane.getByRole("button", { name: "Close bottom panel" }).click();
+  await expect.element(lowerPane).not.toBeInTheDocument();
+});
+
+it("keeps full-width and sidebar surfaces independent of the thread and each other", async () => {
+  await page.viewport(1280, 800);
+  const thread = threadWithHistory("thread-surface-tabs", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  using _routeCommands = { [Symbol.dispose]: installChatRouteCommands(router) };
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const composer = page.getByTestId("composer-editor");
+  const threadTab = page.getByRole("button", { name: thread.title, exact: true });
+  const filesTab = page.getByRole("button", { name: "Files", exact: true });
+  const openFilesFromLauncher = async () => {
+    await page.getByRole("button", { name: "Open a surface", exact: true }).click();
+    const launcher = page.getByRole("dialog");
+    await expect.element(launcher.getByRole("heading")).not.toBeInTheDocument();
+    await launcher.getByRole("button", { name: /^Files/ }).click();
+    await expect.element(launcher).not.toBeInTheDocument();
+  };
+  await expect.element(threadTab).toHaveAttribute("aria-current", "page");
+  expect(threadTab.element().closest("[data-chat-header]")).not.toBeNull();
+  await composer.click();
+  await userEvent.keyboard("Keep this draft");
+
+  await openFilesFromLauncher();
+  await expect.element(filesTab).toBeVisible();
+  await expect.element(threadTab).not.toHaveAttribute("aria-current");
+  await expect.element(composer).not.toBeVisible();
+  const panelToggle = page.getByRole("button", { name: "Toggle right panel", exact: true });
+  await expect.element(panelToggle).toHaveAttribute("aria-pressed", "false");
+
+  await threadTab.click();
+  await expect.element(composer).toBeVisible();
+  await expect.element(composer).toHaveTextContent("Keep this draft");
+
+  // Opening Files again focuses its tab instead of adding a second one.
+  await openFilesFromLauncher();
+  await expect.element(composer).not.toBeVisible();
+  const surfaces = () =>
+    selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef).surfaces;
+  expect(surfaces().filter((surface) => surface.kind === "files")).toHaveLength(1);
+
+  // The sidebar opens independently of the selected full-width tab.
+  await panelToggle.click();
+  await page.getByRole("button", { name: /^Diff/ }).click();
+  await expect.element(filesTab).toBeVisible();
+  await expect.element(composer).not.toBeVisible();
+  await userEvent.keyboard("{Control>}1{/Control}");
+  await expect.element(threadTab).toHaveAttribute("aria-current", "page");
+  await expect.element(panelToggle).toHaveAttribute("aria-pressed", "true");
+  await composer.click();
+  await userEvent.keyboard("{Control>}2{/Control}");
+  await expect.element(filesTab).toHaveAttribute("aria-current", "page");
+  await userEvent.keyboard("{Control>}{Tab}{/Control}");
+  await expect.element(threadTab).toHaveAttribute("aria-current", "page");
+  await userEvent.keyboard("{Control>}{Shift>}{Tab}{/Shift}{/Control}");
+  await expect.element(filesTab).toHaveAttribute("aria-current", "page");
+  await filesTab.click();
+  await userEvent.keyboard("{Control>}t{/Control}");
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  expect(
+    document.querySelector(
+      '[data-chat-header] button[aria-label="Open a surface"][aria-expanded="true"]',
+    ),
+  ).not.toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await filesTab.click();
+  await userEvent.keyboard("{Control>}w{/Control}");
+  await expect.element(panelToggle).toHaveAttribute("aria-pressed", "true");
+
+  // Closing the active tab returns to the thread when no other main tab is left.
+  await expect.element(filesTab).not.toBeInTheDocument();
+  await expect.element(threadTab).toHaveAttribute("aria-current", "page");
+  await expect.element(composer).toHaveTextContent("Keep this draft");
+  expect(surfaces().map((surface) => surface.kind)).toEqual(["diff"]);
+
+  await userEvent.dblClick(threadTab);
+  const titleInput = page.getByRole("textbox", { name: "Thread title" });
+  await expect.element(titleInput).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+
+  // An open drawer behind a surface is revealed on the first Mod+J.
+  const terminalStore = useTerminalUiStateStore.getState();
+  const terminalToggle = page.getByRole("button", { name: "Toggle terminal drawer" });
+  await act(async () => {
+    await emitShellSnapshot();
+    await emitTerminalMetadata({
+      type: "upsert",
+      terminal: {
+        threadId: thread.id,
+        terminalId: "review-drawer",
+        cwd: "/workspace",
+        worktreePath: null,
+        status: "running",
+        pid: 1,
+        exitCode: null,
+        exitSignal: null,
+        hasRunningSubprocess: false,
+        label: "Review drawer",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    });
+    terminalStore.ensureTerminal(threadRef, "review-drawer", { open: true, active: true });
+  });
+  await expect
+    .poll(() => Boolean(document.querySelector('[data-terminal-owner="drawer"]')))
+    .toBe(true);
+  withSurfacePlacement("main", () => useRightPanelStore.getState().open(threadRef, "files"));
+  await filesTab.click();
+  await expect.element(terminalToggle).toHaveAttribute("aria-pressed", "false");
+  await userEvent.keyboard("{Control>}j{/Control}");
+  await expect.element(threadTab).toHaveAttribute("aria-current", "page");
+  await expect
+    .poll(() => Boolean(document.activeElement?.closest('[data-terminal-owner="drawer"]')))
+    .toBe(true);
+  expect(
+    selectThreadTerminalUiState(
+      useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
+      threadRef,
+    ).terminalOpen,
+  ).toBe(true);
+  await expect.element(terminalToggle).toHaveAttribute("aria-pressed", "true");
+  await filesTab.click();
+  await terminalToggle.click();
+  await expect.element(threadTab).toHaveAttribute("aria-current", "page");
+  await expect.element(terminalToggle).toHaveAttribute("aria-pressed", "true");
+  await terminalToggle.click();
+  await expect.element(terminalToggle).toHaveAttribute("aria-pressed", "false");
+  await composer.click();
+  await userEvent.keyboard("{Control>}l{/Control}");
+  await expect.poll(() => router.state.location.pathname).toBe("/pull-requests");
+});
+
+it("Cmd+W closes the selected right-panel tabs together", async () => {
+  await page.viewport(1280, 800);
+  const thread = threadWithHistory("thread-close-selected-tabs", 1);
+  using _environment = installFakeEnvironment([thread]);
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const panels = useRightPanelStore.getState();
+  panels.open(threadRef, "diff");
+  panels.openFile(threadRef, "notes.md");
+  panels.openFile(threadRef, "routes.ts");
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+
+  const tab = (name: string) => page.getByRole("button", { name, exact: true });
+  await userEvent.click(tab("notes.md"), { modifiers: ["Shift"] });
+  await expect.element(tab("notes.md")).toHaveAttribute("aria-pressed", "true");
+  await userEvent.keyboard("{Meta>}w{/Meta}");
+  await expect.element(tab("notes.md")).not.toBeInTheDocument();
+  await expect.element(tab("routes.ts")).not.toBeInTheDocument();
+  await expect.element(tab("Diff")).toHaveAttribute("aria-pressed", "true");
+
+  await userEvent.keyboard("{Meta>}w{/Meta}");
+  await expect.element(tab("Diff")).not.toBeInTheDocument();
+});
+
+it("selecting a side-chat tab focuses that side chat's composer", async () => {
+  const parent = threadWithHistory("focus-parent", 1);
+  // The shell loaded by the file's first test stays; a family read serves side chats added later.
+  const sideChat = (name: string) => ({
+    ...threadWithHistory(name, 1),
+    sideChatOf: parent.id,
+    olderSettled: true as const,
+  });
+  const side = sideChat("focus-side");
+  const otherSide = sideChat("focus-other-side");
+  await page.viewport(1400, 900);
+  using _environment = installFakeEnvironment([parent, side, otherSide]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const parentRef = scopeThreadRef(ENVIRONMENT_ID, parent.id);
+  useRightPanelStore.getState().openThread(parentRef, otherSide.id);
+  useRightPanelStore.getState().openThread(parentRef, side.id);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${parent.id}`] }),
+  );
+  await router.load();
+  await using screen = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  using _focus = { [Symbol.dispose]: startWorkspaceFocus(router) };
+  const mainEditor = screen.getByRole("textbox", { name: `Message ${parent.title}`, exact: true });
+  const sideEditor = screen.getByRole("textbox", { name: `Message ${side.title}`, exact: true });
+  await expect.element(sideEditor).toBeVisible();
+  await userEvent.click(mainEditor);
+  await userEvent.keyboard("main draft");
+
+  await userEvent.click(screen.getByRole("button", { name: otherSide.title, exact: true }));
+  const otherEditor = screen.getByRole("textbox", {
+    name: `Message ${otherSide.title}`,
+    exact: true,
+  });
+  await expect.element(otherEditor).toHaveFocus();
+  await userEvent.keyboard("other draft");
+  await expect.element(otherEditor).toHaveTextContent("other draft");
+
+  await userEvent.click(screen.getByRole("button", { name: side.title, exact: true }));
+  await expect.element(sideEditor).toHaveFocus();
+  await expect.element(mainEditor).toHaveTextContent("main draft");
+});
+
+it("a subagent tab has navigation controls and stays read-only", async () => {
+  const parent = threadWithHistory("subagent-parent", 1);
+  const subagent = {
+    ...threadWithHistory("subagent-child", 1),
+    providerSubagentOf: parent.id,
+    olderSettled: true as const,
+  };
+  await page.viewport(1400, 900);
+  using _environment = installFakeEnvironment([parent, subagent]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const parentRef = scopeThreadRef(ENVIRONMENT_ID, parent.id);
+  useRightPanelStore.getState().openThread(parentRef, subagent.id);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${parent.id}`] }),
+  );
+  await router.load();
+  await using screen = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const pane = screen.getByTestId("side-thread-pane");
+  await expect.element(pane.getByRole("heading", { name: subagent.title })).toBeVisible();
+  await expect.element(pane.getByRole("button", { name: "Open in main view" })).toBeVisible();
+  await expect.element(pane.getByText("Runs on its own")).toBeVisible();
+  await expect.element(pane.getByRole("button", { name: "Add to chat" })).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("textbox", { name: `Message ${subagent.title}`, exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("textbox", { name: `Message ${parent.title}`, exact: true }))
+    .toBeVisible();
+});
+
+it("/feedback with a pending reply runs as feedback and keeps the reply when the upload fails", async () => {
+  const history = threadWithHistory("feedback-reply", 1);
+  const at = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
+  // Without an active provider thread, `/feedback` asks for a first message instead.
+  const providerThread: OrchestrationV2ProviderThread = {
+    id: ProviderThreadId.make("provider-thread-feedback"),
+    driver: ProviderDriverKind.make("codex"),
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    providerSessionId: null,
+    appThreadId: history.id,
+    ownerNodeId: null,
+    nativeThreadRef: null,
+    nativeConversationHeadRef: null,
+    status: "idle",
+    firstRunOrdinal: 1,
+    lastRunOrdinal: 1,
+    handoffIds: [],
+    forkedFrom: null,
+    pendingBackgroundTasks: [],
+    contextUsage: null,
+    nativeMetadata: null,
+    goal: null,
+    createdAt: at,
+    updatedAt: at,
+  };
+  const thread = { ...history, providerThreads: [providerThread] };
+  // The upload queues behind the thread's visit command, which must be answered.
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  const uploads: ProviderUploadFeedbackInput[] = [];
+  using _upload = answerRpc(
+    WS_METHODS.providerUploadFeedback,
+    (input: ProviderUploadFeedbackInput) => {
+      uploads.push(input);
+      return Effect.fail(new ProviderUploadFeedbackError({ threadId: input.threadId }));
+    },
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  await page.getByRole("button", { name: "Reply to this response" }).first().click();
+  const replyBar = page.getByText("Replying to", { exact: true });
+  await expect.element(replyBar).toBeVisible();
+  const running = { ...thread.runs[0]!, status: "running" as const, completedAt: null };
+  await act(() => emitThreadEvent(thread.id, { type: "run.updated", payload: running }));
+  await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await insertText("/feedback slow");
+  // Pressing it runs feedback, so it does not offer to steer the running turn.
+  await expect.element(page.getByRole("button", { name: "Submit message" })).toBeVisible();
+  await userEvent.keyboard("{Enter}");
+
+  await vi.waitFor(() => expect(uploads).toEqual([{ threadId: thread.id, reason: "slow" }]));
+  await expect
+    .element(page.getByText("Could not send feedback to OpenAI", { exact: false }).first())
+    .toBeVisible();
+  await expect.element(replyBar).toBeVisible();
+  expect(editor.element().textContent).toBe("");
 });
 
 it("/side sends the draft's attachments and context, and keeps them when it does not start", async () => {

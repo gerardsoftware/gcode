@@ -11,7 +11,7 @@ import { T, Var } from "gt-react";
 import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { type SurfacePlacement, useRightPanelStore, withSurfacePlacement } from "~/rightPanelStore";
 import { DeviceSetup } from "../device/DeviceSetup";
 import { PullRequestThreadDialog } from "../PullRequestThreadDialog";
 import {
@@ -104,20 +104,28 @@ export function PullRequestThreadDialogHost(props: {
   );
 }
 
-const deviceSetupDialogAtom = makeThreadOverlayAtom<true>("device-setup-dialog");
+const deviceSetupDialogAtom = makeThreadOverlayAtom<SurfacePlacement>("device-setup-dialog");
 
-export function openDeviceSetupDialog(threadKey: string): void {
-  appAtomRegistry.set(deviceSetupDialogAtom, { threadKey, value: true });
+export function openDeviceSetupDialog(
+  threadKey: string,
+  placement: SurfacePlacement = "sidebar",
+): void {
+  appAtomRegistry.set(deviceSetupDialogAtom, { threadKey, value: placement });
 }
 
-function DeviceSetupDialogContent(props: { readonly threadRef: ScopedThreadRef }) {
+function DeviceSetupDialogContent(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly placement: SurfacePlacement;
+}) {
   const { state } = useDeviceState(props.threadRef.environmentId);
   return (
     <DeviceSetup
       environmentId={props.threadRef.environmentId}
       state={state}
       onComplete={() => {
-        useRightPanelStore.getState().open(props.threadRef, "device");
+        withSurfacePlacement(props.placement, () =>
+          useRightPanelStore.getState().open(props.threadRef, "device"),
+        );
         closeThreadOverlay(deviceSetupDialogAtom);
       }}
     />
@@ -128,17 +136,19 @@ export function DeviceSetupDialogHost(props: {
   readonly threadKey: string | null;
   readonly threadRef: ScopedThreadRef | null;
 }) {
-  const open = useThreadOverlay(deviceSetupDialogAtom, props.threadKey) !== null;
+  const placement = useThreadOverlay(deviceSetupDialogAtom, props.threadKey);
   const { threadRef } = props;
   return (
     <Dialog
-      open={open}
+      open={placement !== null}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) closeThreadOverlay(deviceSetupDialogAtom);
       }}
     >
       <WizardPopup>
-        {open && threadRef ? <DeviceSetupDialogContent threadRef={threadRef} /> : null}
+        {placement !== null && threadRef ? (
+          <DeviceSetupDialogContent threadRef={threadRef} placement={placement} />
+        ) : null}
       </WizardPopup>
     </Dialog>
   );
