@@ -4479,6 +4479,81 @@ it.effect.each([
     }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
+it.effect(
+  "subscribeOrchestrationV2Shell adapts Lucide project icons only for mobile subscribers",
+  () =>
+    Effect.gen(function* () {
+      const now = "2026-01-01T00:00:00.000Z";
+      const project: OrchestrationProjectShell = {
+        id: ProjectId.make("project:lucide"),
+        title: "Lucide App",
+        workspaceRoot: "/tmp/lucide-app",
+        defaultModelSelection: null,
+        scripts: [],
+        faviconPath: "favicon.ico",
+        projectIcon: { kind: "lucide", name: "rocket", color: "blue" },
+        repositoryIdentity: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const enrichmentPubSub = yield* PubSub.unbounded();
+      const provideServices = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.provideService(ThreadManagement.ThreadManagementService, {
+            listActiveShellIndex: () => Effect.succeed([]),
+            readShellSnapshot: () =>
+              Effect.succeed(
+                Effect.succeed({
+                  schemaVersion: 1,
+                  snapshotSequence: 0,
+                  threads: [],
+                  archivedThreads: [],
+                }),
+              ),
+            listActiveSubagentThreadIds: () => Effect.succeed([]),
+          } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+          Effect.provideService(ProjectStore.ProjectStoreV2, {
+            listShells: () => Effect.succeed([project]),
+          } as unknown as ProjectStore.ProjectStoreV2["Service"]),
+          Effect.provideService(
+            ProjectService.ProjectService,
+            {} as ProjectService.ProjectService["Service"],
+          ),
+          Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+            subscribeChanges: PubSub.subscribe(enrichmentPubSub),
+            getAvailable: () =>
+              Effect.succeed({
+                repositoryIdentity: null,
+                faviconPath: null,
+                repositoryIdentityResolved: false,
+              }),
+          } as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+        );
+
+      const loadFirstSnapshot = (adaptMobileProjectIcons: boolean) =>
+        Effect.gen(function* () {
+          const stream = yield* subscribeOrchestrationV2Shell({
+            requestCompletionMarker: true,
+            adaptMobileProjectIcons,
+          });
+          const items = yield* stream.pipe(
+            Stream.takeUntil((item) => item.kind === "synchronized"),
+            Stream.runCollect,
+          );
+          const snapshotItem = Array.from(items).find((item) => item.kind === "snapshot");
+          return snapshotItem?.kind === "snapshot" ? snapshotItem.snapshot.projects[0] : undefined;
+        });
+
+      const mobileProject = yield* provideServices(loadFirstSnapshot(true));
+      const webProject = yield* provideServices(loadFirstSnapshot(false));
+
+      assert.deepEqual(mobileProject?.projectIcon, null);
+      assert.strictEqual(mobileProject?.faviconPath, "lucide/rocket/blue.png");
+      assert.deepEqual(webProject?.projectIcon, { kind: "lucide", name: "rocket", color: "blue" });
+      assert.strictEqual(webProject?.faviconPath, "favicon.ico");
+    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
 const acpDriver = ProviderDriverKind.make("acpRegistry");
 const acpInstanceId = ProviderInstanceId.make("acpRegistry_test");
 const acpProjectId = ProjectId.make("project:acp");
