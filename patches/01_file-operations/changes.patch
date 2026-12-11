@@ -460,7 +460,7 @@ index 3004ceb23eb4cf747a9ded6ed54e4c53d56bec47..f04e1acd732039f445eb94c0f5f93e57
      it.effect("rejects writes outside a known workspace", () =>
        Effect.gen(function* () {
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.ts b/apps/server/src/workspace/WorkspaceFileSystem.ts
-index 66b229bb53fa3446e07ce7922d328633d9143901..69ecca045fe340026d6eb1378925086dd36f80f2 100644
+index 6368143506ab138cd151145886ed7f87fbd58784..e8e57d5f43ec5e398919df8d54574140c6c51330 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.ts
 @@ -10,6 +10,10 @@ import type {
@@ -474,7 +474,7 @@ index 66b229bb53fa3446e07ce7922d328633d9143901..69ecca045fe340026d6eb1378925086d
  } from "@t3tools/contracts";
  import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
  import * as HostProcess from "@t3tools/shared/HostProcess";
-@@ -120,6 +124,51 @@ export const WorkspaceFileSystemError = Schema.Union([
+@@ -127,6 +131,51 @@ export const WorkspaceFileSystemError = Schema.Union([
  ]);
  export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
  
@@ -526,7 +526,7 @@ index 66b229bb53fa3446e07ce7922d328633d9143901..69ecca045fe340026d6eb1378925086d
  export class WorkspaceFileSystem extends Context.Service<
    WorkspaceFileSystem,
    {
-@@ -142,6 +191,26 @@ export class WorkspaceFileSystem extends Context.Service<
+@@ -149,6 +198,26 @@ export class WorkspaceFileSystem extends Context.Service<
        | WorkspacePaths.WorkspacePathOutsideRootError
        | KnownWorkspaces.UnknownWorkspaceError
      >;
@@ -553,7 +553,7 @@ index 66b229bb53fa3446e07ce7922d328633d9143901..69ecca045fe340026d6eb1378925086d
    }
  >()("t3/workspace/WorkspaceFileSystem") {}
  
-@@ -522,9 +591,10 @@ export const make = Effect.gen(function* () {
+@@ -557,9 +626,10 @@ export const make = Effect.gen(function* () {
    });
  
    // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
@@ -567,7 +567,7 @@ index 66b229bb53fa3446e07ce7922d328633d9143901..69ecca045fe340026d6eb1378925086d
      const target = yield* workspacePaths.resolveRelativePathWithinRoot({
        workspaceRoot: input.cwd,
        relativePath: input.relativePath,
-@@ -661,7 +731,175 @@ export const make = Effect.gen(function* () {
+@@ -696,7 +766,175 @@ export const make = Effect.gen(function* () {
      return { relativePath: target.relativePath };
    });
  
@@ -745,7 +745,7 @@ index 66b229bb53fa3446e07ce7922d328633d9143901..69ecca045fe340026d6eb1378925086d
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index d757c3cd5728dba150306f4c54ef7a4cf6af75b6..5bf7fecb3e9fdc983cd13a31de4d577802bb3748 100644
+index 4db8eda4319507b978b69cc3a43a9a587e46411a..626f34529e44c2dd07da6d85eae19319baf2543f 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -103,6 +103,8 @@ import {
@@ -788,7 +788,7 @@ index d757c3cd5728dba150306f4c54ef7a4cf6af75b6..5bf7fecb3e9fdc983cd13a31de4d5778
  const PROVIDER_STATUS_DEBOUNCE_MS = 200;
  
  // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
-@@ -2557,6 +2583,9 @@ export const layerWsRpc = (
+@@ -2556,6 +2582,9 @@ export const layerWsRpc = (
            shellThreadFamilies: true,
            threadLinkMetadata: true,
            shellOlderSettled: true,
@@ -798,7 +798,7 @@ index d757c3cd5728dba150306f4c54ef7a4cf6af75b6..5bf7fecb3e9fdc983cd13a31de4d5778
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -4023,6 +4052,54 @@ export const layerWsRpc = (
+@@ -4012,6 +4041,54 @@ export const layerWsRpc = (
                  }),
              ),
            ),
@@ -1399,7 +1399,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 5e61c17d16e7bb88ba66b5e83d044419f6d39587..17f5f40e90b7646577c229612d05d94615cd7fac 100644
+index 01001d158e7330cbbc2b365924b742dc41b766c9..e94491f3108f6ee5f9eb3e4a2e751aa241d323e7 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
 @@ -173,6 +173,7 @@ interface FilePreviewPanelProps {
@@ -1428,10 +1428,10 @@ index 5e61c17d16e7bb88ba66b5e83d044419f6d39587..17f5f40e90b7646577c229612d05d946
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 3d6c599237bced591a4690da92688d4c155b1d22..3ef4b3aa7cb5dd63215ebb29fcc1c2b2e4196112 100644
+index 7138c3a27f9cea940df92e85afa0cc9f98049986..c13bfd9132142e72af108eed34b500dff414fb7f 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23294,5 +23294,50 @@
+@@ -23383,5 +23383,50 @@
      " erneut über die Update-Schaltfläche."
    ],
    "c0c3e4ea794510a1": "G Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
@@ -1484,10 +1484,10 @@ index 3d6c599237bced591a4690da92688d4c155b1d22..3ef4b3aa7cb5dd63215ebb29fcc1c2b2
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index af3bfa1ca93d786c2af86d87aad096795db491ef..72cb7ca16e08b5605e4d827b3f451f85d1177de3 100644
+index fa0481fb5cf5bab7bff799001c5bbf95c53178cc..dcf1cf91c427b88e4bbf1c3aff5cd0adec92fe55 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -22923,5 +22923,50 @@
+@@ -23013,5 +23013,50 @@
      " again from the update button."
    ],
    "c0c3e4ea794510a1": "G Code reads these from each agent, system-wide. Pick which agents to allow.",
@@ -1540,10 +1540,10 @@ index af3bfa1ca93d786c2af86d87aad096795db491ef..72cb7ca16e08b5605e4d827b3f451f85
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 351fe0078b7e8b4fab721a270e42b488b3ff52b4..2fcd9565c736616222b1280277d97140b5064ee5 100644
+index 9d72d84a027975d0dfd503cae6c6c44eeae16e1d..65e602af6e15515f7870fe9165b345cd718d43f2 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23224,5 +23224,50 @@
+@@ -23314,5 +23314,50 @@
      " desde el botón de actualizar."
    ],
    "c0c3e4ea794510a1": "G Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
@@ -1596,10 +1596,10 @@ index 351fe0078b7e8b4fab721a270e42b488b3ff52b4..2fcd9565c736616222b1280277d97140
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 731886d42c780792343fde5f2c98c0bd6d316d4e..95025523104b179f5b567b1eb742e9cf362128ba 100644
+index 96036ac55d7f237127e94dedc1085098829e4ec2..360e74b0acaeb7e6ecb9c64f78449825162bb788 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23331,5 +23331,50 @@
+@@ -23421,5 +23421,50 @@
      " depuis le bouton de mise à jour."
    ],
    "c0c3e4ea794510a1": "G Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
@@ -1652,10 +1652,10 @@ index 731886d42c780792343fde5f2c98c0bd6d316d4e..95025523104b179f5b567b1eb742e9cf
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 790df9de3bd9a8c6e85c8564a6a500ed0d495b8f..8884c7493979cd9eba1f585203b5ea7a83b732e1 100644
+index c17fa0c1925328db4cc973575aab1a219b53aad6..8164f4e7480bf49ce76ad047fcd258b440561423 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22203,5 +22203,50 @@
+@@ -22291,5 +22291,50 @@
      " をインストールしてください。"
    ],
    "c0c3e4ea794510a1": "G Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
@@ -1708,10 +1708,10 @@ index 790df9de3bd9a8c6e85c8564a6a500ed0d495b8f..8884c7493979cd9eba1f585203b5ea7a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 6651735459202d8179b9974e6087482d9d3a4613..6fffc7092b2150f6beeb4ae5bdc5741d1d52ed58 100644
+index bf1610b46ab7adbb93e1bd1a4ad88b6d412def1a..fe37ce9ed9d9a158e41ef82de61188048a0da3c1 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22035,5 +22035,50 @@
+@@ -22123,5 +22123,50 @@
      "을(를) 다시 설치하세요."
    ],
    "c0c3e4ea794510a1": "G Code는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
@@ -1764,10 +1764,10 @@ index 6651735459202d8179b9974e6087482d9d3a4613..6fffc7092b2150f6beeb4ae5bdc5741d
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 86da1f5738212b1462c7f33b522f0612f8505b54..353ad63022d6f49ef3e991d9f82515725e23bd7b 100644
+index fe77f92ebc507ad44020054c67be91fb14236c0a..24afead3594ad03ab787e256b326083c5604c19b 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -24858,5 +24858,50 @@
+@@ -24947,5 +24947,50 @@
      " ponownie z przycisku aktualizacji."
    ],
    "c0c3e4ea794510a1": "G Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
@@ -1820,10 +1820,10 @@ index 86da1f5738212b1462c7f33b522f0612f8505b54..353ad63022d6f49ef3e991d9f8251572
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 75f48bbcfde17811f4ce3c4102adac03c456673a..cb725d94fd291315046e1ce4b9ffcfc0abbdcf51 100644
+index 9e88435fc5c8f8bfc325039b8384f9a44a1543e2..b278bf9754e3bbec40e3e70e14a31f149d9aac0c 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23232,5 +23232,50 @@
+@@ -23322,5 +23322,50 @@
      " novamente pelo botão de atualização."
    ],
    "c0c3e4ea794510a1": "O G Code lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
@@ -1876,10 +1876,10 @@ index 75f48bbcfde17811f4ce3c4102adac03c456673a..cb725d94fd291315046e1ce4b9ffcfc0
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 653fcb8c3adeeabe0db3fc8cda464ce5e844f31a..e325bfba82ffba669cf27cbe5598802a66cf33f2 100644
+index 5594d191c859991b18076676deaa81ed89b42bfd..5195e2af0582ba2164fbb08eaa2cabd7b3920f64 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -24704,5 +24704,50 @@
+@@ -24794,5 +24794,50 @@
      " снова с помощью кнопки обновления."
    ],
    "c0c3e4ea794510a1": "G Code читает это у каждого агента по всей системе. Выберите, каким агентам это разрешить.",
@@ -1932,10 +1932,10 @@ index 653fcb8c3adeeabe0db3fc8cda464ce5e844f31a..e325bfba82ffba669cf27cbe5598802a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 3b9486d8341489109cdba13bce30b9e4a177ebbe..588ad0b92069aa00d47e40b4fea7a7b98f84e20a 100644
+index 4222afa7489ce85f303f1f58fbb2571d41f99498..3b83ae20948c9ae4cdff1654f95f30b55b784043 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23065,5 +23065,50 @@
+@@ -23155,5 +23155,50 @@
      " igen med uppdateringsknappen."
    ],
    "c0c3e4ea794510a1": "G Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
@@ -1988,10 +1988,10 @@ index 3b9486d8341489109cdba13bce30b9e4a177ebbe..588ad0b92069aa00d47e40b4fea7a7b9
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 225f44ef2f04c17b170c040f7183625596510315..6047264a499897d993a4040201fb8c3fec2cfeb4 100644
+index 0c89a0f20ca4383d9c01d7bea8b70e830b4e39a2..cd462bbcfff957357732e3ed7d2b9991e9528132 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21643,5 +21643,50 @@
+@@ -21735,5 +21735,50 @@
    ],
    "f1e31738c36b770a": ["G Code 仍为 ", ["current"], "。请通过更新按钮重新安装 ", ["version"], "。"],
    "c0c3e4ea794510a1": "G Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
@@ -2044,7 +2044,7 @@ index 225f44ef2f04c17b170c040f7183625596510315..6047264a499897d993a4040201fb8c3f
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index ad668fe47f513303c719993cf4d53f7f620c1c06..c871ce0d84b477718806582f028f51d892447675 100644
+index 7fe560bfc7eed87d1ee68fba5da65306a01f27d9..587c0ae3a8605495391ab7e78835c38a2990ccae 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
 @@ -208,6 +208,19 @@ Select an image or video attachment or link to preview it.
@@ -2068,10 +2068,10 @@ index ad668fe47f513303c719993cf4d53f7f620c1c06..c871ce0d84b477718806582f028f51d8
  
  Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
 diff --git a/docs/user/remote-access.md b/docs/user/remote-access.md
-index 6b40ec9d4194f88c979c27890519df649baff7f0..0f73751db26e44776041a495a8c8c09bd3689c9a 100644
+index b4f9c5087de6403643e762950073f4e0629a7f25..9f2a5d43cb512d554830fcd8ff85ec58fd71f28c 100644
 --- a/docs/user/remote-access.md
 +++ b/docs/user/remote-access.md
-@@ -141,6 +141,8 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
+@@ -140,6 +140,8 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
  
  Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
  
@@ -2166,7 +2166,7 @@ index d199aa3d8578710c10a62e4d2ee9c25a1801229b..afb8987135362823f976361dde55df84
    };
  }
 diff --git a/packages/client-runtime/src/state/projectCommands.ts b/packages/client-runtime/src/state/projectCommands.ts
-index 730558343ab2803fd492186c1aa6649479f7f7bf..fd8d857d3a5da08ae239d914334d4e43347ab413 100644
+index e032efba2ad1d42cfa36b409198dbe73fdc07cba..a731c3fbad66f364e13397a43b1f4645f6854320 100644
 --- a/packages/client-runtime/src/state/projectCommands.ts
 +++ b/packages/client-runtime/src/state/projectCommands.ts
 @@ -1,5 +1,6 @@
@@ -2201,7 +2201,7 @@ index 730558343ab2803fd492186c1aa6649479f7f7bf..fd8d857d3a5da08ae239d914334d4e43
  ) {
    return new Set(
      [result.relativePath, input.relativePath].map((path) =>
-@@ -100,7 +96,7 @@ export function createProjectEnvironmentAtoms<R, E>(
+@@ -104,7 +100,7 @@ export function createProjectEnvironmentAtoms<R, E>(
        Atom.withLabel(`environment-data:projects:optimistic-file:${key}`),
      ),
    );
@@ -2210,7 +2210,7 @@ index 730558343ab2803fd492186c1aa6649479f7f7bf..fd8d857d3a5da08ae239d914334d4e43
      label: "environment-data:projects:read-file",
      tag: WS_METHODS.projectsReadFile,
      // A file can change outside this client, so reopening it reads it again. The idle TTL only
-@@ -128,6 +124,37 @@ export function createProjectEnvironmentAtoms<R, E>(
+@@ -132,6 +128,37 @@ export function createProjectEnvironmentAtoms<R, E>(
      key: ({ environmentId, input }: { environmentId: string; input: { projectId: string } }) =>
        JSON.stringify([environmentId, input.projectId]),
    };
@@ -2248,7 +2248,7 @@ index 730558343ab2803fd492186c1aa6649479f7f7bf..fd8d857d3a5da08ae239d914334d4e43
    return {
      fileMetadata: fileMetadata.metadata,
      fileMetadataThread: fileMetadata.retainThread,
-@@ -240,6 +267,152 @@ export function createProjectEnvironmentAtoms<R, E>(
+@@ -244,6 +271,152 @@ export function createProjectEnvironmentAtoms<R, E>(
        scheduler: projectScheduler,
        concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
      }),
@@ -2425,7 +2425,7 @@ index ad0e49044fe476f89d43681c3ef0ec2d6eb7d7d2..b4738522f890a8da48f23a946c2e4d27
    // Stopping a server signals its processes, as closing a terminal does.
    [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
 diff --git a/packages/contracts/src/project.ts b/packages/contracts/src/project.ts
-index b06b5e3e19297ea4d8a8a63892c606a3026c3a75..69c5efac99672ffa5daca7ea2babad7c0846b39c 100644
+index 2655d81e1e4e937c8def7fdc69ddd1b9debff40e..eeebf3eb584c5bd96c5fa821591bdcf97c3aa564 100644
 --- a/packages/contracts/src/project.ts
 +++ b/packages/contracts/src/project.ts
 @@ -566,6 +566,58 @@ export const ProjectWriteFileResult = Schema.Struct({
@@ -2557,10 +2557,10 @@ index b8786c6630d0d58ff5f3298cf6b353f3cb69b287..ec997e6eba7af737e439e61ce03539ab
    WsShellOpenInEditorRpc,
    WsFilesystemBrowseRpc,
 diff --git a/packages/contracts/src/server.ts b/packages/contracts/src/server.ts
-index 46a1f5039bd2b71c80223c44c7fd93f1d76d5deb..11ac2f24bb1af23b65bfc472d2d757baf203acf8 100644
+index 3aacf41ccb20f064e433e5435135118ce47545cc..47b193594228e101ce8c2440697a6c9ac6d95585 100644
 --- a/packages/contracts/src/server.ts
 +++ b/packages/contracts/src/server.ts
-@@ -1112,6 +1112,9 @@ export const ServerConfig = Schema.Struct({
+@@ -1113,6 +1113,9 @@ export const ServerConfig = Schema.Struct({
     * `getOlderSettledThreads` serves them. Only servers that also advertise `shellThreadFamilies`.
     */
    shellOlderSettled: Schema.optionalKey(Schema.Boolean),
