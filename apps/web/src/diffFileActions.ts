@@ -7,13 +7,14 @@ import {
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 
-import { useRightPanelStore } from "./rightPanelStore";
+import { type SurfacePlacement, useRightPanelStore, withSurfacePlacement } from "./rightPanelStore";
 
 interface OpenDiffFilePrimaryActionInput {
   readonly threadRef: ScopedThreadRef | null;
   readonly filePath: string;
   readonly activeCwd: string | undefined;
   readonly repositoryRoot?: string | undefined;
+  readonly placement?: SurfacePlacement | undefined;
   /** Opens a path as written: a diff names files, so `report.txt:12` is not a line link. */
   readonly openInEditor: (targetPath: string, options: { readonly exactPath: true }) => void;
 }
@@ -106,6 +107,7 @@ export function openDiffFilePrimaryAction({
   filePath,
   activeCwd,
   repositoryRoot,
+  placement,
   openInEditor,
 }: OpenDiffFilePrimaryActionInput): void {
   const workspaceFilePath = resolveDiffPathForWorkspace({
@@ -116,7 +118,9 @@ export function openDiffFilePrimaryAction({
   if (!workspaceFilePath) return;
 
   if (threadRef) {
-    useRightPanelStore.getState().openFile(threadRef, workspaceFilePath);
+    withSurfacePlacement(placement, () =>
+      useRightPanelStore.getState().openFile(threadRef, workspaceFilePath),
+    );
     return;
   }
 
