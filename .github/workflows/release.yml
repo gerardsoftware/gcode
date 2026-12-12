@@ -1147,7 +1147,7 @@ jobs:
     name: Publish CLI to npm
     needs: [preflight, build_bundle, release]
     if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
-    runs-on: ubuntu-24.04 # blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER == 'groundbox' && 'groundbox-auto-publish_cli' || 'ubuntu-24.04' }} # blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 15
     # npm's trusted publisher for `t3` names this environment, which admits only
     # main and v* tags.
@@ -1215,10 +1215,12 @@ jobs:
 
       - name: Publish the npm launcher
         env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "false"
           DIST_TAG: ${{ needs.preflight.outputs.cli_dist_tag }}
         run: |
           # The ./ keeps npm from reading the path as a GitHub owner/repo spec.
-          if ! npm publish --access public --tag "$DIST_TAG" --provenance ./npm-packages/t3.tgz; then
+          if ! npm publish --access public --tag "$DIST_TAG" ./npm-packages/t3.tgz; then
             echo "::error::npm publish failed. Make sure package t3 has a trusted publisher registered for .github/workflows/release.yml (see docs/operations/03_release.md)." >&2
             exit 1
           fi
