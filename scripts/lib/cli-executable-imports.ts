@@ -11,7 +11,10 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
     false,
     ts.ScriptKind.JS,
   );
-  const visit = (node: ts.Node): void => {
+  // Bundled CommonJS export blocks are comma chains thousands deep; recursion overflows the stack.
+  const pending: Array<ts.Node> = [module];
+  for (let nextNode = pending.pop(); nextNode; nextNode = pending.pop()) {
+    const node = nextNode;
     const dynamic =
       ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
     const specifierNode =
@@ -29,8 +32,9 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
         specifiers.add(specifier);
       }
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(module);
+    ts.forEachChild(node, (child) => {
+      pending.push(child);
+    });
+  }
   return [...specifiers].sort();
 }
