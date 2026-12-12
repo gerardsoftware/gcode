@@ -1,3 +1,39 @@
+diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
+index b70247085150ca609597e3a3175004ca80b2a6e0..b15c8a6d427e4e2b7f252760f76033c2174af264 100644
+--- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
++++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
+@@ -66,6 +66,7 @@ import {
+   revealThreadPopout,
+   pickFolder,
+   toLocalBackendPath,
++  toWindowsPath,
+   pickProjectFavicon,
+   pickThemeFiles,
+   setTheme,
+@@ -86,6 +87,7 @@ import {
+   setSnapShotAnimationDestination,
+   setSnapShotShortcutSuppressed,
+ } from "./methods/snapShot.ts";
++import { openWslEditor } from "./methods/wslEditor.ts";
+ import * as PreviewIpc from "./methods/preview.ts";
+ import * as AppActivationIpc from "./methods/appActivation.ts";
+ import * as WebLinksIpc from "./methods/webLinks.ts";
+@@ -169,6 +171,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+ 
+   yield* ipc.handle(pickFolder);
+   yield* ipc.handle(toLocalBackendPath);
++  yield* ipc.handle(toWindowsPath);
+   yield* ipc.handle(pickProjectFavicon);
+   yield* ipc.handle(pickThemeFiles);
+   yield* ipc.handle(setTheme);
+@@ -189,6 +192,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+   yield* ipc.handle(revealThreadPopout);
+   yield* ipc.handle(syncHtmlFullscreen);
+   yield* ipc.handle(probeRemoteEditors);
++  yield* ipc.handle(openWslEditor);
+   yield* ipc.handle(getUpdateState);
+   yield* ipc.handle(setUpdateChannel);
+   yield* ipc.handle(downloadUpdate);
 diff --git a/apps/desktop/src/ipc/channels.ts b/apps/desktop/src/ipc/channels.ts
 index a6834c1861549fd8449ecb08dc17429e3b4f8805..5b53ae4eb9558f0285a8d8237e8187535f18caca 100644
 --- a/apps/desktop/src/ipc/channels.ts
@@ -24,6 +60,124 @@ index a6834c1861549fd8449ecb08dc17429e3b4f8805..5b53ae4eb9558f0285a8d8237e818753
  export const PREVIEW_GET_CONFIG_CHANNEL = "desktop:preview-get-config";
  export const PREVIEW_IMPORT_SOURCES_CHANNEL = "desktop:preview-import-sources";
  export const PREVIEW_IMPORT_COOKIES_CHANNEL = "desktop:preview-import-cookies";
+diff --git a/apps/desktop/src/ipc/methods/wslEditor.ts b/apps/desktop/src/ipc/methods/wslEditor.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ac83b1103077bfc26e9fcaeefcfd1ef94198894
+--- /dev/null
++++ b/apps/desktop/src/ipc/methods/wslEditor.ts
+@@ -0,0 +1,112 @@
++import { DesktopWslEditorInput, EDITORS, type LaunchEditorInput } from "@t3tools/contracts";
++import * as HostProcess from "@t3tools/shared/HostProcess";
++import { resolveEditorCommand } from "@t3tools/shared/editor";
++import { splitFilePathPosition } from "@t3tools/shared/fileLinks";
++import { isPosixAbsolutePath } from "@t3tools/shared/path";
++import { resolveSpawnCommand } from "@t3tools/shared/shell";
++import * as Effect from "effect/Effect";
++import * as FileSystem from "effect/FileSystem";
++import * as Option from "effect/Option";
++import * as Schema from "effect/Schema";
++import * as ChildProcess from "effect/process/ChildProcess";
++import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
++import * as Electron from "electron";
++
++import { ElectronShell } from "../../electron/ElectronShell.ts";
++import { DesktopWslEnvironment } from "../../wsl/DesktopWslEnvironment.ts";
++import { wslTargetConfig, resolveWslPath } from "../../wsl/DesktopWslPaths.ts";
++import { isValidDistroName, wslLinuxPathToUncPath } from "../../wsl/wslPathParsing.ts";
++import { makeIpcMethod } from "../DesktopIpc.ts";
++import { OPEN_WSL_EDITOR_CHANNEL } from "../channels.ts";
++
++export function wslCodeArgs(
++  distro: string,
++  path: string,
++  position: LaunchEditorInput["position"],
++  directory: boolean,
++) {
++  const remote = ["--remote", `wsl+${distro}`];
++  // VS Code otherwise guesses from the extension, misclassifying dotted folders and extensionless files.
++  if (directory) return [...remote, "--new-window", path.endsWith("/") ? path : `${path}/`];
++  if (path.includes(":")) {
++    // --goto parses numeric colon segments even when they are part of the Linux filename.
++    const encoded = path.split("/").map(encodeURIComponent).join("/");
++    return ["--file-uri", `vscode-remote://wsl+${encodeURIComponent(distro)}${encoded}`];
++  }
++  const suffix = position?.line
++    ? `:${position.line}${position.column ? `:${position.column}` : ""}`
++    : "";
++  return [...remote, "--goto", path + suffix];
++}
++
++export const openWslEditor = makeIpcMethod({
++  channel: OPEN_WSL_EDITOR_CHANNEL,
++  payload: DesktopWslEditorInput,
++  result: Schema.Boolean,
++  handler: Effect.fn("desktop.ipc.wsl.openEditor")(function* ({ environmentId, target, input }) {
++    const { backendId, runningDistro } = target;
++    if (
++      (yield* HostProcess.Platform) !== "win32" ||
++      !isValidDistroName(runningDistro) ||
++      !(yield* wslTargetConfig(target, environmentId))
++    )
++      return false;
++
++    const { editor, cwd, position } = input;
++    const parsed = position === undefined ? splitFilePathPosition(cwd) : { path: cwd, ...position };
++    let path = parsed.path;
++    if (path === "~" || path.startsWith("~/")) {
++      const home = yield* (yield* DesktopWslEnvironment).getUserHome(runningDistro);
++      if (Option.isNone(home)) return false;
++      path = home.value + path.slice(1);
++    }
++    if (!isPosixAbsolutePath(path) || /[\\\p{Cc}"]/u.test(path)) return false;
++
++    const fs = yield* FileSystem.FileSystem;
++    if (editor === "file-manager") {
++      const mapped = yield* resolveWslPath(backendId, runningDistro, path);
++      if (!mapped) return false;
++      const info = yield* fs.stat(mapped).pipe(Effect.orElseSucceed(() => null));
++      if (!info) return false;
++      // shell.openPath would launch a file's registered application.
++      if (input.reveal || info.type !== "Directory") {
++        yield* (yield* ElectronShell).showItemInFolder(mapped);
++        return true;
++      }
++      return (yield* Effect.promise(() => Electron.shell.openPath(mapped))) === "";
++    }
++
++    if (editor !== "vscode" && editor !== "vscode-insiders") return false;
++    const definition = EDITORS.find((candidate) => candidate.id === editor);
++    if (!definition) return false;
++    const env = yield* HostProcess.Environment;
++    const resolved = yield* resolveEditorCommand(definition, env);
++    if (Option.isNone(resolved)) return false;
++    const unc = wslLinuxPathToUncPath(runningDistro, path);
++    const directory =
++      unc !== null &&
++      (yield* fs.stat(unc).pipe(
++        Effect.map((info) => info.type === "Directory"),
++        Effect.orElseSucceed(() => false),
++      ));
++    const args = wslCodeArgs(runningDistro, path, parsed, directory);
++    const launch = yield* resolveSpawnCommand(resolved.value.command, args, { env });
++    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
++    return yield* spawner
++      .spawn(
++        ChildProcess.make(launch.command, launch.args, {
++          shell: launch.shell,
++          detached: true,
++          stdin: "ignore",
++          stdout: "ignore",
++          stderr: "ignore",
++        }),
++      )
++      .pipe(
++        Effect.flatMap((handle) => handle.unref),
++        Effect.as(true),
++        Effect.scoped,
++        Effect.orElseSucceed(() => false),
++      );
++  }),
++});
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
 index 672644af4b2b617a043b716f15605c83975613b9..0d799d8f49d2d36eec99c97fc1892586b3e89d35 100644
 --- a/apps/desktop/src/preload.ts
@@ -402,6 +556,335 @@ index 1df64f91dac0e4b6e2458fbd696baf4802cbd6e3..e2043337f4f7db83b4e1e4c96d326908
  }
  
  function resolveWslHomeUncPath(config: WslConfig, distros: readonly WslDistro[]): string | null {
+diff --git a/apps/web/src/components/BranchToolbar.tsx b/apps/web/src/components/BranchToolbar.tsx
+index bb326051109e4814bdfa389758b4b79b0177f2f9..d9324fb4b3f7911136c040d35484658b5d4c077a 100644
+--- a/apps/web/src/components/BranchToolbar.tsx
++++ b/apps/web/src/components/BranchToolbar.tsx
+@@ -1,3 +1,5 @@
++import { readDesktopWslTarget } from "../connection/desktopWslTarget";
++import { copyWslPath } from "../connection/desktopWslPaths";
+ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+ import { contextMenuSourceOf } from "../contextMenuSource";
+ import {
+@@ -132,18 +134,44 @@ interface BranchToolbarProps {
+   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
+ }
+ 
+-function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string) {
++function showWorkspaceContextMenu(
++  event: ReactMouseEvent,
++  workspacePath: string,
++  environmentId: EnvironmentId,
++) {
++  const wsl = readDesktopWslTarget(environmentId);
+   const api = readLocalApi();
+   if (!api) return;
+   event.preventDefault();
+   event.stopPropagation();
+   void api.contextMenu
+     .show(
+-      [{ id: "copy-path", label: resolveMessage(msg("Copy full path")), icon: "copy" }],
++      [
++        {
++          id: "copy-path",
++          label: wsl
++            ? resolveMessage(msg("Copy Linux path"))
++            : resolveMessage(msg("Copy full path")),
++          icon: "copy",
++        },
++        ...(wsl
++          ? [
++              {
++                id: "copy-windows-path",
++                label: resolveMessage(msg("Copy Windows path")),
++                icon: "copy",
++              },
++            ]
++          : []),
++      ],
+       { x: event.clientX, y: event.clientY },
+       contextMenuSourceOf(event),
+     )
+     .then((action) => {
++      if (action === "copy-windows-path" && wsl) {
++        void copyWslPath(wsl, workspacePath, true);
++        return;
++      }
+       if (action !== "copy-path") return;
+       const clipboardPath = formatFilePathForClipboard(workspacePath);
+       void writeTextToClipboard(clipboardPath, {
+@@ -254,7 +282,7 @@ const RunContextSelector = memo(function RunContextSelector({
+       : (activeWorktreePath ?? workspaceRoot);
+   const handleContextMenu = (event: ReactMouseEvent) => {
+     if (isPanel && workspacePath) {
+-      showWorkspaceContextMenu(event, workspacePath);
++      showWorkspaceContextMenu(event, workspacePath, environmentId);
+     }
+   };
+   const workspaceIcon = (
+diff --git a/apps/web/src/components/ChatMarkdown.tsx b/apps/web/src/components/ChatMarkdown.tsx
+index 02bc619cefbf84d69f8b14aa82855b62f08805a7..21201b33dabba1e8d009f504df9efc818b587dc0 100644
+--- a/apps/web/src/components/ChatMarkdown.tsx
++++ b/apps/web/src/components/ChatMarkdown.tsx
+@@ -787,7 +787,7 @@ function useChatMarkdownState(
+         ? issueTrackerEnvironment.connections({ environmentId, input: {} })
+         : null,
+     ).data ?? undefined;
+-  const [preferredEditor] = usePreferredEditor(availableEditors);
++  const [preferredEditor] = usePreferredEditor(availableEditors, environmentId);
+   const preferredEditorMenuLabel = openInEditorMenuLabel(preferredEditor, messages);
+   const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
+   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
+diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
+index a88fee1d34b75fd1f319f497911c0e1b7358bd49..42416d36cbd17b9a22c79cec3a3bf1b9c84f6cea 100644
+--- a/apps/web/src/components/ChatView.tsx
++++ b/apps/web/src/components/ChatView.tsx
+@@ -323,7 +323,6 @@ import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
+ import { useEnvironmentScope } from "~/state/session";
+ import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
+ import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
+-import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
+ import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+ import {
+   resolveProviderSkillsForCwd,
+@@ -381,8 +380,7 @@ import { ChatHeader } from "./chat/ChatHeader";
+ import { useSideChat } from "./chat/useSideChat";
+ import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
+ import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
+-import { useRemoteOpenState } from "~/remoteOpen";
+-import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
++import { useRemoteOpenResolution } from "~/remoteOpen";
+ import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
+ import {
+   PanelLayoutControls,
+@@ -2101,15 +2099,8 @@ export default function ChatView(props: ChatViewProps) {
+   const openInEnvironmentId = activeThread?.environmentId ?? environmentId;
+   const availableEditors =
+     useAtomValue(serverEnvironment.configValueAtom(openInEnvironmentId))?.availableEditors ?? [];
+-  const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
+-  const remoteOpenState = useRemoteOpenState(openInEnvironmentId);
+-  const showOpenInPicker = shouldShowOpenInPicker({
+-    activeProjectName: activeProject?.title,
+-    activeThreadEnvironmentId: openInEnvironmentId,
+-    primaryEnvironmentId: primaryEnvironment?.environmentId ?? null,
+-    hostEnvironmentId,
+-    remoteOpenMode: remoteOpenState.mode,
+-  });
++  const remoteOpen = useRemoteOpenResolution(openInEnvironmentId);
++  const showOpenInPicker = Boolean(activeProject?.title) && remoteOpen.isResolved;
+   useOpenFavoriteEditorShortcut({
+     enabled: showOpenInPicker && !backgroundThread,
+     environmentId: openInEnvironmentId,
+diff --git a/apps/web/src/components/chat/MarkdownFileLink.tsx b/apps/web/src/components/chat/MarkdownFileLink.tsx
+index 3621ac39bfd176a7147855356890cd099e1127ed..3f8dabbfd0308cf92f39bc30bafa72bc4b1cd86b 100644
+--- a/apps/web/src/components/chat/MarkdownFileLink.tsx
++++ b/apps/web/src/components/chat/MarkdownFileLink.tsx
+@@ -1,3 +1,5 @@
++import { readDesktopWslTarget } from "../../connection/desktopWslTarget";
++import { copyWslPath } from "../../connection/desktopWslPaths";
+ import { useNativeFileDrag } from "../../useNativeFileDrag";
+ import { useFileMetadata } from "../../hooks/useFileMetadata";
+ import { useAssetUrlState } from "../../assets/assetUrls";
+@@ -260,6 +262,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
+     if (!api) return;
+ 
+     try {
++      const wsl = readDesktopWslTarget(environmentId);
+       const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath });
+       const openInDiff = resolveOpenInDiff?.() ?? null;
+       const clicked = await api.contextMenu.show(
+@@ -276,7 +279,11 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
+                 { id: "download", label: gt({ context: "verb, saves a file" })`Download` },
+               ] as const)
+             : []),
+-          ...copyItems.map(({ id, label }) => ({ id, label })),
++          ...copyItems.map(({ id, label }) => ({
++            id,
++            label: wsl && id === "copy-full" ? gt`Copy Linux path` : label,
++          })),
++          ...(wsl ? [{ id: "copy-windows-path", label: gt`Copy Windows path` }] : []),
+         ] as const,
+         position,
+         source,
+@@ -306,6 +313,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
+         onDownload?.();
+         return;
+       }
++      if (clicked === "copy-windows-path" && wsl) {
++        await copyWslPath(wsl, (await resolveCopyPaths()).fullPath, true);
++        return;
++      }
+       if (clicked === "copy-relative" || clicked === "copy-full") {
+         handleCopy(
+           () =>
+diff --git a/apps/web/src/components/chat/OpenInPicker.logic.ts b/apps/web/src/components/chat/OpenInPicker.logic.ts
+index 8e49592e05866e92bf1112db1f619489b7e65d5e..d59f8a59ef66dd26847d08aaab5cc94020f11abf 100644
+--- a/apps/web/src/components/chat/OpenInPicker.logic.ts
++++ b/apps/web/src/components/chat/OpenInPicker.logic.ts
+@@ -1,24 +1,3 @@
+-import type { EnvironmentId } from "@t3tools/contracts";
+-
+-import type { RemoteOpenMode } from "../../remoteOpen";
+-
+-export function shouldShowOpenInPicker(input: {
+-  readonly activeProjectName: string | undefined;
+-  readonly activeThreadEnvironmentId: EnvironmentId;
+-  readonly primaryEnvironmentId: EnvironmentId | null;
+-  readonly hostEnvironmentId: string | null;
+-  readonly remoteOpenMode: RemoteOpenMode;
+-}): boolean {
+-  if (!input.activeProjectName) return false;
+-  if (
+-    input.activeThreadEnvironmentId === input.primaryEnvironmentId ||
+-    input.activeThreadEnvironmentId === input.hostEnvironmentId
+-  ) {
+-    return true;
+-  }
+-  return input.remoteOpenMode !== "local-exec";
+-}
+-
+ export type FileManagerAction = "open" | "reveal" | "unavailable";
+ 
+ /**
+diff --git a/apps/web/src/components/chat/OpenInPicker.tsx b/apps/web/src/components/chat/OpenInPicker.tsx
+index ad8f0033d19d19e9cf8699d57a7f67459401c4f5..7a3101971d8cfafbb3283c7c9703424b2f8b14d5 100644
+--- a/apps/web/src/components/chat/OpenInPicker.tsx
++++ b/apps/web/src/components/chat/OpenInPicker.tsx
+@@ -111,7 +111,7 @@ export const OpenInPicker = memo(function OpenInPicker({
+   const environmentLabel = useEnvironment(environmentId)?.label ?? null;
+   // Remote editors run on the viewing machine; only desktop can probe that PATH.
+   const effectiveEditors = remote.mode === "local-exec" ? availableEditors : remoteCapableEditors;
+-  const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors);
++  const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors, environmentId);
+   const isEditorUnavailable = (editor: EditorId | null) =>
+     editor === "file-manager" && fileManagerAction === "unavailable";
+ 
+@@ -133,7 +133,7 @@ export const OpenInPicker = memo(function OpenInPicker({
+       const opened = await openRemoteEditorUrl(url);
+       if (!opened) return false;
+       markRemoteHintSeen();
+-      setPreferredEditor(editor);
++      if (editorId !== null) setPreferredEditor(editor);
+       return true;
+     }
+     if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
+@@ -146,8 +146,9 @@ export const OpenInPicker = memo(function OpenInPicker({
+         ...(fileManagerAction === "reveal" && editor === "file-manager" ? { reveal: true } : {}),
+       },
+     });
+-    setPreferredEditor(editor);
+-    return (await result)._tag === "Success";
++    if ((await result)._tag !== "Success") return false;
++    if (editorId !== null) setPreferredEditor(editor);
++    return true;
+   };
+ 
+   const openFavoriteEditorShortcutLabel = shortcutLabelForCommand(
+@@ -230,7 +231,7 @@ export const OpenInPicker = memo(function OpenInPicker({
+           <MenuItem
+             density={presentation === "menu" ? "touch" : "default"}
+             disabled={!openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)}
+-            onClick={() => openInEditor(preferredEditor)}
++            onClick={() => openInEditor(null)}
+           >
+             <primaryOption.Icon className={cn("size-4", getOpenInIconClass(primaryOption.kind))} />
+             <MenuItemLabel>
+@@ -273,7 +274,7 @@ export const OpenInPicker = memo(function OpenInPicker({
+       onClick={() => {
+         if (!preferredEditor) return;
+         const label = editorLabelForPlatform(preferredEditor, navigator.platform);
+-        void openInEditor(preferredEditor).then((opened) => {
++        void openInEditor(null).then((opened) => {
+           if (opened) announce(gt`Opened in ${{ editor: label }}`);
+         });
+       }}
+diff --git a/apps/web/src/components/chat/OpenInPickerShortcut.ts b/apps/web/src/components/chat/OpenInPickerShortcut.ts
+index a43ccdd1d75b0ef5b9be41c9f23b2a0299f0bfa1..28bbc859baa92a54e0efb83c22e2f74ea1385560 100644
+--- a/apps/web/src/components/chat/OpenInPickerShortcut.ts
++++ b/apps/web/src/components/chat/OpenInPickerShortcut.ts
+@@ -62,6 +62,7 @@ export function useOpenFavoriteEditorShortcut({
+   // Matches the picker: remote editors run on the viewing machine.
+   const [preferredEditor] = usePreferredEditor(
+     remote.mode === "local-exec" ? availableEditors : remoteCapableEditors,
++    environmentId,
+   );
+   // Each chat opens its own checkout, so it hears the chord in the window that shows it only.
+   const view = useOwnerWindow();
+diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
+index fe2a9c7ef2fb99104cf71609f82c2e4ee1c0decf..0ba0b6c739f9da1229902ccb43a3b5b996297683 100644
+--- a/apps/web/src/components/files/FilePreviewPanel.tsx
++++ b/apps/web/src/components/files/FilePreviewPanel.tsx
+@@ -79,7 +79,7 @@ import { OpenInPicker } from "~/components/chat/OpenInPicker";
+ import { fileManagerActionForPath } from "~/components/chat/OpenInPicker.logic";
+ import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
+ import { MediaActions, type MediaActionSource } from "~/components/media/MediaActions";
+-import { useRemoteOpenState } from "~/remoteOpen";
++import { useRemoteOpenResolution } from "~/remoteOpen";
+ import { useClientSettings } from "~/hooks/useSettings";
+ import { useTheme } from "~/hooks/useTheme";
+ import { useStableCallback } from "~/hooks/useStableCallback";
+@@ -99,8 +99,7 @@ import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewComme
+ import { assetEnvironment } from "~/state/assets";
+ import { useFileDownload } from "./useFileDownload";
+ import { usePreviewAvailable } from "~/browser/previewRuntime";
+-import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
+-import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
++import { useEnvironmentHttpBaseUrl } from "~/state/environments";
+ import { previewEnvironment } from "~/state/preview";
+ import { serverEnvironment } from "~/state/server";
+ import { useEnvironmentScope } from "~/state/session";
+@@ -1530,9 +1529,7 @@ function FilePreviewPanelContent({
+   const [wordWrapOverride, setWordWrapOverride] = useState<boolean | null>(null);
+   const wordWrap = wordWrapOverride ?? defaultWordWrap;
+   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
+-  const primaryEnvironmentId = usePrimaryEnvironmentId();
+-  const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
+-  const remoteOpenState = useRemoteOpenState(environmentId);
++  const remoteOpen = useRemoteOpenResolution(environmentId);
+   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+   const environmentHttpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
+   const previewAvailable = usePreviewAvailable(environmentId);
+@@ -1918,10 +1915,7 @@ function FilePreviewPanelContent({
+               />
+             </div>
+           </ScrollArea>
+-          {absolutePath &&
+-          (environmentId === primaryEnvironmentId ||
+-            environmentId === hostEnvironmentId ||
+-            remoteOpenState.mode !== "local-exec") ? (
++          {absolutePath && remoteOpen.isResolved ? (
+             <OpenInPicker
+               environmentId={environmentId}
+               keybindings={keybindings}
+diff --git a/apps/web/src/components/workflows/WorkflowsPage.tsx b/apps/web/src/components/workflows/WorkflowsPage.tsx
+index bd8c201a3db18a0ec978698295062c57dcdb394b..feb9a3ba5eb1d733ebfc6f688f36206c8cb5054f 100644
+--- a/apps/web/src/components/workflows/WorkflowsPage.tsx
++++ b/apps/web/src/components/workflows/WorkflowsPage.tsx
+@@ -164,11 +164,20 @@ export function WorkflowsPage() {
+       filePath: search.file,
+       workspaceRoot: directory,
+     };
++    const items = fileMenu.buildItems(target);
+     void api.contextMenu
+-      .show([{ id: COPY_PATH, label: gt`Copy path` }, ...fileMenu.buildItems(target)], {
+-        x: event.clientX,
+-        y: event.clientY,
+-      })
++      .show(
++        [
++          ...(items.some((item) => item.id === "copy-linux-path")
++            ? []
++            : [{ id: COPY_PATH, label: gt`Copy path` }]),
++          ...items,
++        ],
++        {
++          x: event.clientX,
++          y: event.clientY,
++        },
++      )
+       .then((picked) => {
+         if (picked === null) return;
+         if (picked === COPY_PATH) {
 diff --git a/apps/web/src/connection/desktopLocal.ts b/apps/web/src/connection/desktopLocal.ts
 index eb46a09ab3ac689ae395537f40ebddca6dbc3204..b55a6482c0222cbc8c1f4e29604ea9e743f0e658 100644
 --- a/apps/web/src/connection/desktopLocal.ts
@@ -519,6 +1002,294 @@ index 75c6904731ee6318f7042a9f58c35e5a3d944652..63a09c3a93d79dcfd422692e34dd6569
 -export function useDesktopLocalBootstraps(): ReadonlyArray<DesktopEnvironmentBootstrap> {
 -  return useAtomValue(desktopLocalBootstrapsAtom);
 -}
+diff --git a/apps/web/src/editorPreferences.ts b/apps/web/src/editorPreferences.ts
+index 55db9d23285d0baebb67ea40e00352300d423624..4ad79b1fabaa9167349888981fd62b25f39fde24 100644
+--- a/apps/web/src/editorPreferences.ts
++++ b/apps/web/src/editorPreferences.ts
+@@ -16,7 +16,7 @@ import * as Cause from "effect/Cause";
+ import * as Schema from "effect/Schema";
+ import { AsyncResult } from "effect/reactivity";
+ import { msg } from "gt-react";
+-import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
++import { getLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
+ import { m } from "./i18n/messages";
+ import { shellEnvironment } from "./state/shell";
+ import { useAtomCommand } from "./state/use-atom-command";
+@@ -52,35 +52,31 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
+   }
+ }
+ 
+-export function usePreferredEditor(availableEditors: ReadonlyArray<EditorId>) {
+-  const [lastEditor, setLastEditor] = useLocalStorage(LAST_EDITOR_KEY, null, EditorId);
++const editorKey = (environmentId: EnvironmentId | null) =>
++  environmentId === null ? LAST_EDITOR_KEY : `${LAST_EDITOR_KEY}:${environmentId}`;
+ 
+-  const effectiveEditor =
+-    lastEditor && availableEditors.includes(lastEditor)
+-      ? lastEditor
+-      : (EDITORS.find((editor) => availableEditors.includes(editor.id))?.id ?? null);
+-
+-  return [effectiveEditor, setLastEditor] as const;
+-}
+-
+-function resolveAndPersistPreferredEditor(availableEditors: readonly EditorId[]): EditorId | null {
+-  const availableEditorIds = new Set(availableEditors);
+-  let stored: EditorId | null = null;
++function readStoredEditor(key: string): EditorId | null {
+   try {
+-    stored = getLocalStorageItem(LAST_EDITOR_KEY, EditorId);
++    return getLocalStorageItem(key, EditorId);
+   } catch (error) {
+     console.warn("Could not read the preferred editor.", error);
++    return null;
+   }
+-  if (stored && availableEditorIds.has(stored)) return stored;
+-  const editor = EDITORS.find((editor) => availableEditorIds.has(editor.id))?.id ?? null;
+-  if (editor) {
+-    try {
+-      setLocalStorageItem(LAST_EDITOR_KEY, editor, EditorId);
+-    } catch (error) {
+-      console.warn("Could not save the preferred editor.", error);
+-    }
+-  }
+-  return editor ?? null;
++}
++
++function preferredEditor(available: readonly EditorId[], stored: EditorId | null) {
++  const selected = stored ?? readStoredEditor(LAST_EDITOR_KEY);
++  return selected && available.includes(selected)
++    ? selected
++    : (EDITORS.find((editor) => available.includes(editor.id))?.id ?? null);
++}
++
++export function usePreferredEditor(
++  availableEditors: readonly EditorId[],
++  environmentId: EnvironmentId | null,
++) {
++  const [stored, setLastEditor] = useLocalStorage(editorKey(environmentId), null, EditorId);
++  return [preferredEditor(availableEditors, stored), setLastEditor] as const;
+ }
+ 
+ export function useOpenInPreferredEditor(
+@@ -124,7 +120,7 @@ export function useOpenInPreferredEditor(
+         ),
+       );
+     }
+-    const editor = resolveAndPersistPreferredEditor(availableEditors);
++    const editor = preferredEditor(availableEditors, readStoredEditor(editorKey(environmentId)));
+     if (!editor) {
+       return AsyncResult.failure(
+         Cause.fail(
+diff --git a/apps/web/src/remoteOpen.ts b/apps/web/src/remoteOpen.ts
+index da76b2b59560671ec9bde4fafb2b8a7446dcd5d7..1646de7a52dd56b7b4b85f5ae7f0bda04460fdd4 100644
+--- a/apps/web/src/remoteOpen.ts
++++ b/apps/web/src/remoteOpen.ts
+@@ -3,12 +3,7 @@ import {
+   type ConnectionRoute,
+   type ConnectionTarget,
+ } from "@t3tools/client-runtime/connection";
+-import {
+-  REMOTE_CAPABLE_EDITOR_IDS,
+-  type EditorId,
+-  type EnvironmentId,
+-  type RemoteOpenTarget,
+-} from "@t3tools/contracts";
++import { type EditorId, type EnvironmentId, type RemoteOpenTarget } from "@t3tools/contracts";
+ import * as Option from "effect/Option";
+ import * as Schema from "effect/Schema";
+ import { Atom } from "effect/reactivity";
+@@ -18,6 +13,7 @@ import { browserClientOs, type BrowserIdentity } from "~/connection/clientMetada
+ import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
+ import { isLoopbackHostname } from "~/environments/primary/target";
+ import { useLocalStorage } from "~/hooks/useLocalStorage";
++import { desktopEditorsAtom } from "~/state/desktopEditors";
+ import { environmentPresentations } from "~/state/presentation";
+ import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
+ 
+@@ -169,18 +165,10 @@ export function remoteFallbackEditors(identity: BrowserIdentity): ReadonlyArray<
+   return os === "iOS" || os === "Android" ? [] : REMOTE_FALLBACK_EDITORS;
+ }
+ 
+-// Probed once per page: installed editors rarely change, and the probe spawns processes.
+-const remoteCapableEditorsAtom = Atom.make((get): ReadonlyArray<EditorId> => {
+-  const probe = window.desktopBridge?.probeRemoteEditors;
+-  probe?.().then(
+-    (ids) => {
+-      const remoteCapable = ids.filter((id) => REMOTE_CAPABLE_EDITOR_IDS.includes(id));
+-      if (remoteCapable.length > 0) get.setSelf(remoteCapable);
+-    },
+-    () => undefined,
+-  );
+-  return remoteFallbackEditors(navigator);
+-}).pipe(Atom.keepAlive, Atom.withLabel("remote-capable-editors"));
++const remoteCapableEditorsAtom = Atom.make((get) => {
++  const editors = get(desktopEditorsAtom);
++  return editors.length > 0 ? editors : remoteFallbackEditors(navigator);
++}).pipe(Atom.withLabel("remote-capable-editors"));
+ 
+ export function useRemoteCapableEditors(): ReadonlyArray<EditorId> {
+   return useAtomValue(remoteCapableEditorsAtom);
+diff --git a/apps/web/src/state/desktopEditors.ts b/apps/web/src/state/desktopEditors.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..ac3c7fe942c926f11c41f2202f3e0a151c515356
+--- /dev/null
++++ b/apps/web/src/state/desktopEditors.ts
+@@ -0,0 +1,42 @@
++import {
++  REMOTE_CAPABLE_EDITOR_IDS,
++  type EditorId,
++  type EnvironmentId,
++  type ServerConfig,
++} from "@t3tools/contracts";
++import { Atom } from "effect/reactivity";
++
++import { desktopWslTargetAtom } from "../connection/desktopWslTarget";
++
++// Windows WSL and SSH share the host probe. Only SSH can assume an unprobed VS Code URL handler.
++export const desktopEditorsAtom = Atom.make((get): readonly EditorId[] => {
++  window.desktopBridge?.probeRemoteEditors?.().then(
++    (ids) => get.setSelf(ids.filter((id) => REMOTE_CAPABLE_EDITOR_IDS.includes(id))),
++    () => undefined,
++  );
++  return [];
++}).pipe(Atom.keepAlive, Atom.withLabel("desktop-editors"));
++
++export function withDesktopEditors(
++  configValue: (id: EnvironmentId | null) => Atom.Atom<ServerConfig | null>,
++) {
++  return Atom.family((id: EnvironmentId | null) =>
++    Atom.make((get): ServerConfig | null => {
++      const config = get(configValue(id));
++      if (!config || !get(desktopWslTargetAtom(id)) || !window.desktopBridge?.openWslEditor)
++        return config;
++
++      const available = new Set(config.availableEditors);
++      for (const editor of get(desktopEditorsAtom)) {
++        if (editor === "vscode" || editor === "vscode-insiders") available.add(editor);
++      }
++      available.add("file-manager");
++      return {
++        ...config,
++        availableEditors: [...available],
++        shellRevealInFileManager: true,
++        shellRevealInFileManagerKind: "file-explorer",
++      };
++    }).pipe(Atom.withLabel(`editor-config:${id}`)),
++  );
++}
+diff --git a/apps/web/src/state/server.ts b/apps/web/src/state/server.ts
+index 5761c1ab637d1f78a21ac23f9cd47876d39f0b8d..b824c3cf7412902d2a863761874cbdd501514c8f 100644
+--- a/apps/web/src/state/server.ts
++++ b/apps/web/src/state/server.ts
+@@ -27,16 +27,21 @@ import {
+   connectionAtomRuntime,
+   WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
+ } from "../connection/runtime";
++import { withDesktopEditors } from "./desktopEditors";
+ import { environmentAtomList } from "./environmentAtomList";
+ import { primaryEnvironmentIdAtom, localEnvironmentIdAtom } from "./primaryEnvironment";
+ import { environmentSession } from "./session";
+ import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
+ 
+-export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
++const serverAtoms = createServerEnvironmentAtoms(connectionAtomRuntime, {
+   initialConfigValueAtom: environmentSession.initialConfigValueAtom,
+   ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
+   omitRefreshedProviders: true,
+ });
++export const serverEnvironment = {
++  ...serverAtoms,
++  configValueAtom: withDesktopEditors(serverAtoms.configValueAtom),
++};
+ export const environmentUpdateStatesAtom = environmentAtomList(
+   "web-environment-update-states",
+   serverEnvironment.updateStateAtom,
+diff --git a/apps/web/src/state/shell.ts b/apps/web/src/state/shell.ts
+index 1ba36a2a2f1be6a0e9078116dbd5af42d382cffd..6c66ac55b0949dc7f5697eaa908446ac041938a0 100644
+--- a/apps/web/src/state/shell.ts
++++ b/apps/web/src/state/shell.ts
+@@ -15,15 +15,33 @@ import {
+ } from "@t3tools/client-runtime/state/connections";
+ import type { EnvironmentId } from "@t3tools/contracts";
+ import { useAtomValue } from "@effect/atom-react";
++import * as Effect from "effect/Effect";
+ import * as Option from "effect/Option";
+ import { AsyncResult, Atom } from "effect/reactivity";
+ 
+ import { environmentCatalog } from "../connection/catalog";
++import { desktopWslTargetAtom } from "../connection/desktopWslTarget";
+ import { connectionAtomRuntime } from "../connection/runtime";
+ import { isHostedStaticApp } from "../hostedPairing";
+ import { isLocalEnvironmentDisabled } from "../localEnvironment";
+ 
+-export const shellEnvironment = createShellEnvironmentAtoms(connectionAtomRuntime);
++export const shellEnvironment = createShellEnvironmentAtoms(
++  connectionAtomRuntime,
++  (input, registry, id) => {
++    if (
++      input.editor !== "vscode" &&
++      input.editor !== "vscode-insiders" &&
++      input.editor !== "file-manager"
++    ) {
++      return Effect.succeed(false);
++    }
++    const target = registry.get(desktopWslTargetAtom(id));
++    const open = target && window.desktopBridge?.openWslEditor;
++    return target && open
++      ? Effect.promise(() => open({ environmentId: id, target, input }).catch(() => false))
++      : Effect.succeed(false);
++  },
++);
+ export const environmentShell = createEnvironmentShellAtoms(connectionAtomRuntime);
+ export const environmentSnapshotAtom = createEnvironmentSnapshotAtom(environmentShell.stateAtom);
+ 
+diff --git a/packages/client-runtime/src/state/shellCommands.ts b/packages/client-runtime/src/state/shellCommands.ts
+index f1f456ef1b6a2db7966e0b58766a16f57e0e85b4..6bf8b7db77400f95c12231c4c346b3df4412e8c8 100644
+--- a/packages/client-runtime/src/state/shellCommands.ts
++++ b/packages/client-runtime/src/state/shellCommands.ts
+@@ -1,16 +1,28 @@
+-import { WS_METHODS } from "@t3tools/contracts";
+-import { Atom } from "effect/reactivity";
++import { WS_METHODS, type EnvironmentId, type LaunchEditorInput } from "@t3tools/contracts";
++import * as Effect from "effect/Effect";
++import { Atom, type AtomRegistry } from "effect/reactivity";
+ 
+ import { createEnvironmentRpcCommand } from "./runtime.ts";
+ import type { EnvironmentRegistry } from "../connection/registry.ts";
++import { requestGuarded } from "../rpc/client.ts";
+ 
+ export function createShellEnvironmentAtoms<R, E>(
+   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
++  openOnDesktop?: (
++    input: LaunchEditorInput,
++    registry: AtomRegistry.AtomRegistry,
++    environmentId: EnvironmentId,
++  ) => Effect.Effect<boolean>,
+ ) {
+   return {
+     openInEditor: createEnvironmentRpcCommand(runtime, {
+       label: "environment-data:shell:open-in-editor",
+       tag: WS_METHODS.shellOpenInEditor,
++      execute: (input, registry, environmentId) =>
++        Effect.flatMap(
++          openOnDesktop?.(input, registry, environmentId) ?? Effect.succeed(false),
++          (opened) => (opened ? Effect.void : requestGuarded(WS_METHODS.shellOpenInEditor, input)),
++        ),
+     }),
+   };
+ }
+diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
+index b4738522f890a8da48f23a946c2e4d2755a324a8..3510a2f589f5639dd3206e3bb348bc2f619cdad6 100644
+--- a/packages/contracts/src/clientRpcPermissions.ts
++++ b/packages/contracts/src/clientRpcPermissions.ts
+@@ -27,6 +27,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
+   [WS_METHODS.mcpGatewaySignInComplete]: AuthProvidersManageScope,
+   [WS_METHODS.mcpGatewaySignOut]: AuthProvidersManageScope,
+   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
++  [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
+   [WS_METHODS.projectsCreateFile]: AuthFilesystemWriteScope,
+   [WS_METHODS.projectsCreateDirectory]: AuthFilesystemWriteScope,
+   [WS_METHODS.projectsRenameEntry]: AuthFilesystemWriteScope,
 diff --git a/packages/contracts/src/ipc.ts b/packages/contracts/src/ipc.ts
 index f1e546587c374659f62b09901bcdb9ed86d3fca7..657a38daff58506b1d1f73aa352e90ee5b1d761b 100644
 --- a/packages/contracts/src/ipc.ts
