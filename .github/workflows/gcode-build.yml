@@ -17,7 +17,7 @@ permissions:
 jobs:
   preflight:
     if: github.repository_id == '1431151685'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER == 'groundbox' && 'groundbox-auto-gcode-build-preflight' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -82,7 +82,7 @@ jobs:
 
   build_bundle:
     needs: preflight
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER == 'groundbox' && 'groundbox-auto-gcode-build-build_bundle' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     env:
       T3CODE_CLERK_PUBLISHABLE_KEY: ${{ needs.preflight.outputs.clerk_publishable_key }}
@@ -287,7 +287,7 @@ jobs:
         desktop_win_x64,
         desktop_win_arm64,
       ]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER == 'groundbox' && 'groundbox-auto-verify_assets' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     env:
       VERSION: ${{ needs.preflight.outputs.version }}
@@ -366,7 +366,7 @@ jobs:
 
   publish:
     needs: [preflight, verify_assets]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER == 'groundbox' && 'groundbox-auto-gcode-build-publish' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     env:
       TAG: ${{ needs.preflight.outputs.tag }}
