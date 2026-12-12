@@ -3,8 +3,9 @@ import { useGT, useLocale, plural, part } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 
+import { usePanePlacement } from "~/lib/panePlacementContext";
 import { cn } from "~/lib/utils";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { useRightPanelStore, withSurfacePlacement } from "~/rightPanelStore";
 import { useQuietThreadShell, useServerConfigs } from "~/state/entities";
 import { useLinkedIssueDetail } from "~/state/issues";
 import { textDirection } from "~/textDirection";
@@ -43,6 +44,7 @@ function LinkedIssueRow({
 }) {
   const gt = useGT();
   const locale = useLocale();
+  const panePlacement = usePanePlacement();
   const configs = useServerConfigs();
   const detail = useLinkedIssueDetail(threadRef.environmentId, link, mountScope);
   const trackerPresentation = issueTrackerPresentation(link.tracker);
@@ -61,7 +63,9 @@ function LinkedIssueRow({
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (configs.get(threadRef.environmentId)?.environment.capabilities.issues !== true) return;
       event.preventDefault();
-      useRightPanelStore.getState().openIssue(threadRef, link);
+      withSurfacePlacement(panePlacement, () =>
+        useRightPanelStore.getState().openIssue(threadRef, link),
+      );
       onOpen?.();
     },
   };
