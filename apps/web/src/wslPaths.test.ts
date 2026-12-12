@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  applyWslEnvironmentConfiguration,
-  parseWslUncPath,
-  resolveProjectPickerTarget,
-  resolveWslProjectSelection,
-} from "./wslPaths";
+import { parseWslUncPath, resolveWslProjectSelection } from "./wslPaths";
 
 describe("parseWslUncPath", () => {
   it("parses wsl.localhost UNC paths into distro and POSIX path", () => {
@@ -24,8 +19,8 @@ describe("resolveWslProjectSelection", () => {
   it("routes a UNC path to the matching WSL backend", () => {
     expect(
       resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", [
-        { environmentId: "env-debian", backendId: "wsl:Debian", runningDistro: null },
-        { environmentId: "env-ubuntu", backendId: "wsl:Ubuntu", runningDistro: null },
+        { environmentId: "env-debian", backendId: "wsl:Debian", runningDistro: "Debian" },
+        { environmentId: "env-ubuntu", backendId: "wsl:Ubuntu", runningDistro: "Ubuntu" },
       ]),
     ).toEqual({
       distro: "Ubuntu",
@@ -50,84 +45,18 @@ describe("resolveWslProjectSelection", () => {
       resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", candidates),
     ).toBeNull();
   });
-});
 
-describe("applyWslEnvironmentConfiguration", () => {
-  const ubuntuConfiguration = {
-    enabled: true,
-    wslOnly: false,
-    distro: null,
-    distros: [
-      { name: "Debian", isDefault: false },
-      { name: "Ubuntu", isDefault: true },
-    ],
-  };
-
-  it("uses the live primary distro for a default-tracking WSL-only primary", () => {
-    const candidates = applyWslEnvironmentConfiguration(
-      [],
-      "env-primary",
-      {
-        ...ubuntuConfiguration,
-        wslOnly: true,
-        distros: [],
-      },
-      "Ubuntu",
-    );
-
-    expect(candidates).toEqual([
-      { environmentId: "env-primary", backendId: "wsl:default", runningDistro: "Ubuntu" },
-    ]);
+  it("only routes to a running local distro, including a WSL-only primary", () => {
+    const unc = "\\\\wsl.localhost\\Ubuntu\\home\\me\\repo";
+    const inactive = { environmentId: "stopped", backendId: "wsl:Ubuntu", runningDistro: null };
+    const remote = { environmentId: "remote", backendId: "ssh:Ubuntu", runningDistro: "Ubuntu" };
+    expect(resolveWslProjectSelection(unc, [inactive, remote])).toBeNull();
     expect(
-      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", candidates),
-    ).toEqual({
-      distro: "Ubuntu",
-      environmentId: "env-primary",
-      linuxPath: "/home/theo/repo",
-    });
-  });
-});
-
-describe("resolveProjectPickerTarget", () => {
-  const ubuntuConfiguration = {
-    enabled: true,
-    wslOnly: true,
-    distro: "Ubuntu-22.04",
-    distros: [
-      { name: "Debian", isDefault: true },
-      { name: "Ubuntu-22.04", isDefault: false },
-    ],
-  };
-
-  it("routes a WSL-only primary picker to its configured distro", () => {
-    expect(
-      resolveProjectPickerTarget({
-        browseEnvironmentId: "env-primary",
-        primaryEnvironmentId: "env-primary",
-        desktopInstanceId: null,
-        wslConfiguration: ubuntuConfiguration,
-      }),
-    ).toBe("wsl:Ubuntu-22.04");
-  });
-
-  it("preserves combo-mode routing for primary and WSL backends", () => {
-    const comboConfiguration = { ...ubuntuConfiguration, wslOnly: false };
-
-    expect(
-      resolveProjectPickerTarget({
-        browseEnvironmentId: "env-primary",
-        primaryEnvironmentId: "env-primary",
-        desktopInstanceId: null,
-        wslConfiguration: comboConfiguration,
-      }),
-    ).toBeNull();
-    expect(
-      resolveProjectPickerTarget({
-        browseEnvironmentId: "env-wsl",
-        primaryEnvironmentId: "env-primary",
-        desktopInstanceId: "wsl:Ubuntu-22.04",
-        wslConfiguration: comboConfiguration,
-      }),
-    ).toBe("wsl:Ubuntu-22.04");
+      resolveWslProjectSelection(unc, [
+        inactive,
+        remote,
+        { environmentId: "linux", backendId: "primary", runningDistro: "ubuntu" },
+      ]),
+    ).toEqual({ environmentId: "linux", distro: "Ubuntu", linuxPath: "/home/me/repo" });
   });
 });

@@ -1,3 +1,5 @@
+import { readDesktopWslTarget } from "../connection/desktopWslTarget";
+import { copyWslPath } from "../connection/desktopWslPaths";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
@@ -132,18 +134,44 @@ interface BranchToolbarProps {
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
 }
 
-function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string) {
+function showWorkspaceContextMenu(
+  event: ReactMouseEvent,
+  workspacePath: string,
+  environmentId: EnvironmentId,
+) {
+  const wsl = readDesktopWslTarget(environmentId);
   const api = readLocalApi();
   if (!api) return;
   event.preventDefault();
   event.stopPropagation();
   void api.contextMenu
     .show(
-      [{ id: "copy-path", label: resolveMessage(msg("Copy full path")), icon: "copy" }],
+      [
+        {
+          id: "copy-path",
+          label: wsl
+            ? resolveMessage(msg("Copy Linux path"))
+            : resolveMessage(msg("Copy full path")),
+          icon: "copy",
+        },
+        ...(wsl
+          ? [
+              {
+                id: "copy-windows-path",
+                label: resolveMessage(msg("Copy Windows path")),
+                icon: "copy",
+              },
+            ]
+          : []),
+      ],
       { x: event.clientX, y: event.clientY },
       contextMenuSourceOf(event),
     )
     .then((action) => {
+      if (action === "copy-windows-path" && wsl) {
+        void copyWslPath(wsl, workspacePath, true);
+        return;
+      }
       if (action !== "copy-path") return;
       const clipboardPath = formatFilePathForClipboard(workspacePath);
       void writeTextToClipboard(clipboardPath, {
@@ -254,7 +282,7 @@ const RunContextSelector = memo(function RunContextSelector({
       : (activeWorktreePath ?? workspaceRoot);
   const handleContextMenu = (event: ReactMouseEvent) => {
     if (isPanel && workspacePath) {
-      showWorkspaceContextMenu(event, workspacePath);
+      showWorkspaceContextMenu(event, workspacePath, environmentId);
     }
   };
   const workspaceIcon = (

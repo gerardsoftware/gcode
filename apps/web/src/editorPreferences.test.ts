@@ -78,6 +78,20 @@ it("keeps a numeric colon suffix in an exact plain path", async () => {
   });
 });
 
+it("keeps a Windows editor choice when the WSL environment has to fall back", async () => {
+  state.allowed.add(primary);
+  state.allowed.add(secondary);
+  state.getPreference.mockImplementation((key: string) =>
+    key === "t3code:last-editor:primary" ? "vscode" : null,
+  );
+
+  const openWsl = useOpenInPreferredEditor(secondary, ["zed"]);
+  expect(await openWsl("/home/user/project")).toMatchObject({ _tag: "Success", value: "zed" });
+  const openWindows = useOpenInPreferredEditor(primary, ["cursor", "vscode"]);
+  expect(await openWindows("C:/project")).toMatchObject({ _tag: "Success", value: "vscode" });
+  expect(state.setPreference).not.toHaveBeenCalled();
+});
+
 it("opens a saved Devin preference", async () => {
   state.allowed.add(secondary);
   state.getPreference.mockReturnValue("devin");

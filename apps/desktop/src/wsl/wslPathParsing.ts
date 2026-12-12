@@ -38,25 +38,40 @@ export function parseWslDistroList(stdout: Buffer): readonly WslDistro[] {
   return distros;
 }
 
+function parseWslUncPath(windowsPath: string) {
+  const normalized = windowsPath
+    .trim()
+    .replaceAll("/", "\\")
+    .replace(/^\\\\[?.]\\UNC\\/i, "\\\\");
+  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(normalized);
+  if (!match || !isValidDistroName(match[1]!)) return null;
+  return {
+    distro: match[1]!,
+    linuxPath: "/" + (match[2] ?? "").split("\\").filter(Boolean).join("/"),
+  };
+}
+
 // Resolve UNC paths in their owning distro, which can differ from the configured desktop backend.
 export function extractDistroFromUncPath(windowsPath: string): string | null {
-  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)/i.exec(windowsPath);
-  if (!match) return null;
-  const candidate = match[1]!;
-  return DISTRO_NAME_PATTERN.test(candidate) ? candidate : null;
+  return parseWslUncPath(windowsPath)?.distro ?? null;
 }
 
 export function wslUncPathToLinuxPath(windowsPath: string): string | null {
-  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(windowsPath.trim());
-  if (!match) return null;
+  return parseWslUncPath(windowsPath)?.linuxPath ?? null;
+}
 
-  const distro = match[1]!;
-  if (!DISTRO_NAME_PATTERN.test(distro)) return null;
-
-  const rest = match[2] ?? "";
-  if (rest.length === 0) return "/";
-
-  return `/${rest.split("\\").filter(Boolean).join("/")}`;
+// A backslash, a drive colon or a parent segment would let Win32 reinterpret a Linux filename.
+export function wslLinuxPathToUncPath(distro: string, linuxPath: string): string | null {
+  if (
+    !isValidDistroName(distro) ||
+    !linuxPath.startsWith("/") ||
+    linuxPath.startsWith("//") ||
+    /[\\:*?"<>|\p{Cc}]/u.test(linuxPath) ||
+    linuxPath.split("/").some((segment) => /[ .]$/.test(segment))
+  ) {
+    return null;
+  }
+  return "\\\\wsl.localhost\\" + distro + linuxPath.replaceAll("/", "\\");
 }
 
 function resolveWslHomeUncPath(config: WslConfig, distros: readonly WslDistro[]): string | null {

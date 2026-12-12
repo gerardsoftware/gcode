@@ -15,7 +15,7 @@ import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWslEnvironment from "./DesktopWslEnvironment.ts";
 
-export const WSL_INSTANCE_ID_PREFIX = "wsl:";
+const WSL_INSTANCE_ID_PREFIX = "wsl:";
 const WSL_DEFAULT_DISTRO_ID = `${WSL_INSTANCE_ID_PREFIX}default`;
 const MAX_TCP_PORT = 65_535;
 
@@ -41,13 +41,14 @@ const isWslInstanceId = (id: DesktopBackendPool.BackendInstanceId): boolean =>
 const buildLabel = (distro: string | null): string =>
   distro === null ? "WSL (default distro)" : `WSL (${distro})`;
 
-// WSL auto-forwards loopback ports, so only IPv4 loopback availability matters.
+// Windows cannot see every Linux listener when forwarding is disabled or a port is excluded.
 const scanForWslPort = Effect.fn("desktop.wslBackend.scanForWslPort")(function* (
   startPort: number,
+  linuxPorts: ReadonlySet<number>,
 ): Effect.fn.Return<number, NetService.NetError, NetService.NetService> {
   const net = yield* NetService.NetService;
   for (let port = startPort; port <= MAX_TCP_PORT; port += 1) {
-    if (yield* net.canListenOnHost(port, "127.0.0.1")) {
+    if (!linuxPorts.has(port) && (yield* net.isPortAvailableOnLoopback(port))) {
       return port;
     }
   }
@@ -93,7 +94,8 @@ export const layer = Layer.effect(
       readonly distro: string | null;
     }) {
       const primaryConfig = yield* serverExposure.backendConfig;
-      const port = yield* scanForWslPort(primaryConfig.port + 1).pipe(
+      const linuxPorts = yield* wslEnvironment.listeningPorts(input.distro);
+      const port = yield* scanForWslPort(primaryConfig.port + 1, linuxPorts).pipe(
         Effect.provideService(NetService.NetService, net),
         Effect.asSome,
         Effect.catch((error) =>

@@ -6805,6 +6805,8 @@
   "de57709b5c104ab0": "Kräver ett projekt och leverantören Replay (dev), som utvecklingsservrar startar.",
   "ee3d9f83f7b1f447": "Kopiera filsökväg",
   "f0f10661820bdfea": "Kopierat",
+  "de2c358d80b82274": "Kopiera Linux-sökväg",
+  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
   "3ca50086601d8df1": "Kopiera sökväg",
   "9698567b5b6edd9d": ["Fäll ut ", ["path"]],
   "9bb84864bf7631b3": ["Fäll ihop ", ["path"]],

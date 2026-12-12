@@ -6941,6 +6941,8 @@
   "de57709b5c104ab0": "Braucht ein Projekt und den Anbieter Replay (dev), den Dev-Server starten.",
   "ee3d9f83f7b1f447": "Dateipfad kopieren",
   "f0f10661820bdfea": "Kopiert",
+  "de2c358d80b82274": "Linux-Pfad kopieren",
+  "b104b71705cc7fc0": "Windows-Pfad kopieren",
   "3ca50086601d8df1": "Pfad kopieren",
   "9698567b5b6edd9d": [["path"], " ausklappen"],
   "9bb84864bf7631b3": [["path"], " einklappen"],

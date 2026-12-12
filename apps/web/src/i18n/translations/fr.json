@@ -6914,6 +6914,8 @@
   "de57709b5c104ab0": "Nécessite un projet et le fournisseur Replay (dev), que les serveurs de dev démarrent.",
   "ee3d9f83f7b1f447": "Copier le chemin du fichier",
   "f0f10661820bdfea": "Copié",
+  "de2c358d80b82274": "Copier le chemin Linux",
+  "b104b71705cc7fc0": "Copier le chemin Windows",
   "3ca50086601d8df1": "Copier le chemin",
   "9698567b5b6edd9d": ["Développer ", ["path"]],
   "9bb84864bf7631b3": ["Réduire ", ["path"]],
