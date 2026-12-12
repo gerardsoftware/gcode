@@ -1,13 +1,18 @@
 import "~/index.css";
 
 import { EnvironmentId } from "@t3tools/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import {
+  compileResolvedKeybindingsConfig,
+  DEFAULT_RESOLVED_KEYBINDINGS,
+  mergeWithDefaultKeybindings,
+} from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { dismissContextMenu, showContextMenuFallback } from "~/contextMenuFallback";
 import type { RightPanelSurface } from "~/rightPanelStore";
-import { act, render } from "../../test/render";
+import { act, render, stubGlobal } from "../../test/render";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
@@ -36,6 +41,7 @@ function panel(activeSurface: RightPanelSurface) {
       terminalOpen: false,
       previewFocus: false,
       previewOpen: true,
+      rightPanelOpen: true,
       isWeb: true,
       isDesktop: false,
     }),
@@ -135,6 +141,126 @@ async function pressModT() {
 }
 
 describe("add surface launcher", () => {
+  it("opens the full-width launcher by default and respects a shortcut for a closed sidebar", async () => {
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const props = panel(DIFF_SURFACE).props as RightPanelTabsProps;
+    const tabs = (keybindings: RightPanelTabsProps["keybindings"]) => (
+      <RightPanelTabs
+        {...props}
+        keybindings={keybindings}
+        mode="embedded"
+        getShortcutContext={() => ({ ...props.getShortcutContext(), rightPanelOpen: false })}
+        threadTab={<button type="button">Conversation title</button>}
+      />
+    );
+
+    await using screen = await render(tabs(DEFAULT_RESOLVED_KEYBINDINGS));
+    await expect
+      .element(screen.getByRole("button", { name: "Diff" }))
+      .toHaveAttribute("aria-current", "page");
+    await userEvent.keyboard("{Control>}t{/Control}");
+    await expect
+      .element(page.getByRole("dialog").getByRole("button", { name: /^Files/ }))
+      .toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+
+    await screen.rerender(
+      tabs(
+        mergeWithDefaultKeybindings(
+          compileResolvedKeybindingsConfig([
+            { key: "mod+t", command: "rightPanel.toggle", when: "!rightPanelOpen" },
+          ]),
+        ),
+      ),
+    );
+    await userEvent.keyboard("{Control>}t{/Control}");
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("hides the button, closes the open menu and stops taking Mod+T and the desktop menu action once no surface can be added", async () => {
+    const menuListeners = new Set<(action: string) => void>();
+    using _bridge = stubGlobal("desktopBridge", {
+      onMenuAction: (listener: (action: string) => void) => {
+        menuListeners.add(listener);
+        return () => menuListeners.delete(listener);
+      },
+    });
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const tabs = (sideChatAvailable: boolean) => (
+      <RightPanelTabs
+        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        open
+        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        browserAvailable={false}
+        terminalAvailable={false}
+        diffAvailable={false}
+        filesAvailable={false}
+        pullRequestAvailable={false}
+        pullRequestsAvailable={false}
+        deviceAvailable={false}
+        onAddSideChat={() => {}}
+        sideChatAvailable={sideChatAvailable}
+      >
+        {null}
+      </RightPanelTabs>
+    );
+    await using screen = await render(tabs(true));
+    const addButton = screen.getByRole("button", { name: "Add panel surface" });
+
+    await expect.element(addButton).toBeInTheDocument();
+    expect(menuListeners.size).toBe(1);
+    expect(await pressModT()).toBe(true);
+    await expect.element(page.getByRole("menu")).toBeVisible();
+
+    await screen.rerender(tabs(false));
+    expect(addButton.query()).toBeNull();
+    expect(page.getByRole("menu").query()).toBeNull();
+    expect(menuListeners.size).toBe(0);
+    expect(await pressModT()).toBe(false);
+    expect(page.getByRole("menu").query()).toBeNull();
+  });
+
+  it("ignores launcher shortcuts and Mod+T while a fallback context menu is open or the panel is closing", async () => {
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const onAddFiles = vi.fn();
+    const tabs = (open: boolean) => (
+      <RightPanelTabs
+        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        open={open}
+        surfaces={[]}
+        activeSurfaceId={null}
+        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        onAddFiles={onAddFiles}
+      >
+        {null}
+      </RightPanelTabs>
+    );
+    await using screen = await render(tabs(true));
+
+    try {
+      const menuPromise = showContextMenuFallback([{ id: "pin", label: "Pin thread" }]);
+      await expect.element(page.getByRole("menuitem", { name: "Pin thread" })).toBeVisible();
+
+      await userEvent.keyboard("f");
+      expect(await pressModT()).toBe(false);
+      expect(onAddFiles).not.toHaveBeenCalled();
+      expect(page.getByRole("menuitem", { name: /Files/ }).query()).toBeNull();
+
+      await userEvent.keyboard("{Escape}");
+      await expect(menuPromise).resolves.toBeNull();
+      await userEvent.keyboard("f");
+      expect(onAddFiles).toHaveBeenCalledTimes(1);
+
+      await screen.rerender(tabs(false));
+      await userEvent.keyboard("f");
+      expect(onAddFiles).toHaveBeenCalledTimes(1);
+      expect(document.querySelector("[data-surface-launcher-keys]")).toBeNull();
+    } finally {
+      dismissContextMenu(false);
+    }
+  });
+
   it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const onAddFiles = vi.fn();
@@ -169,6 +295,57 @@ describe("add surface launcher", () => {
       expect(onAddFiles).toHaveBeenCalledTimes(1);
     });
     await expect.element(menu).not.toBeInTheDocument();
+  });
+
+  it("offers the other two panes in the tab context menu and respects tabMotionDurationMs", async () => {
+    const onMoveToPane = vi.fn();
+    await using screen = await render(
+      <RightPanelTabs
+        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        placement="main"
+        tabMotionDurationMs={140}
+        onMoveToPane={onMoveToPane}
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+
+    const tabbar = document.querySelector("[data-right-panel-tabbar]");
+    expect(tabbar?.getAttribute("data-tab-motion")).toBe("on");
+
+    const moveItems = async (choice: string) => {
+      showContextMenu.mockResolvedValueOnce(choice);
+      await act(async () => {
+        screen
+          .getByRole("button", { name: "Diff", exact: true })
+          .element()
+          .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+      });
+      await vi.waitFor(() => expect(onMoveToPane).toHaveBeenCalled());
+      const items = showContextMenu.mock.lastCall?.[0] as Array<{ id: string }>;
+      return items.map(({ id }) => id).filter((id) => id.startsWith("move-to-"));
+    };
+
+    showContextMenu.mockReset();
+    expect(await moveItems("move-to-sidebar")).toEqual(["move-to-bottom", "move-to-sidebar"]);
+    expect(onMoveToPane).toHaveBeenCalledWith(DIFF_SURFACE, "sidebar");
+
+    onMoveToPane.mockReset();
+    await screen.rerender(
+      <RightPanelTabs
+        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        placement="bottom"
+        tabMotionDurationMs={0}
+        onMoveToPane={onMoveToPane}
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+    expect(
+      document.querySelector("[data-right-panel-tabbar]")?.getAttribute("data-tab-motion"),
+    ).toBe("off");
+    expect(await moveItems("move-to-main")).toEqual(["move-to-main", "move-to-sidebar"]);
+    expect(onMoveToPane).toHaveBeenCalledWith(DIFF_SURFACE, "main");
   });
 });
 
