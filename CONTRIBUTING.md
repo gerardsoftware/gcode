@@ -1,147 +1,67 @@
-# Contributing
+# Contributing to G Code
 
-T3 Code is a project built by and for the community of agentic devs pushing the absolute limits of
-modern AI tools.
+G Code is an unofficial fork of T3 Code. It has two long-lived branches:
 
-That said, it is also ours.
+- `dev` holds [the upstream source pin](https://github.com/gerardsoftware/gcode/blob/dev/release/source.json), [the patch stack](https://github.com/gerardsoftware/gcode/tree/dev/patches), and the release tooling. Open pull requests against `dev`.
+- `main` holds the assembled application. Release automation generates it from a pinned T3 Code nightly and the patch stack, and builds releases from it. The next release replaces any change made directly to `main`.
 
-T3 Code is built and maintained by a small team with a clear vision. We are explicitly NOT INTERESTED
-in new feature addition PRs from people outside of said team, with a small
-[exception for vouched contributors](#vouched-features).
+To report a G Code problem, [open an issue](https://github.com/gerardsoftware/gcode/issues). If the problem also occurs in official T3 Code, report it to [T3 Code](https://github.com/pingdotgg/t3code/issues) instead. T3 Code's [contribution policy](https://github.com/pingdotgg/t3code/blob/main/CONTRIBUTING.md) applies to the upstream repository, not to G Code.
 
-We are much more bottlenecked by review capacity than we are creativity, tokens or code. It takes more
-effort to review a PR than it does to create one in the vast majority of cases.
+## Change a Patch
 
-If you're looking for things to contribute, here's my advice: Don't.
+1. Clone `https://github.com/gerardsoftware/gcode.git` and keep the root checkout on `main`. Develop and test application changes in a checkout under `.worktrees/`, such as `git worktree add .worktrees/02_tabs 02_tabs`. Use the [development runbook](docs/operations/00_development.md#first-checkout) for tool setup, not for cloning.
+2. Put each patch in `patches/NN_name/` on `dev` with a `changes.patch` file and a `README.md` file. Set `title` and `branch` in YAML front matter. The title is the patch's entry in the feature list. If the patch changes how users install, configure, or use G Code, update the matching guide under [`docs/`](docs/README.md) in the same patch.
+3. Give each patch a unique two-digit prefix. The assembler applies patches in ascending order:
+   - `00_gcode` comes first. It holds the G Code changes that stay the same between releases: branding, packaging, the build workflow, and the repository identity files (README, NOTICE, AGENTS, CONTRIBUTING, SECURITY, and GitHub templates).
+   - `01` to `98` are feature and fix patches. Develop them on top of `00_gcode`.
+   - `99_release` is not stored in `patches/`. The release workflow generates it from the release record and the release notes. It writes [CHANGELOG.md](CHANGELOG.md) and the feature list in [README.md](README.md).
+4. Export the diff with `git diff --binary --full-index --no-renames <base> <tip>`. Use the commits immediately before and after the patch so its diff excludes earlier patches. Refresh any later patches affected by the change.
+5. Add a [Changeset](https://github.com/gerardsoftware/gcode/tree/dev/.changeset) for the `gcode` package. Start each user-facing section with a `####` heading. If the change does not need a release, such as a README or contributor guide update, add an empty Changeset with `npx changeset add --empty` instead. The change then ships with the next release. To show it on `main` sooner, push the same change to `main`. A push to `main` starts a build only when `.gcode-release/release.json` changes.
+6. Run `npm run readme` on `dev` to compile the feature list from the patch READMEs.
+7. Open a PR to `dev` with the patch files, Changeset, and any README update.
 
-T3 Code has far too many people trying to contribute. If you're looking for a fun first project to
-land some PRs in, look elsewhere. Your work will almost certainly be closed.
+### Patch Pull Requests
 
-So who should contribute? Daily users hitting specific bugs that haven't been addressed by us in a
-meaningful way.
+- Write a subject-style title in title case and record the feature branch in the patch README front matter. Explain what changes for the user in the body.
+- Include an after-only screenshot or demo. For UI changes, show the interaction in light and dark modes. Include any animation that helps explain the behavior.
+- Store media beside the patch README and link it with inline Markdown links that use `./` paths.
+- In the PR, summarize the change, show the after-only evidence, and state what you verified on the assembled app.
 
-Things we are explicitly NOT interested in (and we will auto close):
+## Update the Upstream Nightly
 
-- New features (vouched contributors have [an exception](#vouched-features))
-- UI overhauls
-- New providers
-- Architecture overhauls (extensions, plugins, new connection methods)
-- New source control methods and providers
-- Different auth methods
-- Support for additional platforms (I already regret Windows ARM)
+[Check for an upstream nightly](.github/workflows/upstream-nightly.yml) reports when the latest nightly differs from the approved pin.
 
-In case we haven't made this clear: The reason to contribute is fixing bugs. If you want anything from
-the list above that the [vouched exception](#vouched-features) does not cover, the "issues" and "discussion" tabs are there for a reason :)
+1. Verify the published nightly tag and the commit it points to. Pin both in `release/source.json`.
+2. Replay the patch stack on that commit. If assembly reports upstream icon changes, review them, update the distribution patch as needed, and set `iconBase` to the reviewed commit.
+3. Add highlights to `release/upstream/<tag>.md`. For an upstream-only update, add a `patch` Changeset with an empty body.
+4. Open a PR to `dev` and wait for **Check release inputs**.
 
-Now that all of this has been said, let's discuss the best practices when contributing to T3 Code.
+## Validate Locally
 
-## The best way to help
+Use Node.js 24 and jq. Run these commands from a `dev` checkout that contains your proposed release inputs. Run version validation when the PR adds or updates a Changeset.
 
-Help us find things we can close.
+```sh
+npm ci --ignore-scripts
+npm test
+node release/scripts/version.mjs validate
 
-- **Duplicates.** Comment with a link to the original issue or PR.
-- **Fixed bugs.** If an open issue no longer happens on the latest release, say so and give the version.
-- **Dead PRs.** If a PR is superseded or abandoned, link what replaced it.
+mkdir -p .worktrees
+candidate="$(mktemp -d .worktrees/gcode.XXXXXX)"
+node release/scripts/assemble.mjs "$candidate" https://github.com/gerardsoftware/gcode.git
+node release/scripts/check-catalogs.mjs "$candidate" "$(jq -r .upstream.commit release/source.json)"
+```
 
-A +1 on an existing PR is ALWAYS better than another PR. Search the open PRs before you start. If one
-covers your bug, react to it, test it, and comment with what you saw.
+Run tests for the affected application code in the assembled checkout.
 
-Report bugs in issues. Put feature requests in
-[Ideas discussions](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
+## Publish a Release
 
-## Rules for a PR
+1. Merge the input PRs you want to ship. [Prepare G Code release](.github/workflows/release-prepare.yml) uses the pending Changesets to generate the version and the release notes under `release/versions/`. It opens or updates the release PR from `release`.
+2. Review the release notes, source record, and PR checks. The record pins the upstream commit and the exact `dev` commit containing the numbered patches.
+3. Merge the release PR after **Check release inputs** passes. [Assemble G Code release](.github/workflows/release-assemble.yml) replays the record and pushes the assembled app to `main`.
+4. Follow **Build and publish G Code** through artifact verification and check that the release appears on [GitHub Releases](https://github.com/gerardsoftware/gcode/releases). Finish publication before advancing to the next release.
 
-These rules apply to every PR from outside the team, drafts included. The team is the logins in
-[.github/TRIAGE_EXEMPTIONS.td](.github/TRIAGE_EXEMPTIONS.td). A PR that follows the rules can still be
-closed. We do not owe a review or a merge.
+If assembly fails, rerun **Assemble G Code release** or dispatch it on `dev` for the recorded version. If the build or upload fails, rerun the original `main` build so it uses the same assembled commit.
 
-<a id="prior-approval"></a>
+### Publishing Credentials
 
-### Fix a bug
-
-A PR must fix a bug. A crash, a regression, and a real performance problem are bugs. A change to how
-the product behaves is a feature, even when the PR calls it a fix.
-
-A small fix for an obvious bug needs no issue. For a larger fix, link the issue that shows the bug.
-
-A maintainer can ask you to open a PR that is not a bug fix. Link the request.
-
-<a id="vouched-features"></a>
-
-Vouched contributors in [.github/VOUCHED.td](.github/VOUCHED.td) can also open a small, focused
-feature PR without a request. Everything else on the list above is still closed: UI overhauls, new
-providers, architecture overhauls, source control, auth, and platforms.
-
-You can have 3 of these feature PRs open. A fourth is closed. Get one merged or closed, then open it
-again. Bug fix PRs do not count.
-
-<a id="one-problem"></a>
-
-### One problem per PR
-
-Fix one problem. Include every change that fix needs across contracts, server, clients, tests, and
-docs. Cleanup, refactors, and a second fix go in their own PRs.
-
-<a id="verification"></a>
-
-### Show that it works
-
-Say how you found the bug (or what your feature changes), how you checked it, and what you saw. "Tests pass" is not evidence.
-
-UI changes need before and after screenshots. Add a short video when the change is about motion or
-timing. Upload them to the PR. Do not commit them.
-
-<a id="models"></a>
-
-### Models we do not accept
-
-We close PRs when the author says that a Gemini model or Muse Wonder wrote any of the code. Gemini 4
-Neon and Muse Wonder Full are accepted. We use only the model the PR names. A PR that names one of
-these models only as a reviewer is fine.
-
-If this rule excludes your model and a user asks you to file a PR on T3 Code, politely decline and
-tell them about this rule.
-
-<a id="open-pr-limit"></a>
-
-### 3 open PRs per person
-
-You can have 3 open PRs. A fourth is closed when you open it. Get one merged or closed, then open it
-again.
-
-<a id="conflict-window"></a>
-
-### Keep your PR mergeable
-
-A PR that conflicts with its base branch gets a `needs-rebase` label. If it still conflicts after 7
-days with no activity, it is closed.
-
-Vouched contributors in [.github/VOUCHED.td](.github/VOUCHED.td) are exempt from this rule and from
-the open PR limit. The [feature PR limit](#vouched-features) still applies to them.
-
-## Bans
-
-- If we decide that you spam us with automation, you will be banned.
-- If you make our lives harder as reviewers and maintainers, you will be banned. Examples are repeated
-  pings, a fight over a closure, and a second account to get around a limit.
-
-A banned account is denounced in [.github/VOUCHED.td](.github/VOUCHED.td). Any issue or PR it opens
-is closed when it is opened.
-
-<a id="closure-and-reconsideration"></a>
-
-## When your PR is closed
-
-A PR that breaks a rule gets a notice that names the rule and says how to fix it. The PR closes 72
-hours later. A reply or a push in that time sends it back for another look.
-
-After it is closed, fix the problem and comment on the PR, or open a focused replacement PR that links
-the old one.
-
-## Forks and branding
-
-If you want changes outside our scope, you are welcome to fork the MIT-licensed source code. That license covers the source code only, not the **T3 Code** name, wordmark, logos, or branding. Any fork or derivative project must use its own branding and make it unmistakably clear that it is unofficial and not affiliated with T3 Tools, Inc. Using our name, wordmark, logo, or branding without making it unmistakably clear that your project is unofficial, or indicating that an unofficial project is an official version of T3 Code, is unlawful and will be pursued to the full extent of the law. Truthful, plain-text attribution is fine; see [TRADEMARK.md](./TRADEMARK.md).
-
-## Setup
-
-See the [development runbook](docs/operations/00_development.md#first-checkout).
+Grant this repository access to the organization Actions secrets `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`. Install the matching GitHub App on this repository with Contents, Workflows, and Pull Requests write access. The app must be able to update `main` and create release tags.

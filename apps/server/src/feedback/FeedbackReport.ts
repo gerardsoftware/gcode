@@ -66,7 +66,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in T3 Code under Settings > Labs, then try again.";
+  "Agent feedback is off. Turn it on in G Code under Settings > Labs, then try again.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -240,7 +240,8 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
  * would send its free text.
  */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
-  const subject = value.trim();
+  // G Code's CLI is `gcode`; reports keep naming the upstream `t3` command.
+  const subject = value.trim().replace(/^gcode(?=\s|$)/, "t3");
   if (T3_CLI_COMMANDS.includes(subject)) return subject;
   return resolveT3ToolName(subject, toolNames) ?? "general";
 };

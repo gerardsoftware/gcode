@@ -74,7 +74,10 @@ export function makeReplayServerConfig(
     const baseDir = yield* fs.makeTempDirectoryScoped({
       prefix: `t3-orchestration-v2-replay-${safeScenario}-`,
     });
-    const stateDir = path.join(baseDir, "userdata");
+    const { stateDir, gcodeStateDir, gcodeSettingsPath } = yield* ServerConfig.deriveServerPaths(
+      baseDir,
+      undefined,
+    );
     const logsDir = path.join(stateDir, "logs");
     const providerLogsDir = path.join(logsDir, "provider");
     const terminalLogsDir = path.join(logsDir, "terminals");
@@ -129,6 +132,8 @@ export function makeReplayServerConfig(
       dbPath: path.join(stateDir, "state.sqlite"),
       keybindingsConfigPath: path.join(stateDir, "keybindings.json"),
       settingsPath: path.join(stateDir, "settings.json"),
+      gcodeStateDir,
+      gcodeSettingsPath,
       providerStatusCacheDir,
       worktreesDir,
       worktreeCheckoutCacheDir: path.join(providerStatusCacheDir, "worktree-checkouts"),
