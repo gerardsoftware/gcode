@@ -77,4 +77,4 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
         run: |
           vp install --filter @t3tools/web... --filter @t3tools/monorepo --frozen-lockfile
-          vp run --filter @t3tools/web typecheck
+          vp exec effect-tsgo tsrs --noEmit -p apps/web/tsconfig.json

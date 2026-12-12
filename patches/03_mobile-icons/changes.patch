@@ -12,7 +12,7 @@ index ab1d6d26b70763a007a4321dbdd91f2087c5b761..61b131f33f28d6ed48d264414c1a500c
      "smol-toml": "1.9.1",
      "speech-rule-engine": "4.1.5",
 diff --git a/apps/server/src/assets/AssetAccess.test.ts b/apps/server/src/assets/AssetAccess.test.ts
-index cbc1b4009f2e4e0dad48b6ddefdfe95fa7939739..129f5014fd3ceb894fcecde71b46fb5ec8d09e12 100644
+index fc415be943feff7d1fe7cc3d84f23888dd918e36..9400840ba6a30f57d0e0f4c57cf3f48b1f3ae3d7 100644
 --- a/apps/server/src/assets/AssetAccess.test.ts
 +++ b/apps/server/src/assets/AssetAccess.test.ts
 @@ -8,6 +8,7 @@ import {
@@ -184,10 +184,10 @@ index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724
      const nativeAppIconResolver = yield* NativeAppIconResolver.NativeAppIconResolver;
      const iconPath = yield* nativeAppIconResolver.resolve(claims.app);
 diff --git a/apps/server/src/orchestration-v2/http.ts b/apps/server/src/orchestration-v2/http.ts
-index 015a26697344c8938a54420efe40a311ea53fde4..dc04bd4a25ef033cf0b15161401e8eb50fc14d8e 100644
+index a4d1fa685223d654ff690fb2ce3183d7ad2a1181..bd5b4b82c1d452a0a4beef803af551bf9dc8880a 100644
 --- a/apps/server/src/orchestration-v2/http.ts
 +++ b/apps/server/src/orchestration-v2/http.ts
-@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer";
+@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
  import * as Result from "effect/Result";
  import * as Predicate from "effect/Predicate";
  import * as Schema from "effect/Schema";
@@ -195,7 +195,7 @@ index 015a26697344c8938a54420efe40a311ea53fde4..dc04bd4a25ef033cf0b15161401e8eb5
  import * as HttpServerResponse from "effect/http/HttpServerResponse";
  import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
  import { HttpApiSchemaError } from "effect/http-api/HttpApiError";
-@@ -29,6 +30,10 @@ import { traceLocalHandlerWork } from "../cloud/traceRelayRequest.ts";
+@@ -27,6 +28,10 @@ import { traceLocalHandlerWork } from "../cloud/traceRelayRequest.ts";
  import { matchesIfNoneMatch } from "../httpConditional.ts";
  import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
  import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
@@ -206,7 +206,7 @@ index 015a26697344c8938a54420efe40a311ea53fde4..dc04bd4a25ef033cf0b15161401e8eb5
  import {
    buildBoundedThreadProjection,
    decodeThreadHistoryCursor,
-@@ -101,6 +106,7 @@ export const layer = HttpApiBuilder.group(
+@@ -99,6 +104,7 @@ export const layer = HttpApiBuilder.group(
          readonly omitOlderSettled: boolean;
          readonly compactShell: boolean;
          readonly compactIds: boolean;
@@ -214,7 +214,7 @@ index 015a26697344c8938a54420efe40a311ea53fde4..dc04bd4a25ef033cf0b15161401e8eb5
        }) {
          const { snapshot } = yield* loadSubscriberShellSnapshot({
            sql,
-@@ -114,7 +120,10 @@ export const layer = HttpApiBuilder.group(
+@@ -112,7 +118,10 @@ export const layer = HttpApiBuilder.group(
            latestSequence: applicationEvents.latestApplicationSequence,
            options,
          });
@@ -226,7 +226,7 @@ index 015a26697344c8938a54420efe40a311ea53fde4..dc04bd4a25ef033cf0b15161401e8eb5
          return {
            ...snapshot,
            projects,
-@@ -126,13 +135,16 @@ export const layer = HttpApiBuilder.group(
+@@ -124,13 +133,16 @@ export const layer = HttpApiBuilder.group(
      );
  
      // A client that holds rows names their cursor; a small answer tells it to keep them.
@@ -250,7 +250,7 @@ index 015a26697344c8938a54420efe40a311ea53fde4..dc04bd4a25ef033cf0b15161401e8eb5
        const resumeFrom = query.resumeFrom === undefined ? Number.NaN : Number(query.resumeFrom);
        return loadShellUnlessResumable({
          events: applicationEvents,
-@@ -142,6 +154,7 @@ export const layer = HttpApiBuilder.group(
+@@ -140,6 +152,7 @@ export const layer = HttpApiBuilder.group(
            omitOlderSettled: query.omitOlderSettled === "1",
            compactShell: query.compactShell === "1",
            compactIds: query.compactIds === "1",
@@ -258,7 +258,7 @@ index 015a26697344c8938a54420efe40a311ea53fde4..dc04bd4a25ef033cf0b15161401e8eb5
          }),
        });
      });
-@@ -216,7 +229,9 @@ export const layer = HttpApiBuilder.group(
+@@ -214,7 +227,9 @@ export const layer = HttpApiBuilder.group(
          Effect.fn("environment.orchestration.shellSnapshot")(function* (args) {
            yield* annotateEnvironmentRequest(args.endpoint.identifier);
            yield* requireEnvironmentScope(AuthOrchestrationReadScope);
@@ -1207,10 +1207,10 @@ index 0000000000000000000000000000000000000000..5cea7ef467000f2cac761791b01a47f5
 +  return png;
 +}
 diff --git a/apps/server/src/ws.test.ts b/apps/server/src/ws.test.ts
-index e12271c11b39b26368a286900ae6f4692c09ed87..ebfc75dfe0e618476077d379736da19a75f38a5e 100644
+index 59a7ce45bea35b5416504ae6fe26c162ed30bea8..6ea6777533ad2cc2f7d673b0023ae48cf2dfbc37 100644
 --- a/apps/server/src/ws.test.ts
 +++ b/apps/server/src/ws.test.ts
-@@ -4479,6 +4479,81 @@ it.effect.each([
+@@ -4480,6 +4480,81 @@ it.effect.each([
      }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
  );
  
@@ -1293,7 +1293,7 @@ index e12271c11b39b26368a286900ae6f4692c09ed87..ebfc75dfe0e618476077d379736da19a
  const acpInstanceId = ProviderInstanceId.make("acpRegistry_test");
  const acpProjectId = ProjectId.make("project:acp");
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 626f34529e44c2dd07da6d85eae19319baf2543f..570af703e2497e8f90ff686a6d88d17b7922c886 100644
+index 3f94a021b4d459d7982d6d39eb1ccb027aba2203..5de79562f6b9dab02a70e8a0aec923e2d999e7c6 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -223,6 +223,11 @@ import {
@@ -1430,7 +1430,7 @@ index 626f34529e44c2dd07da6d85eae19319baf2543f..570af703e2497e8f90ff686a6d88d17b
              threads: threads.archivedThreads,
              ...(input.compactShell === true ? { compactShell: true as const } : {}),
              ...(input.compactIds === true ? { idTable: true as const } : {}),
-@@ -3169,7 +3191,12 @@ export const layerWsRpc = (
+@@ -3172,7 +3194,12 @@ export const layerWsRpc = (
              ),
            ),
          [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (input) =>
@@ -1444,7 +1444,7 @@ index 626f34529e44c2dd07da6d85eae19319baf2543f..570af703e2497e8f90ff686a6d88d17b
          [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
            Stream.unwrap(
              Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-@@ -4188,10 +4215,14 @@ export const layerWsRpc = (
+@@ -4191,10 +4218,14 @@ export const layerWsRpc = (
                    resource: input.resource,
                  });
                }
@@ -1506,7 +1506,7 @@ index 2b912415f07eff2fe63fb0ccbdbc0d95361fbbed..63203dab5b26f34ef9c1151d658f4108
 -}
 +export { lucideIconByName, lucideIconNames } from "@t3tools/shared/lucideIconByName";
 diff --git a/packages/contracts/src/project.ts b/packages/contracts/src/project.ts
-index eeebf3eb584c5bd96c5fa821591bdcf97c3aa564..def96677264004dc947875a4faac0217638956d1 100644
+index 9d15f7b1026ee486f01b00cc476edffa75ffe6c4..68e1f7cd65ed2287a113f1f4c395f0c7ef6214cf 100644
 --- a/packages/contracts/src/project.ts
 +++ b/packages/contracts/src/project.ts
 @@ -108,11 +108,13 @@ export const ProjectMonogramText = TrimmedNonEmptyString.check(
@@ -1525,10 +1525,10 @@ index eeebf3eb584c5bd96c5fa821591bdcf97c3aa564..def96677264004dc947875a4faac0217
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 53992aaba7c748ac0e8bf89faecee64562df347e..536f8d0a80f70d0d382fdc3769bb6dabab66d3e1 100644
+index f7c2d251a395d81cf7a8976fbc20a3568098945b..bbc134905d9df81faffc2aaee3666c8b69505068 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -744,6 +744,10 @@
+@@ -748,6 +748,10 @@
        "types": "./src/threadFindBlockTags.ts",
        "import": "./src/threadFindBlockTags.ts"
      },
@@ -1539,7 +1539,7 @@ index 53992aaba7c748ac0e8bf89faecee64562df347e..536f8d0a80f70d0d382fdc3769bb6dab
      "./assistantInsights": {
        "types": "./src/assistantInsights.ts",
        "import": "./src/assistantInsights.ts"
-@@ -770,6 +774,7 @@
+@@ -773,6 +777,7 @@
      "get-east-asian-width": "^1.6.0",
      "gt-i18n": "2.0.0-samsara.15",
      "hast-util-sanitize": "^5.0.2",
@@ -1580,7 +1580,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 2908827dcc9704febe523fde71d50dcd924f33ad..e0e31e6e715b8ba9a8e0d752b6c3ba26bf552cfe 100644
+index 8b062dfe36744f61acd435b86169b665625b5b4a..30fd4458f98e63ab7eef493b3ba04dea10597c83 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -279,6 +279,9 @@ catalogs:
@@ -1593,7 +1593,7 @@ index 2908827dcc9704febe523fde71d50dcd924f33ad..e0e31e6e715b8ba9a8e0d752b6c3ba26
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1230,6 +1233,12 @@ importers:
+@@ -1231,6 +1234,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -1606,7 +1606,7 @@ index 2908827dcc9704febe523fde71d50dcd924f33ad..e0e31e6e715b8ba9a8e0d752b6c3ba26
        saxes:
          specifier: 6.0.0
          version: 6.0.0
-@@ -1520,7 +1529,7 @@ importers:
+@@ -1521,7 +1530,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -1615,7 +1615,7 @@ index 2908827dcc9704febe523fde71d50dcd924f33ad..e0e31e6e715b8ba9a8e0d752b6c3ba26
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2436,6 +2445,9 @@ importers:
+@@ -2437,6 +2446,9 @@ importers:
        hast-util-sanitize:
          specifier: ^5.0.2
          version: 5.0.2
@@ -1626,7 +1626,7 @@ index 2908827dcc9704febe523fde71d50dcd924f33ad..e0e31e6e715b8ba9a8e0d752b6c3ba26
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 97cbbfa2634ee4e7eb1b80d7cb415e982948a3e4..5200ced19f8c2c172aad8e404a5e709bfb1e2b5a 100644
+index 0728afb3d1641538377df54cea585d2fe30c069a..4164f29945d0d4255743b2c87e58c8e993126c0e 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
 @@ -79,6 +79,7 @@ catalog:
@@ -1638,10 +1638,10 @@ index 97cbbfa2634ee4e7eb1b80d7cb415e982948a3e4..5200ced19f8c2c172aad8e404a5e709b
    pele: ^1.8.0
    # The relay deploy runs Alchemy migrations, whose Postgres executor needs the raw pg driver.
 diff --git a/scripts/lib/cli-executable-imports.ts b/scripts/lib/cli-executable-imports.ts
-index f86e7b7933e78fc235c3c9e9e7bd4f79291b9ae6..d99b0beeb63dbe81ad29ea082a94356a02014764 100644
+index b1ac5dd022adece316608c7fa898c1903c2eec58..85bf92a49f2c30007da19ca55951e669407ac793 100644
 --- a/scripts/lib/cli-executable-imports.ts
 +++ b/scripts/lib/cli-executable-imports.ts
-@@ -12,7 +12,10 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
+@@ -11,7 +11,10 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
      false,
      ts.ScriptKind.JS,
    );
@@ -1653,7 +1653,7 @@ index f86e7b7933e78fc235c3c9e9e7bd4f79291b9ae6..d99b0beeb63dbe81ad29ea082a94356a
      const dynamic =
        ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
      const specifierNode =
-@@ -30,8 +33,9 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
+@@ -29,8 +32,9 @@ export function findEsmImportsOfExternalPackages(source: string): ReadonlyArray<
          specifiers.add(specifier);
        }
      }
