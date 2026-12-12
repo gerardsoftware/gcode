@@ -18,7 +18,7 @@ jobs:
   prepare:
     name: Prepare release PR
     if: github.ref == 'refs/heads/dev'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER == 'groundbox' && 'groundbox-auto-prepare' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
