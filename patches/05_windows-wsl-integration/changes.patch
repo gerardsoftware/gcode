@@ -1,0 +1,643 @@
+diff --git a/apps/desktop/src/ipc/channels.ts b/apps/desktop/src/ipc/channels.ts
+index a6834c1861549fd8449ecb08dc17429e3b4f8805..5b53ae4eb9558f0285a8d8237e8187535f18caca 100644
+--- a/apps/desktop/src/ipc/channels.ts
++++ b/apps/desktop/src/ipc/channels.ts
+@@ -1,4 +1,5 @@
+ export const PICK_FOLDER_CHANNEL = "desktop:pick-folder";
++export const TO_WINDOWS_PATH_CHANNEL = "desktop:to-windows-path";
+ export const TO_LOCAL_BACKEND_PATH_CHANNEL = "desktop:to-local-backend-path";
+ export const SET_NOTIFICATION_BADGE_CHANNEL = "desktop:set-notification-badge";
+ export const PICK_PROJECT_FAVICON_CHANNEL = "desktop:pick-project-favicon";
+@@ -9,6 +10,7 @@ export const OPEN_EXTERNAL_CHANNEL = "desktop:open-external";
+ export const READ_MEDIA_CHANNEL = "desktop:read-media";
+ export const WRITE_CLIPBOARD_PNG_CHANNEL = "desktop:write-clipboard-png";
+ export const OPEN_SYSTEM_SETTINGS_CHANNEL = "desktop:open-system-settings";
++export const OPEN_WSL_EDITOR_CHANNEL = "desktop:open-wsl-editor";
+ export const PROBE_REMOTE_EDITORS_CHANNEL = "desktop:probe-remote-editors";
+ export const MENU_ACTION_CHANNEL = "desktop:menu-action";
+ export const PASTE_AS_TEXT_CHANNEL = "desktop:paste-as-text";
+@@ -110,6 +112,7 @@ export const PREVIEW_SET_CAPTURE_DRAWN_CHANNEL = "desktop:preview-set-capture-dr
+ export const PREVIEW_OPEN_DEVTOOLS_CHANNEL = "desktop:preview-open-devtools";
+ export const PREVIEW_CLEAR_COOKIES_CHANNEL = "desktop:preview-clear-cookies";
+ export const PREVIEW_CLEAR_CACHE_CHANNEL = "desktop:preview-clear-cache";
++export const PREVIEW_CAN_HOST_WSL_TAB_CHANNEL = "desktop:preview-can-host-wsl-tab";
+ export const PREVIEW_GET_CONFIG_CHANNEL = "desktop:preview-get-config";
+ export const PREVIEW_IMPORT_SOURCES_CHANNEL = "desktop:preview-import-sources";
+ export const PREVIEW_IMPORT_COOKIES_CHANNEL = "desktop:preview-import-cookies";
+diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
+index 672644af4b2b617a043b716f15605c83975613b9..0d799d8f49d2d36eec99c97fc1892586b3e89d35 100644
+--- a/apps/desktop/src/preload.ts
++++ b/apps/desktop/src/preload.ts
+@@ -264,6 +264,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+   setWslDistro: (distro) => ipcRenderer.invoke(IpcChannels.SET_WSL_DISTRO_CHANNEL, distro),
+   setWslOnly: (enabled) => ipcRenderer.invoke(IpcChannels.SET_WSL_ONLY_CHANNEL, enabled),
+   pickFolder: (options) => ipcRenderer.invoke(IpcChannels.PICK_FOLDER_CHANNEL, options),
++  toWindowsPath: (target, linuxPath) =>
++    ipcRenderer.invoke(IpcChannels.TO_WINDOWS_PATH_CHANNEL, { target, linuxPath }),
+   toLocalBackendPath: (backendId, path) =>
+     ipcRenderer.invoke(IpcChannels.TO_LOCAL_BACKEND_PATH_CHANNEL, { backendId, path }),
+   pickProjectFavicon: (initialPath) =>
+@@ -298,6 +300,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+   openSystemSettings: (pane: string) =>
+     ipcRenderer.invoke(IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL, pane),
+   probeRemoteEditors: () => ipcRenderer.invoke(IpcChannels.PROBE_REMOTE_EDITORS_CHANNEL, undefined),
++  openWslEditor: (request) => ipcRenderer.invoke(IpcChannels.OPEN_WSL_EDITOR_CHANNEL, request),
+   pasteAsText: (threadPopoutName) =>
+     ipcRenderer.invoke(IpcChannels.PASTE_AS_TEXT_CHANNEL, threadPopoutName),
+   onMenuAction: (listener) => {
+@@ -467,6 +470,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+       ipcRenderer.invoke(IpcChannels.PREVIEW_CLEAR_COOKIES_CHANNEL, { environmentId, profileId }),
+     clearCache: (environmentId, profileId) =>
+       ipcRenderer.invoke(IpcChannels.PREVIEW_CLEAR_CACHE_CHANNEL, { environmentId, profileId }),
++    canHostWslTab: (input) =>
++      ipcRenderer.invoke(IpcChannels.PREVIEW_CAN_HOST_WSL_TAB_CHANNEL, input),
+     getPreviewConfig: (environmentId, profileId, tunnelLoopback) =>
+       ipcRenderer.invoke(IpcChannels.PREVIEW_GET_CONFIG_CHANNEL, {
+         environmentId,
+diff --git a/apps/desktop/src/wsl/DesktopWslBackend.ts b/apps/desktop/src/wsl/DesktopWslBackend.ts
+index e77d896be2469986114ef0d02e9343f26ac3a506..0686356b648a2462b9652fdaa0f7952b7b0daa5b 100644
+--- a/apps/desktop/src/wsl/DesktopWslBackend.ts
++++ b/apps/desktop/src/wsl/DesktopWslBackend.ts
+@@ -15,7 +15,7 @@ import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
+ import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
+ import * as DesktopWslEnvironment from "./DesktopWslEnvironment.ts";
+ 
+-export const WSL_INSTANCE_ID_PREFIX = "wsl:";
++const WSL_INSTANCE_ID_PREFIX = "wsl:";
+ const WSL_DEFAULT_DISTRO_ID = `${WSL_INSTANCE_ID_PREFIX}default`;
+ const MAX_TCP_PORT = 65_535;
+ 
+@@ -41,13 +41,14 @@ const isWslInstanceId = (id: DesktopBackendPool.BackendInstanceId): boolean =>
+ const buildLabel = (distro: string | null): string =>
+   distro === null ? "WSL (default distro)" : `WSL (${distro})`;
+ 
+-// WSL auto-forwards loopback ports, so only IPv4 loopback availability matters.
++// Windows cannot see every Linux listener when forwarding is disabled or a port is excluded.
+ const scanForWslPort = Effect.fn("desktop.wslBackend.scanForWslPort")(function* (
+   startPort: number,
++  linuxPorts: ReadonlySet<number>,
+ ): Effect.fn.Return<number, NetService.NetError, NetService.NetService> {
+   const net = yield* NetService.NetService;
+   for (let port = startPort; port <= MAX_TCP_PORT; port += 1) {
+-    if (yield* net.canListenOnHost(port, "127.0.0.1")) {
++    if (!linuxPorts.has(port) && (yield* net.isPortAvailableOnLoopback(port))) {
+       return port;
+     }
+   }
+@@ -93,7 +94,8 @@ export const layer = Layer.effect(
+       readonly distro: string | null;
+     }) {
+       const primaryConfig = yield* serverExposure.backendConfig;
+-      const port = yield* scanForWslPort(primaryConfig.port + 1).pipe(
++      const linuxPorts = yield* wslEnvironment.listeningPorts(input.distro);
++      const port = yield* scanForWslPort(primaryConfig.port + 1, linuxPorts).pipe(
+         Effect.provideService(NetService.NetService, net),
+         Effect.asSome,
+         Effect.catch((error) =>
+diff --git a/apps/desktop/src/wsl/DesktopWslEnvironment.ts b/apps/desktop/src/wsl/DesktopWslEnvironment.ts
+index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804155775b6 100644
+--- a/apps/desktop/src/wsl/DesktopWslEnvironment.ts
++++ b/apps/desktop/src/wsl/DesktopWslEnvironment.ts
+@@ -103,9 +103,13 @@ export class DesktopWslEnvironment extends Context.Service<
+       distro: string | null,
+       windowsPath: string,
+     ) => Effect.Effect<Option.Option<string>>;
++    readonly wslToWindowsPath: (
++      distro: string,
++      linuxPath: string,
++    ) => Effect.Effect<Option.Option<string>>;
+     readonly getUserHome: (distro: string | null) => Effect.Effect<Option.Option<string>>;
+-    // Use the distro IP to avoid unreliable wslhost localhost forwarding.
+-    readonly getDistroIp: (distro: string | null) => Effect.Effect<Option.Option<string>>;
++    readonly getNetwork: (distro: string | null) => Effect.Effect<WslNetwork>;
++    readonly listeningPorts: (distro: string | null) => Effect.Effect<ReadonlySet<number>>;
+     // A null t3Home means the distro's login shell has no absolute T3CODE_HOME, so ~/.t3 applies.
+     readonly prepareRuntime: (
+       distro: string | null,
+@@ -1013,19 +1017,20 @@ const preWarmImpl = (
+     }),
+   ).pipe(Effect.timeoutOption(PRE_WARM_TIMEOUT), Effect.ignore);
+ 
+-export const windowsToWslPathImpl = (
++export const runWslPath = (
+   distro: string | null,
+-  windowsPath: string,
++  path: string,
++  direction: "-u" | "-w" = "-u",
+ ): Effect.Effect<Option.Option<string>, never, ChildProcessSpawner.ChildProcessSpawner> => {
+   // wsl.exe interprets backslashes as escape chars; normalize to forward slashes.
+-  const normalized = windowsPath.replaceAll("\\", "/");
++  const normalized = direction === "-u" ? path.replaceAll("\\", "/") : path;
+   return Effect.scoped(
+     Effect.gen(function* () {
+       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+       const command = ChildProcess.make(
+         "wsl.exe",
+         // --exec skips the distro shell, which would expand `$`, `&` or `;` in folder names.
+-        [...buildDistroArgs(distro), "--exec", "wslpath", "-u", normalized],
++        [...buildDistroArgs(distro), "--exec", "wslpath", direction, normalized],
+         {
+           stdin: "ignore",
+           stdout: "pipe",
+@@ -1050,36 +1055,42 @@ export const windowsToWslPathImpl = (
+ 
+ const IPV4_PATTERN = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+ 
+-const getDistroIpImpl = (
+-  distro: string | null,
+-): Effect.Effect<Option.Option<string>, never, ChildProcessSpawner.ChildProcessSpawner> =>
+-  Effect.scoped(
+-    Effect.gen(function* () {
+-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+-      // WSL2's first hostname -I address is reachable directly from Windows without wslhost forwarding.
+-      const command = ChildProcess.make(
+-        "wsl.exe",
+-        [...buildDistroArgs(distro), "--", "sh", "-c", "hostname -I"],
+-        {
+-          stdin: "ignore",
+-          stdout: "pipe",
+-          stderr: "ignore",
+-          killSignal: "SIGTERM",
+-          forceKillAfter: PROCESS_TERMINATE_GRACE,
+-        },
+-      );
+-      const handle = yield* spawner.spawn(command);
+-      const stdoutBytes = yield* Stream.runCollect(handle.stdout);
+-      const exitCode = yield* handle.exitCode;
+-      if ((exitCode as unknown as number) !== 0) return Option.none<string>();
+-      const raw = decodeUtf8(concatChunks(stdoutBytes)).trim();
+-      const candidate = raw.split(/\s+/).find((part) => IPV4_PATTERN.test(part));
+-      return candidate ? Option.some(candidate) : Option.none<string>();
++interface WslNetwork {
++  readonly mode: string | null;
++  readonly ip: string | null;
++}
++
++const getNetworkImpl = (distro: string | null) =>
++  runWslShell(
++    distro,
++    'printf "%s\\n" "$(wslinfo --networking-mode 2>/dev/null)"\nhostname -I',
++    USER_HOME_TIMEOUT,
++    { resolveNode: false },
++  ).pipe(
++    Effect.map(({ stdout }): WslNetwork => {
++      const [mode, addresses] = stdout.split("\n");
++      return {
++        mode: mode?.trim().toLowerCase() || null,
++        ip: addresses?.split(/\s+/).find((part) => IPV4_PATTERN.test(part)) ?? null,
++      };
+     }),
++  );
++
++const listeningPortsImpl = (distro: string | null) =>
++  runWslShell(
++    distro,
++    `awk '$4 == "0A" {print $2}' /proc/net/tcp /proc/net/tcp6`,
++    USER_HOME_TIMEOUT,
++    { resolveNode: false },
+   ).pipe(
+-    Effect.timeoutOption(USER_HOME_TIMEOUT),
+-    Effect.map(Option.flatten),
+-    Effect.orElseSucceed(() => Option.none<string>()),
++    Effect.map(
++      ({ stdout }) =>
++        new Set(
++          Array.from(stdout.matchAll(/:([0-9a-f]{4})\b/gi), (match) =>
++            Number.parseInt(match[1]!, 16),
++          ),
++        ),
++    ),
+   );
+ 
+ const getUserHomeImpl = (
+@@ -1190,8 +1201,10 @@ export interface DesktopWslEnvironmentTestStub {
+   readonly distros?: ReadonlyArray<WslDistro>;
+   readonly distroListError?: DesktopWslDistroListError;
+   readonly windowsToWslPath?: (distro: string | null, windowsPath: string) => Option.Option<string>;
++  readonly wslToWindowsPath?: (distro: string, linuxPath: string) => Option.Option<string>;
+   readonly getUserHome?: (distro: string | null) => Option.Option<string>;
+-  readonly getDistroIp?: (distro: string | null) => Option.Option<string>;
++  readonly getNetwork?: (distro: string | null) => WslNetwork;
++  readonly listeningPorts?: (distro: string | null) => ReadonlySet<number>;
+   readonly prepareRuntime?: (
+     distro: string | null,
+     archive: WslRuntimeArchive,
+@@ -1227,11 +1240,19 @@ export const layerTest = (stub: DesktopWslEnvironmentTestStub = {}) => {
+           return Effect.succeed(stub.windowsToWslPath?.(distro, windowsPath) ?? Option.none());
+         },
+       ),
++      wslToWindowsPath: Effect.fn("DesktopWslEnvironment.wslToWindowsPath")(
++        function (distro, linuxPath) {
++          return Effect.succeed(stub.wslToWindowsPath?.(distro, linuxPath) ?? Option.none());
++        },
++      ),
+       getUserHome: Effect.fn("DesktopWslEnvironment.getUserHome")(function (distro) {
+         return Effect.succeed(stub.getUserHome?.(distro) ?? Option.none<string>());
+       }),
+-      getDistroIp: Effect.fn("DesktopWslEnvironment.getDistroIp")(function (distro) {
+-        return Effect.succeed(stub.getDistroIp?.(distro) ?? Option.none<string>());
++      getNetwork: Effect.fn("DesktopWslEnvironment.getNetwork")(function (distro) {
++        return Effect.succeed(stub.getNetwork?.(distro) ?? { mode: null, ip: null });
++      }),
++      listeningPorts: Effect.fn("DesktopWslEnvironment.listeningPorts")(function (distro) {
++        return Effect.succeed(stub.listeningPorts?.(distro) ?? new Set<number>());
+       }),
+       prepareRuntime: Effect.fn("DesktopWslEnvironment.prepareRuntime")(
+         function (distro, archive, t3Home) {
+@@ -1300,7 +1321,7 @@ export const layer = Layer.effect(
+     const isAvailable = Effect.succeed(wslAvailable);
+ 
+     const windowsToWslPath = (distro: string | null, windowsPath: string) =>
+-      provideSpawner(windowsToWslPathImpl(distro, windowsPath)).pipe(
++      provideSpawner(runWslPath(distro, windowsPath)).pipe(
+         Effect.withSpan("desktop.wsl.windowsToWslPath"),
+       );
+ 
+@@ -1314,9 +1335,6 @@ export const layer = Layer.effect(
+       return resolved;
+     });
+ 
+-    const getDistroIp = (distro: string | null) =>
+-      provideSpawner(getDistroIpImpl(distro)).pipe(Effect.withSpan("desktop.wsl.getDistroIp"));
+-
+     const probeDistros = provideSpawner(probeWslDistros).pipe(
+       Effect.withSpan("desktop.wsl.probeDistros"),
+     );
+@@ -1332,8 +1350,16 @@ export const layer = Layer.effect(
+         return provideSpawner(preWarmImpl(distro));
+       }),
+       windowsToWslPath,
++      wslToWindowsPath: Effect.fn("desktop.wsl.wslToWindowsPath")(function (distro, linuxPath) {
++        return provideSpawner(runWslPath(distro, linuxPath, "-w"));
++      }),
+       getUserHome,
+-      getDistroIp,
++      getNetwork: Effect.fn("desktop.wsl.getNetwork")(function (distro) {
++        return provideSpawner(getNetworkImpl(distro));
++      }),
++      listeningPorts: Effect.fn("desktop.wsl.listeningPorts")(function (distro) {
++        return provideSpawner(listeningPortsImpl(distro));
++      }),
+       prepareRuntime: Effect.fn("desktop.wsl.prepareRuntime")(function (distro, archive, t3Home) {
+         return provideSpawner(
+           prepareWslRuntimeImpl(distro, archive, t3Home, windowsToWslPath).pipe(
+diff --git a/apps/desktop/src/wsl/DesktopWslPaths.ts b/apps/desktop/src/wsl/DesktopWslPaths.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..2282782c183ccd37a8f08f511a2d7785219c877c
+--- /dev/null
++++ b/apps/desktop/src/wsl/DesktopWslPaths.ts
+@@ -0,0 +1,57 @@
++import { fetchRemoteEnvironmentDescriptor } from "@t3tools/client-runtime/environment";
++import type { DesktopWslTarget } from "@t3tools/contracts";
++import { isWindowsDrivePath } from "@t3tools/shared/path";
++import * as Effect from "effect/Effect";
++import * as Option from "effect/Option";
++
++import { BackendInstanceId, DesktopBackendPool } from "../backend/DesktopBackendPool.ts";
++import { DesktopWslEnvironment } from "./DesktopWslEnvironment.ts";
++import { extractDistroFromUncPath, wslLinuxPathToUncPath } from "./wslPathParsing.ts";
++
++const backendConfig = Effect.fnUntraced(function* (backendId: string) {
++  const pool = yield* DesktopBackendPool;
++  const instance = yield* pool.get(BackendInstanceId(backendId));
++  if (Option.isNone(instance) || !(yield* instance.value.snapshot).ready) return null;
++  const config = yield* instance.value.currentConfig;
++  if (Option.isNone(config) || Option.isSome(config.value.preflightFailure)) return null;
++  return config.value;
++});
++
++export const runningWslDistro = Effect.fn("desktop.wsl.runningDistro")(function* (
++  backendId: string,
++) {
++  return (yield* backendConfig(backendId))?.runningDistro ?? null;
++});
++
++export const wslTargetConfig = Effect.fn("desktop.wsl.targetConfig")(function* (
++  target: DesktopWslTarget,
++  environmentId: string,
++) {
++  const config = yield* backendConfig(target.backendId);
++  if (!config || config.runningDistro !== target.runningDistro) return null;
++  // The Windows environment-id file belongs to a different server.
++  const owner = yield* fetchRemoteEnvironmentDescriptor({
++    httpBaseUrl: config.httpBaseUrl.href,
++    timeoutMs: 1000,
++  }).pipe(Effect.orElseSucceed(() => null));
++  return owner?.environmentId === environmentId ? config : null;
++});
++
++export const resolveWslPath = Effect.fn("desktop.wsl.resolvePath")(function* (
++  backendId: string,
++  runningDistro: string,
++  linuxPath: string,
++) {
++  const distro = yield* runningWslDistro(backendId);
++  if (distro === null || distro !== runningDistro) return null;
++  const unc = wslLinuxPathToUncPath(distro, linuxPath);
++  if (unc === null) return null;
++
++  // Only wslpath knows which Linux paths are Windows drives, including custom automount roots.
++  const wsl = yield* DesktopWslEnvironment;
++  const converted = yield* wsl.wslToWindowsPath(distro, linuxPath);
++  if (Option.isNone(converted)) return unc;
++  const path = converted.value;
++  if (isWindowsDrivePath(path) && path.length > 2) return path;
++  return extractDistroFromUncPath(path)?.toLowerCase() === distro.toLowerCase() ? unc : null;
++});
+diff --git a/apps/desktop/src/wsl/wslPathParsing.ts b/apps/desktop/src/wsl/wslPathParsing.ts
+index 1df64f91dac0e4b6e2458fbd696baf4802cbd6e3..e2043337f4f7db83b4e1e4c96d326908c79aab3d 100644
+--- a/apps/desktop/src/wsl/wslPathParsing.ts
++++ b/apps/desktop/src/wsl/wslPathParsing.ts
+@@ -38,25 +38,40 @@ export function parseWslDistroList(stdout: Buffer): readonly WslDistro[] {
+   return distros;
+ }
+ 
++function parseWslUncPath(windowsPath: string) {
++  const normalized = windowsPath
++    .trim()
++    .replaceAll("/", "\\")
++    .replace(/^\\\\[?.]\\UNC\\/i, "\\\\");
++  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(normalized);
++  if (!match || !isValidDistroName(match[1]!)) return null;
++  return {
++    distro: match[1]!,
++    linuxPath: "/" + (match[2] ?? "").split("\\").filter(Boolean).join("/"),
++  };
++}
++
+ // Resolve UNC paths in their owning distro, which can differ from the configured desktop backend.
+ export function extractDistroFromUncPath(windowsPath: string): string | null {
+-  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)/i.exec(windowsPath);
+-  if (!match) return null;
+-  const candidate = match[1]!;
+-  return DISTRO_NAME_PATTERN.test(candidate) ? candidate : null;
++  return parseWslUncPath(windowsPath)?.distro ?? null;
+ }
+ 
+ export function wslUncPathToLinuxPath(windowsPath: string): string | null {
+-  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(windowsPath.trim());
+-  if (!match) return null;
+-
+-  const distro = match[1]!;
+-  if (!DISTRO_NAME_PATTERN.test(distro)) return null;
+-
+-  const rest = match[2] ?? "";
+-  if (rest.length === 0) return "/";
++  return parseWslUncPath(windowsPath)?.linuxPath ?? null;
++}
+ 
+-  return `/${rest.split("\\").filter(Boolean).join("/")}`;
++// A backslash, a drive colon or a parent segment would let Win32 reinterpret a Linux filename.
++export function wslLinuxPathToUncPath(distro: string, linuxPath: string): string | null {
++  if (
++    !isValidDistroName(distro) ||
++    !linuxPath.startsWith("/") ||
++    linuxPath.startsWith("//") ||
++    /[\\:*?"<>|\p{Cc}]/u.test(linuxPath) ||
++    linuxPath.split("/").some((segment) => /[ .]$/.test(segment))
++  ) {
++    return null;
++  }
++  return "\\\\wsl.localhost\\" + distro + linuxPath.replaceAll("/", "\\");
+ }
+ 
+ function resolveWslHomeUncPath(config: WslConfig, distros: readonly WslDistro[]): string | null {
+diff --git a/apps/web/src/connection/desktopLocal.ts b/apps/web/src/connection/desktopLocal.ts
+index eb46a09ab3ac689ae395537f40ebddca6dbc3204..b55a6482c0222cbc8c1f4e29604ea9e743f0e658 100644
+--- a/apps/web/src/connection/desktopLocal.ts
++++ b/apps/web/src/connection/desktopLocal.ts
+@@ -66,6 +66,7 @@ export function createDesktopSecondaryBootstrapsReader(
+             entry.id !== previous.id ||
+             entry.label !== previous.label ||
+             entry.runningDistro !== previous.runningDistro ||
++            entry.wslRequiresTunnel !== previous.wslRequiresTunnel ||
+             entry.httpBaseUrl !== previous.httpBaseUrl ||
+             entry.wsBaseUrl !== previous.wsBaseUrl ||
+             entry.bootstrapToken !== previous.bootstrapToken
+diff --git a/apps/web/src/connection/desktopWslTarget.ts b/apps/web/src/connection/desktopWslTarget.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e52af90b9ac98fbca86cfc15b51ff95c9086f31
+--- /dev/null
++++ b/apps/web/src/connection/desktopWslTarget.ts
+@@ -0,0 +1,72 @@
++import { useAtomValue } from "@effect/atom-react";
++import { connectionCatalogDisplayUrl } from "@t3tools/client-runtime/connection";
++import {
++  PRIMARY_LOCAL_ENVIRONMENT_ID,
++  type DesktopWslTarget,
++  type EnvironmentId,
++} from "@t3tools/contracts";
++import { Atom } from "effect/reactivity";
++
++import { appAtomRegistry } from "../rpc/atomRegistry";
++import { environmentCatalog } from "./catalog";
++import { desktopLocalBackendId } from "./desktopLocal";
++import { desktopLocalBootstrapsAtom } from "./useDesktopLocalBootstraps";
++
++// WSL-only mode changes the primary on relaunch. Secondary backends can change in-session.
++const primaryBootstrapAtom = Atom.make(() =>
++  window.desktopBridge
++    ?.getLocalEnvironmentBootstraps()
++    .find((entry) => entry.id === PRIMARY_LOCAL_ENVIRONMENT_ID),
++);
++
++const desktopWslBootstrapAtom = Atom.family((environmentId: EnvironmentId | null) =>
++  Atom.make((get) => {
++    if (
++      environmentId === null ||
++      typeof window === "undefined" ||
++      window.desktopBridge?.getClientPlatform?.() !== "win32"
++    )
++      return null;
++    const entry = get(environmentCatalog.catalogValueAtom).entries.get(environmentId);
++    if (!entry?.enabled || entry.unsupportedReason !== undefined) return null;
++    const primary = entry.target._tag === "PrimaryConnectionTarget";
++    const backendId = primary ? PRIMARY_LOCAL_ENVIRONMENT_ID : desktopLocalBackendId(entry.target);
++    if (!backendId || (!primary && !backendId.startsWith("wsl:"))) return null;
++    const bootstrap = primary
++      ? get(primaryBootstrapAtom)
++      : get(desktopLocalBootstrapsAtom).find((candidate) => candidate.id === backendId);
++    if (
++      !bootstrap?.runningDistro ||
++      !bootstrap.httpBaseUrl ||
++      bootstrap.httpBaseUrl !== connectionCatalogDisplayUrl(entry)
++    )
++      return null;
++    return bootstrap;
++  }),
++);
++
++export const desktopWslRequiresTunnelAtom = Atom.family((environmentId: EnvironmentId) =>
++  Atom.make((get) => get(desktopWslBootstrapAtom(environmentId))?.wslRequiresTunnel === true),
++);
++
++export const desktopWslTargetAtom = Atom.family((environmentId: EnvironmentId | null) =>
++  Atom.make((get): DesktopWslTarget | null => {
++    const bootstrap = get(desktopWslBootstrapAtom(environmentId));
++    return bootstrap?.runningDistro
++      ? { backendId: bootstrap.id, runningDistro: bootstrap.runningDistro }
++      : null;
++  }).pipe(
++    Atom.withEquality<DesktopWslTarget | null>(
++      (a, b) => a?.backendId === b?.backendId && a?.runningDistro === b?.runningDistro,
++    ),
++    Atom.withLabel(`desktop-wsl-target:${environmentId}`),
++  ),
++);
++
++export function useDesktopWslTarget(environmentId: EnvironmentId | null | undefined) {
++  return useAtomValue(desktopWslTargetAtom(environmentId ?? null));
++}
++
++export function readDesktopWslTarget(environmentId: EnvironmentId | null | undefined) {
++  return appAtomRegistry.get(desktopWslTargetAtom(environmentId ?? null));
++}
+diff --git a/apps/web/src/connection/useDesktopLocalBootstraps.ts b/apps/web/src/connection/useDesktopLocalBootstraps.ts
+index 75c6904731ee6318f7042a9f58c35e5a3d944652..63a09c3a93d79dcfd422692e34dd656983010b5e 100644
+--- a/apps/web/src/connection/useDesktopLocalBootstraps.ts
++++ b/apps/web/src/connection/useDesktopLocalBootstraps.ts
+@@ -1,5 +1,3 @@
+-import { useAtomValue } from "@effect/atom-react";
+-import type { DesktopEnvironmentBootstrap } from "@t3tools/contracts";
+ import { Atom } from "effect/reactivity";
+ 
+ import { readDesktopSecondaryBootstraps } from "./desktopLocal";
+@@ -12,7 +10,7 @@ const DESKTOP_LOCAL_BOOTSTRAP_POLL_MS = 2_000;
+  * a successful empty read clears it. The reader returns the same array while
+  * nothing changed, so an unchanged poll notifies no one.
+  */
+-const desktopLocalBootstrapsAtom = Atom.make((get) => {
++export const desktopLocalBootstrapsAtom = Atom.make((get) => {
+   const interval = setInterval(
+     () => get.setSelf(readDesktopSecondaryBootstraps()),
+     DESKTOP_LOCAL_BOOTSTRAP_POLL_MS,
+@@ -20,7 +18,3 @@ const desktopLocalBootstrapsAtom = Atom.make((get) => {
+   get.addFinalizer(() => clearInterval(interval));
+   return readDesktopSecondaryBootstraps();
+ }).pipe(Atom.withLabel("desktop-local-bootstraps"));
+-
+-export function useDesktopLocalBootstraps(): ReadonlyArray<DesktopEnvironmentBootstrap> {
+-  return useAtomValue(desktopLocalBootstrapsAtom);
+-}
+diff --git a/packages/contracts/src/ipc.ts b/packages/contracts/src/ipc.ts
+index f1e546587c374659f62b09901bcdb9ed86d3fca7..657a38daff58506b1d1f73aa352e90ee5b1d761b 100644
+--- a/packages/contracts/src/ipc.ts
++++ b/packages/contracts/src/ipc.ts
+@@ -14,7 +14,7 @@ import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
+ import { AdvertisedEndpoint } from "./remoteAccess.ts";
+ import { ExecutionEnvironmentDescriptor } from "./environment.ts";
+ import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
+-import type { EditorId } from "./editor.ts";
++import { type EditorId, LaunchEditorInput } from "./editor.ts";
+ import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
+ 
+ import type {
+@@ -389,12 +389,26 @@ export const DesktopUpdateCheckResultSchema = Schema.Struct({
+ 
+ export const PRIMARY_LOCAL_ENVIRONMENT_ID = "primary";
+ 
++export const DesktopWslTarget = Schema.Struct({
++  backendId: TrimmedNonEmptyString,
++  runningDistro: TrimmedNonEmptyString,
++});
++export type DesktopWslTarget = typeof DesktopWslTarget.Type;
++
++export const DesktopWslEditorInput = Schema.Struct({
++  environmentId: EnvironmentId,
++  target: DesktopWslTarget,
++  input: LaunchEditorInput,
++});
++export type DesktopWslEditorInput = typeof DesktopWslEditorInput.Type;
++
+ export interface DesktopEnvironmentBootstrap {
+   // Stable backend identity used to reopen routed projects.
+   id: string;
+   label: string;
+   // Actual distro for this run; id stays wsl:default when tracking the default.
+   runningDistro?: string | null;
++  wslRequiresTunnel?: boolean;
+   httpBaseUrl: string | null;
+   wsBaseUrl: string | null;
+   bootstrapToken?: string;
+@@ -404,6 +418,7 @@ export const DesktopEnvironmentBootstrapSchema = Schema.Struct({
+   id: Schema.String,
+   label: Schema.String,
+   runningDistro: Schema.optionalKey(Schema.NullOr(Schema.String)),
++  wslRequiresTunnel: Schema.optionalKey(Schema.Boolean),
+   httpBaseUrl: Schema.NullOr(Schema.String),
+   wsBaseUrl: Schema.NullOr(Schema.String),
+   bootstrapToken: Schema.optionalKey(Schema.String),
+@@ -987,14 +1002,18 @@ export const DesktopPreviewCreateTabInputSchema = Schema.Struct({
+   zoomFactor: Schema.optional(Schema.Number.check(Schema.isGreaterThan(0))),
+   colorScheme: Schema.optional(DesktopPreviewColorSchemeSchema),
+   serverTab: Schema.optional(
+-    Schema.Struct({ threadId: TrimmedNonEmptyString, tabId: TrimmedNonEmptyString }),
++    Schema.Struct({
++      threadId: TrimmedNonEmptyString,
++      tabId: TrimmedNonEmptyString,
++      wsl: Schema.optionalKey(DesktopWslTarget),
++    }),
+   ),
+ });
+ 
+ export interface DesktopPreviewTabDefaults {
+   readonly zoomFactor?: number | undefined;
+   readonly colorScheme?: DesktopPreviewColorScheme | undefined;
+-  readonly serverTab?: { readonly threadId: string; readonly tabId: string } | undefined;
++  readonly serverTab?: (typeof DesktopPreviewCreateTabInputSchema.Type)["serverTab"];
+ }
+ 
+ export const DesktopPreviewRegisterWebviewInputSchema = Schema.Struct({
+@@ -1007,6 +1026,15 @@ export const DesktopPreviewNavigateInputSchema = Schema.Struct({
+   url: Schema.String,
+ });
+ 
++export const DesktopWslPreviewInput = Schema.Struct({
++  environmentId: EnvironmentId,
++  wsl: DesktopWslTarget,
++  threadId: TrimmedNonEmptyString,
++  tabId: TrimmedNonEmptyString,
++  port: Schema.NullOr(PortSchema),
++  route: Schema.Literals(["direct", "tunnel", "blocked"]),
++});
++
+ export const DesktopPreviewConfigInputSchema = Schema.Struct({
+   environmentId: EnvironmentId,
+   /** Main must derive the partition to ensure its session has UA rewrites and permission handlers. */
+@@ -1232,6 +1260,7 @@ export interface DesktopBridge {
+   pickFolder: (options?: PickFolderOptions) => Promise<string | null>;
+   /** Maps a Windows path to the one a local backend (`primary` or `wsl:…`) sees; null when it cannot. */
+   toLocalBackendPath: (backendId: string, windowsPath: string) => Promise<string | null>;
++  toWindowsPath: (target: DesktopWslTarget, linuxPath: string) => Promise<string | null>;
+   pickProjectFavicon: (initialPath?: string) => Promise<string | null>;
+   pickThemeFiles: () => Promise<readonly PickedThemeFile[] | null>;
+   setTheme: (theme: DesktopTheme) => Promise<void>;
+@@ -1242,7 +1271,11 @@ export interface DesktopBridge {
+   ) => Promise<T | null>;
+   receiveProviderAuthCallback: (authorizationUrl: string) => Promise<string>;
+   cancelProviderAuthCallback: (authorizationUrl: string) => Promise<void>;
+-  startFileDrag: (input: { environmentId: EnvironmentId; path: string }) => Promise<boolean>;
++  startFileDrag: (input: {
++    environmentId: EnvironmentId;
++    path: string;
++    wsl?: DesktopWslTarget;
++  }) => Promise<boolean>;
+   openExternal: (url: string) => Promise<boolean>;
+   /** Reads http(s) media in the main process, outside renderer CORS and CSP; null on network failure. */
+   readMedia: (url: string) => Promise<DesktopMediaRead | null>;
+@@ -1251,6 +1284,7 @@ export interface DesktopBridge {
+   openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
+   checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
+   probeRemoteEditors: () => Promise<readonly EditorId[]>;
++  openWslEditor: (request: DesktopWslEditorInput) => Promise<boolean>;
+   /**
+    * Pastes the clipboard in the focused page of the main window, or of the thread pop-out
+    * `threadPopoutName`. Does nothing when another window has the keyboard by then.
+@@ -1378,6 +1412,7 @@ export const DesktopPreviewPickElementInputSchema = Schema.Struct({
+ });
+ 
+ export interface DesktopPreviewBridge {
++  canHostWslTab: (input: typeof DesktopWslPreviewInput.Type) => Promise<boolean>;
+   setForwardedShortcuts: (shortcuts: ReadonlyArray<PreviewForwardedShortcut>) => Promise<void>;
+   createTab: (tabId: string, defaults?: DesktopPreviewTabDefaults) => Promise<void>;
+   closeTab: (tabId: string) => Promise<void>;
