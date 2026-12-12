@@ -69,6 +69,10 @@ const layerDesktopClerk = (
 ) => {
   const environment = DesktopEnvironment.DesktopEnvironment.of({
     stateDir,
+    desktopCredentialDir:
+      platform === "darwin"
+        ? NodePath.join(NodePath.dirname(stateDir), "gcode", NodePath.basename(stateDir))
+        : stateDir,
     isDevelopment,
     appDataDirectory: "/tmp/app-data",
     platform,
@@ -124,7 +128,7 @@ describe("DesktopClerk", () => {
       name: "packaged macOS",
       isDevelopment: false,
       platform: "darwin" as const,
-      userData: "/tmp/app-data/t3code-v2",
+      userData: "/tmp/app-data/gcode-v2",
     },
     {
       name: "packaged Windows",
@@ -164,7 +168,19 @@ describe("DesktopClerk", () => {
         "createClerkBridge",
       ]);
       assert.deepEqual(storageMock.mock.calls, [
-        [{ path: NodePath.join(NodePath.resolve(clerkStateDir), "clerk") }],
+        [
+          {
+            path:
+              platform === "darwin"
+                ? NodePath.join(
+                    NodePath.dirname(NodePath.resolve(clerkStateDir)),
+                    "gcode",
+                    NodePath.basename(NodePath.resolve(clerkStateDir)),
+                    "clerk",
+                  )
+                : NodePath.join(NodePath.resolve(clerkStateDir), "clerk"),
+          },
+        ],
       ]);
       assert.strictEqual(createClerkBridgeMock.mock.calls[0]?.[0]?.storage, storageAdapter);
     },
@@ -280,7 +296,7 @@ describe("DesktopClerk", () => {
 
         assert.isTrue(Exit.hasInterrupts(exit));
         assert.deepEqual(events, [
-          "setPath:userData:/tmp/app-data/t3code-v2",
+          `setPath:userData:/tmp/app-data/${platform === "darwin" ? "gcode-v2" : "t3code-v2"}`,
           "requestSingleInstanceLock",
           "quit",
         ]);
