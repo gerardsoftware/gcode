@@ -129,7 +129,7 @@ index 8158f5e96facd05e9c37cc89492367c4259a374d..89e31918030b8c4f48e6efeb7c26beec
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.test.ts b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-index 3004ceb23eb4cf747a9ded6ed54e4c53d56bec47..f04e1acd732039f445eb94c0f5f93e5789bb8af9 100644
+index e1285e947d4eb4f4a07922fca7e24c0c8318cd67..a36b4f9f549ce3954e4b06bd999512f80d8d1038 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 @@ -409,6 +409,326 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
@@ -460,7 +460,7 @@ index 3004ceb23eb4cf747a9ded6ed54e4c53d56bec47..f04e1acd732039f445eb94c0f5f93e57
      it.effect("rejects writes outside a known workspace", () =>
        Effect.gen(function* () {
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.ts b/apps/server/src/workspace/WorkspaceFileSystem.ts
-index 6368143506ab138cd151145886ed7f87fbd58784..e8e57d5f43ec5e398919df8d54574140c6c51330 100644
+index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c7735cbaf00 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.ts
 @@ -10,6 +10,10 @@ import type {
@@ -745,7 +745,7 @@ index 6368143506ab138cd151145886ed7f87fbd58784..e8e57d5f43ec5e398919df8d54574140
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 4db8eda4319507b978b69cc3a43a9a587e46411a..626f34529e44c2dd07da6d85eae19319baf2543f 100644
+index 75f56d0010e1f845c60007f540b24b881308c551..3f94a021b4d459d7982d6d39eb1ccb027aba2203 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -103,6 +103,8 @@ import {
@@ -798,7 +798,7 @@ index 4db8eda4319507b978b69cc3a43a9a587e46411a..626f34529e44c2dd07da6d85eae19319
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -4012,6 +4041,54 @@ export const layerWsRpc = (
+@@ -4015,6 +4044,54 @@ export const layerWsRpc = (
                  }),
              ),
            ),
@@ -854,10 +854,10 @@ index 4db8eda4319507b978b69cc3a43a9a587e46411a..626f34529e44c2dd07da6d85eae19319
            workspaceFileSystem.writeFile(input).pipe(
              Effect.mapError(
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index 04b806b4f7e6e00704dd0068bf5b6e2611fc5cbd..ffbab4d4b5deb80f9f4b5b7e1dec014c4e733332 100644
+index 1baff757fbea1d0413dc62aca3fd068253719422..6f28587758cb95e942b6458cbfbdacf5be7b6bc7 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-@@ -333,6 +333,9 @@ export function RightPanelSurfaceContent(props: {
+@@ -336,6 +336,9 @@ export function RightPanelSurfaceContent(props: {
              revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
              onOpenFile={files.onOpenFile}
              onAttachFile={files.onAttachFile}
@@ -1183,7 +1183,7 @@ index 0000000000000000000000000000000000000000..9e4b40719ebdd30d2c1fccf412fff920
 +  );
 +}
 diff --git a/apps/web/src/components/files/FileBrowserPanel.tsx b/apps/web/src/components/files/FileBrowserPanel.tsx
-index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f541bedb6b7 100644
+index 0222516374e45089dfeaf8d9480c8b3eb208033f..7f4aa23830d9f4e5cda86a2c741eb74fe18e9e64 100644
 --- a/apps/web/src/components/files/FileBrowserPanel.tsx
 +++ b/apps/web/src/components/files/FileBrowserPanel.tsx
 @@ -14,7 +14,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -1196,8 +1196,8 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
  
  import { Button } from "~/components/ui/button";
  import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
-@@ -53,6 +54,10 @@ import type { FileTabMode } from "~/rightPanelStore";
- import { isMacPlatform } from "~/lib/utils";
+@@ -54,6 +55,10 @@ import { isMacPlatform } from "~/lib/utils";
+ import { useOwnerWindow } from "~/lib/ownerWindow";
  import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
  import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 +import { projectEnvironment } from "~/state/projects";
@@ -1207,7 +1207,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
  
  interface FileBrowserPanelProps {
    environmentId: EnvironmentId;
-@@ -62,6 +67,8 @@ interface FileBrowserPanelProps {
+@@ -63,6 +68,8 @@ interface FileBrowserPanelProps {
    selectedPathRevealId: number;
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
    onOpenFilePreview?: (relativePath: string) => void;
@@ -1216,7 +1216,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
    /** Host-folder entries use absolute paths. Avoid full traversal: disable expand-all and search only
     * loaded folders. */
    hostFolder?: boolean;
-@@ -179,6 +186,8 @@ export default function FileBrowserPanel({
+@@ -180,6 +187,8 @@ export default function FileBrowserPanel({
    selectedPathRevealId,
    onOpenFile,
    onOpenFilePreview,
@@ -1225,7 +1225,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
    onRefreshSelectedFile,
    workspaceMutationId,
    hostFolder = false,
-@@ -192,6 +201,31 @@ export default function FileBrowserPanel({
+@@ -193,6 +202,31 @@ export default function FileBrowserPanel({
    const composerRef = useComposerHandleContext();
    const fileContextMenu = useFileContextMenu(environmentId);
    const downloadFile = useFileDownload(environmentId);
@@ -1257,7 +1257,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
    const {
      entries: directoryEntries,
      load,
-@@ -261,6 +295,13 @@ export default function FileBrowserPanel({
+@@ -263,6 +297,13 @@ export default function FileBrowserPanel({
          const clicked = await api.contextMenu.show(
            [
              ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
@@ -1271,7 +1271,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
              ...fileMenuItems,
              ...(downloadFile && item.kind !== "directory"
                ? [{ id: "download", label: gt({ context: "verb, saves a file" })`Download` }]
-@@ -273,6 +314,21 @@ export default function FileBrowserPanel({
+@@ -275,6 +316,21 @@ export default function FileBrowserPanel({
            pointerIsFresh ? pointer.source : undefined,
          );
          if (clicked === null) return;
@@ -1293,7 +1293,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
          // Open-with submenu ids are absent from the top-level item list.
          const isFileMenuAction =
            fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
-@@ -326,6 +382,22 @@ export default function FileBrowserPanel({
+@@ -328,6 +384,22 @@ export default function FileBrowserPanel({
      },
    );
  
@@ -1316,7 +1316,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
    const loadingDirectoriesRef = useRef(loadingDirectories);
    const revalidateDirectory = useStableCallback(revalidate);
    const dragMention = createFileTreeDragMentionController(
-@@ -716,6 +788,56 @@ export default function FileBrowserPanel({
+@@ -714,6 +786,56 @@ export default function FileBrowserPanel({
            {gt`${{ error: error ?? pathSearch.error }} Click to retry.`}
          </button>
        ) : null}
@@ -1373,7 +1373,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
        {query.trim() && pathSearch.truncated && !pathSearch.isPending ? (
          <div className="px-3 py-1 text-xs text-muted-foreground">
            <T>More matches available. Refine your search.</T>
-@@ -734,16 +856,19 @@ export default function FileBrowserPanel({
+@@ -732,16 +854,19 @@ export default function FileBrowserPanel({
          </div>
        )}
        {hasNoSearchMatches ? (
@@ -1399,7 +1399,7 @@ index e4f5dff9759ffa8101a694ff8a1510d77e88fb80..14b2a0091ec6c6368dd4e744cfac7f54
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 01001d158e7330cbbc2b365924b742dc41b766c9..e94491f3108f6ee5f9eb3e4a2e751aa241d323e7 100644
+index 0432f6aea53092190c95711ef55371d6e7212e08..718e17f4d8fe1e45eba51f49627e8f2f3d29127a 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
 @@ -173,6 +173,7 @@ interface FilePreviewPanelProps {
@@ -1410,7 +1410,7 @@ index 01001d158e7330cbbc2b365924b742dc41b766c9..e94491f3108f6ee5f9eb3e4a2e751aa2
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1348,6 +1349,7 @@ function FilePreviewPanelContent({
+@@ -1349,6 +1350,7 @@ function FilePreviewPanelContent({
    revealLine,
    revealRequestId,
    onOpenFile,
@@ -1418,7 +1418,7 @@ index 01001d158e7330cbbc2b365924b742dc41b766c9..e94491f3108f6ee5f9eb3e4a2e751aa2
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2099,6 +2101,8 @@ function FilePreviewPanelContent({
+@@ -2104,6 +2106,8 @@ function FilePreviewPanelContent({
                    setRenderMarkdownPreferred(true);
                    onOpenFile(path);
                  }}
@@ -1428,10 +1428,10 @@ index 01001d158e7330cbbc2b365924b742dc41b766c9..e94491f3108f6ee5f9eb3e4a2e751aa2
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 7138c3a27f9cea940df92e85afa0cc9f98049986..c13bfd9132142e72af108eed34b500dff414fb7f 100644
+index 4a4b679f29d21f2ada7f23fc2de6b0638328a1f8..d7f1d6a94c0c818b6b7a3dbb032b12b75d202857 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23383,5 +23383,50 @@
+@@ -23486,5 +23486,50 @@
      " erneut über die Update-Schaltfläche."
    ],
    "c0c3e4ea794510a1": "G Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
@@ -1484,10 +1484,10 @@ index 7138c3a27f9cea940df92e85afa0cc9f98049986..c13bfd9132142e72af108eed34b500df
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index fa0481fb5cf5bab7bff799001c5bbf95c53178cc..dcf1cf91c427b88e4bbf1c3aff5cd0adec92fe55 100644
+index 07bdd950e232db1880eea2ab21b43c04931d54f6..6bb268675d31b413945debc293532553c9923341 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23013,5 +23013,50 @@
+@@ -23116,5 +23116,50 @@
      " again from the update button."
    ],
    "c0c3e4ea794510a1": "G Code reads these from each agent, system-wide. Pick which agents to allow.",
@@ -1540,10 +1540,10 @@ index fa0481fb5cf5bab7bff799001c5bbf95c53178cc..dcf1cf91c427b88e4bbf1c3aff5cd0ad
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 9d72d84a027975d0dfd503cae6c6c44eeae16e1d..65e602af6e15515f7870fe9165b345cd718d43f2 100644
+index 4e004af82231a0cbdcd78bd0ee172c26af58369a..3875a15cff142783e3100a76e16e52333ad1b6ba 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23314,5 +23314,50 @@
+@@ -23417,5 +23417,50 @@
      " desde el botón de actualizar."
    ],
    "c0c3e4ea794510a1": "G Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
@@ -1596,10 +1596,10 @@ index 9d72d84a027975d0dfd503cae6c6c44eeae16e1d..65e602af6e15515f7870fe9165b345cd
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 96036ac55d7f237127e94dedc1085098829e4ec2..360e74b0acaeb7e6ecb9c64f78449825162bb788 100644
+index 0925cc447c36bc886359b467bc57d6c40b5e5311..4d2acdb320b7fe5eb5fa87938f82b59d4da6b14b 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23421,5 +23421,50 @@
+@@ -23524,5 +23524,50 @@
      " depuis le bouton de mise à jour."
    ],
    "c0c3e4ea794510a1": "G Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
@@ -1652,10 +1652,10 @@ index 96036ac55d7f237127e94dedc1085098829e4ec2..360e74b0acaeb7e6ecb9c64f78449825
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index c17fa0c1925328db4cc973575aab1a219b53aad6..8164f4e7480bf49ce76ad047fcd258b440561423 100644
+index b259a4dee27bbebefa2957c5cbf5d61f38532435..19ea622a6d234d452731d69fc006f8748df24478 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22291,5 +22291,50 @@
+@@ -22385,5 +22385,50 @@
      " をインストールしてください。"
    ],
    "c0c3e4ea794510a1": "G Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
@@ -1708,10 +1708,10 @@ index c17fa0c1925328db4cc973575aab1a219b53aad6..8164f4e7480bf49ce76ad047fcd258b4
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index bf1610b46ab7adbb93e1bd1a4ad88b6d412def1a..fe37ce9ed9d9a158e41ef82de61188048a0da3c1 100644
+index c3463493146fa65c505da28cd4564f5753ce5a49..905eeae6c02b868076e8754f7707e99d4b99636d 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22123,5 +22123,50 @@
+@@ -22217,5 +22217,50 @@
      "을(를) 다시 설치하세요."
    ],
    "c0c3e4ea794510a1": "G Code는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
@@ -1764,10 +1764,10 @@ index bf1610b46ab7adbb93e1bd1a4ad88b6d412def1a..fe37ce9ed9d9a158e41ef82de6118804
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index fe77f92ebc507ad44020054c67be91fb14236c0a..24afead3594ad03ab787e256b326083c5604c19b 100644
+index 355e622758a267a7662fef82268641a10885af72..08ce8a86634d2a27394639352d098898d101017a 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -24947,5 +24947,50 @@
+@@ -25062,5 +25062,50 @@
      " ponownie z przycisku aktualizacji."
    ],
    "c0c3e4ea794510a1": "G Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
@@ -1820,10 +1820,10 @@ index fe77f92ebc507ad44020054c67be91fb14236c0a..24afead3594ad03ab787e256b326083c
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 9e88435fc5c8f8bfc325039b8384f9a44a1543e2..b278bf9754e3bbec40e3e70e14a31f149d9aac0c 100644
+index 534993e7f7ff59e4b52efbe759dbbbc4815c2efe..1f35a0d00c5b87ae0a590e29dc9a4b058e952267 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23322,5 +23322,50 @@
+@@ -23425,5 +23425,50 @@
      " novamente pelo botão de atualização."
    ],
    "c0c3e4ea794510a1": "O G Code lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
@@ -1876,10 +1876,10 @@ index 9e88435fc5c8f8bfc325039b8384f9a44a1543e2..b278bf9754e3bbec40e3e70e14a31f14
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 5594d191c859991b18076676deaa81ed89b42bfd..5195e2af0582ba2164fbb08eaa2cabd7b3920f64 100644
+index 6cc5b4bb311c33aad88fd527e828e856440460b0..bf4d0b38b4fcddd044b606ecca160b7b8e961ae0 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -24794,5 +24794,50 @@
+@@ -24909,5 +24909,50 @@
      " снова с помощью кнопки обновления."
    ],
    "c0c3e4ea794510a1": "G Code читает это у каждого агента по всей системе. Выберите, каким агентам это разрешить.",
@@ -1932,10 +1932,10 @@ index 5594d191c859991b18076676deaa81ed89b42bfd..5195e2af0582ba2164fbb08eaa2cabd7
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 4222afa7489ce85f303f1f58fbb2571d41f99498..3b83ae20948c9ae4cdff1654f95f30b55b784043 100644
+index 8f095933843647cc899353f50928bad019be424e..c3a1f2fc431fdfc71f087782f4744bef3f5510e8 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23155,5 +23155,50 @@
+@@ -23258,5 +23258,50 @@
      " igen med uppdateringsknappen."
    ],
    "c0c3e4ea794510a1": "G Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
@@ -1988,10 +1988,10 @@ index 4222afa7489ce85f303f1f58fbb2571d41f99498..3b83ae20948c9ae4cdff1654f95f30b5
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 0c89a0f20ca4383d9c01d7bea8b70e830b4e39a2..cd462bbcfff957357732e3ed7d2b9991e9528132 100644
+index 4fbf52ddb53932495f78d12db8f32da4d9364d95..352dca9d0e65cde62d18a1d9f0fae223ad9e3f03 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21735,5 +21735,50 @@
+@@ -21828,5 +21828,50 @@
    ],
    "f1e31738c36b770a": ["G Code 仍为 ", ["current"], "。请通过更新按钮重新安装 ", ["version"], "。"],
    "c0c3e4ea794510a1": "G Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
@@ -2068,10 +2068,10 @@ index 7fe560bfc7eed87d1ee68fba5da65306a01f27d9..587c0ae3a8605495391ab7e78835c38a
  
  Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
 diff --git a/docs/user/remote-access.md b/docs/user/remote-access.md
-index b4f9c5087de6403643e762950073f4e0629a7f25..9f2a5d43cb512d554830fcd8ff85ec58fd71f28c 100644
+index 0bc763c266ccbeb583c3eec9c8b6ca867a59c52e..6bc9baddc844d21edfcaedfe03afe9a5b3f9a1a6 100644
 --- a/docs/user/remote-access.md
 +++ b/docs/user/remote-access.md
-@@ -140,6 +140,8 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
+@@ -142,6 +142,8 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
  
  Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
  
@@ -2425,7 +2425,7 @@ index ad0e49044fe476f89d43681c3ef0ec2d6eb7d7d2..b4738522f890a8da48f23a946c2e4d27
    // Stopping a server signals its processes, as closing a terminal does.
    [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
 diff --git a/packages/contracts/src/project.ts b/packages/contracts/src/project.ts
-index 2655d81e1e4e937c8def7fdc69ddd1b9debff40e..eeebf3eb584c5bd96c5fa821591bdcf97c3aa564 100644
+index c93c6a83384a061e05775d42e3762dec6ff0161a..9d15f7b1026ee486f01b00cc476edffa75ffe6c4 100644
 --- a/packages/contracts/src/project.ts
 +++ b/packages/contracts/src/project.ts
 @@ -566,6 +566,58 @@ export const ProjectWriteFileResult = Schema.Struct({
