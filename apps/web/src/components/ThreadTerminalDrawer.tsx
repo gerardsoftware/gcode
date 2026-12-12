@@ -99,6 +99,7 @@ import { previewEnvironment } from "../state/preview";
 import { readEnvironmentScope } from "../state/session";
 import { terminalEnvironment } from "../state/terminal";
 import { useEnvironmentScope } from "../state/session";
+import { usePanePlacement } from "../lib/panePlacementContext";
 import { openTerminalLinkInPreview } from "./preview/openTerminalLinkInPreview";
 import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
@@ -730,10 +731,18 @@ function TerminalSessionViewport({
     },
   );
   const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
+  const panePlacement = usePanePlacement();
   const openLinkInSystemBrowser = useEffectEvent((url: string) => openInSystemBrowser(url));
   const openLinkInPreview = useEffectEvent(
     (url: string, forceBrowser: boolean, fallbackToBrowser: () => void) =>
-      openTerminalLinkInPreview({ url, threadRef, openPreview, fallbackToBrowser, forceBrowser }),
+      openTerminalLinkInPreview({
+        url,
+        threadRef,
+        openPreview,
+        fallbackToBrowser,
+        forceBrowser,
+        ...(panePlacement === undefined ? {} : { placement: panePlacement }),
+      }),
   );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets the terminal input's readOnly from the operate grant and consumes a pending focus request

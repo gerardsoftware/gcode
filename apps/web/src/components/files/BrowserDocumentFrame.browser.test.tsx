@@ -31,6 +31,8 @@ vi.mock(import("~/state/server"), async (original) => {
   const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
   const keybindings = compileResolvedKeybindingsConfig([
     { key: "mod+shift+]", command: "thread.next" },
+    { key: "ctrl+2", command: "tab.jump.2" },
+    { key: "ctrl+tab", command: "tab.next" },
   ]);
   return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -79,6 +81,25 @@ describe("HtmlRenderDocument", () => {
 
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("forwards tab cycling and numbered tab shortcuts from the focused frame", async () => {
+    const html = injectHtmlRenderBootstrap("<!doctype html><button>Focus report</button>");
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(url) };
+    await using screen = await render(<HtmlRenderDocument src={url} title="Report keys" />);
+    const forwarded: string[] = [];
+    const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLIFrameElement) forwarded.push(event.key);
+    };
+    window.addEventListener("keydown", onKey);
+    using _listener = {
+      [Symbol.dispose]: () => window.removeEventListener("keydown", onKey),
+    };
+    await page.frameLocator(screen.getByTitle("Report keys")).getByRole("button").click();
+    await userEvent.keyboard("{Control>}2{Tab}{/Control}");
+
+    await expect.poll(() => forwarded).toEqual(["2", "Tab"]);
   });
 
   it("reports the page's first height and ignores messages from other windows", async () => {

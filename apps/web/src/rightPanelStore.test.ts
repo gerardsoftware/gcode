@@ -1,11 +1,15 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import { DEFAULT_CLIENT_SETTINGS, EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
+import { __setClientSettingsForTests } from "./hooks/useSettings";
+import { reopenClosedView } from "./reopenClosedView";
 import {
   hostRightPanel,
+  ISSUES_PANEL_REF,
   isPreviewFileSurface,
+  PULL_REQUESTS_PANEL_REF,
   migratePersistedRightPanelState,
   pullRequestSurface,
   pullRequestSurfaceId,
@@ -14,13 +18,16 @@ import {
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
+  surfacesInPlacement,
   useRightPanelStore,
+  withSurfacePlacement,
 } from "./rightPanelStore";
 
 const refA = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-A"));
 const refB = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-B"));
 
 beforeEach(() => {
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
   useClosedViewStore.setState({ entries: [] });
   useRightPanelStore.setState({
     byThreadKey: {},
@@ -42,6 +49,299 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("opens tabs in the requested pane and moves existing tabs when opened from another pane", () => {
+    const store = useRightPanelStore.getState();
+    const current = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    const ids = (placement: "main" | "sidebar" | "bottom") =>
+      surfacesInPlacement(current(), placement).map(({ id }) => id);
+
+    withSurfacePlacement("main", () => {
+      store.openBrowser(refA, "first");
+      store.openTerminal(refA, "shell");
+      store.open(refA, "diff");
+    });
+    expect(ids("main")).toEqual(["browser:first", "terminal:shell", "diff"]);
+
+    // Opening an already-open surface from another pane moves it without duplicating.
+    withSurfacePlacement("bottom", () => store.openBrowser(refA, "first"));
+    withSurfacePlacement("sidebar", () => store.openTerminal(refA, "side-shell"));
+    withSurfacePlacement("bottom", () => store.open(refA, "diff"));
+    expect(ids("main")).toEqual(["terminal:shell"]);
+    expect(ids("bottom")).toEqual(["browser:first", "diff"]);
+    expect(ids("sidebar")).toEqual(["terminal:side-shell"]);
+    expect(current().surfaces).toHaveLength(4);
+  });
+
+  it("moves single and multi-selected tabs across all pane pairs with optional insertIndex", () => {
+    const store = useRightPanelStore.getState();
+    const current = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    const ids = (placement: "main" | "sidebar" | "bottom") =>
+      surfacesInPlacement(current(), placement).map(({ id }) => id);
+
+    withSurfacePlacement("main", () => {
+      store.openFile(refA, "a.ts");
+      store.openFile(refA, "b.ts");
+      store.openFile(refA, "c.ts");
+    });
+    withSurfacePlacement("sidebar", () => {
+      store.open(refA, "diff");
+    });
+
+    // main -> sidebar at index 0 (multi-select)
+    store.moveSurfacesToPane(refA, ["file:a.ts", "file:b.ts"], "sidebar", 0);
+    expect(ids("main")).toEqual(["file:c.ts"]);
+    expect(ids("sidebar")).toEqual(["file:a.ts", "file:b.ts", "diff"]);
+    expect(current().isOpen).toBe(true);
+
+    // sidebar -> bottom (all tabs leaving sidebar closes sidebar)
+    store.moveSurfacesToPane(refA, ["file:a.ts", "file:b.ts", "diff"], "bottom");
+    expect(ids("sidebar")).toEqual([]);
+    expect(current().isOpen).toBe(false);
+    expect(ids("bottom")).toEqual(["file:a.ts", "file:b.ts", "diff"]);
+
+    // bottom -> main at index 0
+    store.moveSurfaceToPane(refA, "diff", "main", 0);
+    expect(ids("main")).toEqual(["diff", "file:c.ts"]);
+    expect(current().mainActiveSurfaceId).toBe("diff");
+    expect(ids("bottom")).toEqual(["file:a.ts", "file:b.ts"]);
+
+    // main -> bottom at index 1
+    store.moveSurfaceToPane(refA, "file:c.ts", "bottom", 1);
+    expect(ids("bottom")).toEqual(["file:a.ts", "file:c.ts", "file:b.ts"]);
+    expect(current().bottomActiveSurfaceId).toBe("file:c.ts");
+
+    // bottom -> sidebar reopens sidebar
+    store.moveSurfaceToPane(refA, "file:b.ts", "sidebar");
+    expect(current().isOpen).toBe(true);
+    expect(current().activeSurfaceId).toBe("file:b.ts");
+
+    // sidebar -> main closes sidebar when last tab leaves
+    store.moveSurfaceToPane(refA, "file:b.ts", "main");
+    expect(current().isOpen).toBe(false);
+    expect(ids("main")).toEqual(["diff", "file:b.ts"]);
+  });
+
+  it("keeps dedicated list pages in their sidebar panel", () => {
+    const store = useRightPanelStore.getState();
+    const pr = { projectId: "project-a", repository: "pingdotgg/t3code", number: 42 };
+    const issue = { projectId: "project-a", tracker: "linear", scope: "APP", key: "APP-1" };
+    const kinds = (ref: typeof refA, placement: "main" | "sidebar" | "bottom") =>
+      surfacesInPlacement(
+        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref),
+        placement,
+      ).map(({ kind }) => kind);
+
+    store.openPullRequest(PULL_REQUESTS_PANEL_REF, pr);
+    store.openIssue(ISSUES_PANEL_REF, issue);
+    expect(kinds(PULL_REQUESTS_PANEL_REF, "sidebar")).toEqual(["pull-request"]);
+    expect(kinds(ISSUES_PANEL_REF, "sidebar")).toEqual(["issue"]);
+  });
+
+  it("reconciles browser and file surfaces in the bottom pane as well as main and sidebar", () => {
+    const store = useRightPanelStore.getState();
+    const current = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+
+    withSurfacePlacement("bottom", () => {
+      store.openBrowser(refA, "bottom-tab");
+      store.openFile(refA, "src/bottom.ts");
+      store.open(refA, "diff");
+    });
+    expect(surfacesInPlacement(current(), "bottom").map(({ id }) => id)).toEqual([
+      "browser:bottom-tab",
+      "file:src/bottom.ts",
+      "diff",
+    ]);
+
+    store.reconcileBrowserSurfaces(refA, []);
+    store.reconcileFileSurfaces(refA, false);
+    expect(surfacesInPlacement(current(), "bottom").map(({ id }) => id)).toEqual(["diff"]);
+    expect(current().bottomActiveSurfaceId).toBe("diff");
+  });
+
+  it("moves tabs between panes and persists each selection", async () => {
+    const store = useRightPanelStore.getState();
+    const current = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    store.open(refA, "files");
+    withSurfacePlacement("main", () => store.open(refA, "diff"));
+    store.moveSurfaceToPane(refA, "diff", "bottom");
+    withSurfacePlacement("bottom", () => store.openFile(refA, "src/main.ts"));
+    store.activateSurface(refA, "diff");
+    expect(current()).toMatchObject({
+      activeSurfaceId: "files",
+      mainActiveSurfaceId: null,
+      bottomActiveSurfaceId: "diff",
+    });
+    expect(surfacesInPlacement(current(), "bottom")).toHaveLength(2);
+    await reloadRightPanelStore();
+    expect(current()).toMatchObject({
+      activeSurfaceId: "files",
+      bottomActiveSurfaceId: "diff",
+    });
+    store.closeSurface(refA, "diff");
+    expect(surfacesInPlacement(current(), "bottom")).toHaveLength(1);
+    expect(current().activeSurfaceId).toBe("files");
+    expect(useClosedViewStore.getState().entries[0]).toMatchObject({ placement: "bottom" });
+  });
+
+  it("keeps the full-width selection independent from sidebar visibility and closes", async () => {
+    const store = useRightPanelStore.getState();
+    const current = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    withSurfacePlacement("main", () => store.open(refA, "diff"));
+    store.open(refA, "files");
+    expect(current()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "files",
+      mainActiveSurfaceId: "diff",
+    });
+    expect(surfacesInPlacement(current(), "main").map((surface) => surface.id)).toEqual(["diff"]);
+    expect(surfacesInPlacement(current(), "sidebar").map((surface) => surface.id)).toEqual([
+      "files",
+    ]);
+
+    await reloadRightPanelStore();
+    store.close(refA);
+    expect(current()).toMatchObject({ isOpen: false, mainActiveSurfaceId: "diff" });
+    store.show(refA);
+    store.closeSurface(refA, "diff");
+    expect(current()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "files",
+      mainActiveSurfaceId: null,
+    });
+  });
+
+  it("reconciles browser sessions and unavailable files in their own panes", () => {
+    const store = useRightPanelStore.getState();
+    const current = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    store.show(refA);
+    withSurfacePlacement("main", () => store.openBrowser(refA, "main"));
+    store.reconcileBrowserSurfaces(refA, ["main"]);
+    expect(current()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: null,
+      mainActiveSurfaceId: "browser:main",
+    });
+    store.reconcileBrowserSurfaces(refA, ["main", "side"]);
+    expect(current()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "browser:side",
+      mainActiveSurfaceId: "browser:main",
+    });
+    withSurfacePlacement("main", () => store.openFile(refA, "src/main.ts"));
+    store.reconcileFileSurfaces(refA, false);
+    expect(current()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "browser:side",
+      mainActiveSurfaceId: "browser:main",
+    });
+    store.reconcileBrowserSurfaces(refA, ["side"]);
+    expect(current()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "browser:side",
+      mainSurfaceIds: [],
+      mainActiveSurfaceId: null,
+    });
+  });
+
+  it("keeps automatic and implicit opens from moving existing main tabs", () => {
+    const store = useRightPanelStore.getState();
+    const current = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    withSurfacePlacement("main", () => store.open(refA, "diff"));
+    withSurfacePlacement("main", () => store.close(refA));
+    expect(
+      store.openProactive(
+        refA,
+        { kind: "diff", turnId: RunId.make("turn") },
+        store.getUserActionRevision(refA),
+      ),
+    ).toBe(false);
+    expect(current()).toMatchObject({
+      isOpen: false,
+      mainSurfaceIds: ["diff"],
+      mainActiveSurfaceId: null,
+    });
+    store.open(refA, "diff");
+    expect(current()).toMatchObject({
+      isOpen: false,
+      mainSurfaceIds: ["diff"],
+      mainActiveSurfaceId: "diff",
+    });
+    withSurfacePlacement("sidebar", () => store.open(refA, "diff"));
+    expect(current()).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "diff",
+      mainSurfaceIds: [],
+      mainActiveSurfaceId: null,
+    });
+  });
+
+  it("hides a sidebar when its last tab moves to the main strip", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "diff");
+    withSurfacePlacement("main", () => store.open(refA, "diff"));
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA),
+    ).toMatchObject({
+      isOpen: false,
+      activeSurfaceId: null,
+      mainActiveSurfaceId: "diff",
+    });
+  });
+
+  it("reopens a closed full-width tab in the same pane", async () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "files");
+    withSurfacePlacement("main", () => store.open(refA, "diff"));
+    store.closeSurface(refA, "diff");
+    const entry = useClosedViewStore.getState().entries[0]!;
+    expect(entry).toMatchObject({ kind: "panel-tab", placement: "main" });
+    await reopenClosedView(entry, {
+      openPreview: async () => {
+        throw new Error("Only browser tabs use this");
+      },
+      workspaceAvailable: true,
+    });
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA),
+    ).toMatchObject({
+      activeSurfaceId: "files",
+      mainActiveSurfaceId: "diff",
+    });
+  });
+
+  it("validates saved pane selections independently on hydration", async () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "files");
+    withSurfacePlacement("main", () => store.open(refA, "diff"));
+    useRightPanelStore.setState(({ byThreadKey }) => ({
+      byThreadKey: {
+        ...byThreadKey,
+        "env-1:thread-A": {
+          ...selectThreadRightPanelState(byThreadKey, refA),
+          mainSurfaceIds: ["diff", "unknown", "diff"],
+          mainActiveSurfaceId: "files",
+          activeSurfaceId: "diff",
+        },
+      },
+    }));
+    await reloadRightPanelStore();
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA),
+    ).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "files",
+      mainSurfaceIds: ["diff"],
+      mainActiveSurfaceId: null,
+    });
+  });
+
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
     const store = useRightPanelStore.getState();
     const unhost = hostRightPanel(refB, refA);
@@ -585,6 +885,27 @@ describe("rightPanelStore", () => {
       "file:src/other.ts",
     ]);
     expect(useClosedViewStore.getState().entries).toEqual([]);
+  });
+
+  it("keeps a file kept in another pane when a preview opens it", () => {
+    const store = useRightPanelStore.getState();
+    const current = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    withSurfacePlacement("main", () => store.openFile(refA, "README.md"));
+    withSurfacePlacement("sidebar", () =>
+      store.openFile(refA, "src/preview.ts", undefined, "preview"),
+    );
+    withSurfacePlacement("sidebar", () => store.openFile(refA, "README.md", undefined, "preview"));
+    expect(
+      surfacesInPlacement(current(), "sidebar").map((surface) => [
+        surface.id,
+        isPreviewFileSurface(surface) ? "preview" : "kept",
+      ]),
+    ).toEqual([
+      ["file:src/preview.ts", "preview"],
+      ["file:README.md", "kept"],
+    ]);
+    expect(surfacesInPlacement(current(), "main")).toEqual([]);
   });
 
   it("keeps hosted and trailing-slash file previews consistently with openFile", () => {

@@ -155,7 +155,8 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { hostEnvironmentIdAtom, primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { cn } from "../lib/utils";
 import { resolveRemoteOpenState, useRemoteOpenResolution } from "../remoteOpen";
-import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
+import { usePanePlacement } from "../lib/panePlacementContext";
+import { rightPanelHostRef, useRightPanelStore, withSurfacePlacement } from "../rightPanelStore";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { repositoryFilePath } from "@t3tools/client-runtime/state/thread-repositories";
 import { useOpenIssueLink } from "../lib/openIssueLink";
@@ -677,6 +678,7 @@ function useChatMarkdownState(
     reportFailure: false,
   });
   const pullRequestLinking = usePullRequestLinking(threadRef?.environmentId);
+  const panePlacement = usePanePlacement();
   const environmentId = threadRef?.environmentId ?? explicitEnvironmentId ?? null;
   const canOperateHost = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
@@ -703,7 +705,10 @@ function useChatMarkdownState(
         environmentId === null ? undefined : readPreparedConnection(environmentId)?.httpBaseUrl,
       createAssetUrl,
       onOpenFile: threadRef
-        ? (path) => useRightPanelStore.getState().openFile(threadRef, path)
+        ? (path) =>
+            withSurfacePlacement(panePlacement, () =>
+              useRightPanelStore.getState().openFile(threadRef, path),
+            )
         : undefined,
     }).then(
       (preview) => {
@@ -883,7 +888,12 @@ function useChatMarkdownState(
         ),
       );
     }
-    return openUrlInPreview({ threadRef, url, openPreview }).then((result) => {
+    return openUrlInPreview({
+      threadRef,
+      url,
+      openPreview,
+      ...(panePlacement === undefined ? {} : { placement: panePlacement }),
+    }).then((result) => {
       if (result._tag === "Success") recordVisitForThread(threadRef, url);
       else if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
@@ -920,6 +930,7 @@ function useChatMarkdownState(
       httpBaseUrl: preparedConnection.httpBaseUrl,
       createAssetUrl,
       openPreview,
+      ...(panePlacement === undefined ? {} : { placement: panePlacement }),
     });
   };
   const findWorkspaceFileMatch = async (fileLinkMeta: MarkdownFileLinkMeta) => {
@@ -1009,15 +1020,17 @@ function useChatMarkdownState(
     // checkout of its repository, which can be another folder.
     const panelRoot = threadPanelRoot(threadRef);
     const openAt = (path: string) =>
-      useRightPanelStore
-        .getState()
-        .openFile(
-          threadRef,
-          cwd && panelRoot !== undefined && cwd !== panelRoot
-            ? resolveWorkspaceFilePath(path, cwd)
-            : path,
-          fileLinkMeta.line,
-        );
+      withSurfacePlacement(panePlacement, () =>
+        useRightPanelStore
+          .getState()
+          .openFile(
+            threadRef,
+            cwd && panelRoot !== undefined && cwd !== panelRoot
+              ? resolveWorkspaceFilePath(path, cwd)
+              : path,
+            fileLinkMeta.line,
+          ),
+      );
     if (
       fileLinkMeta.workspaceLookupPath === null ||
       !cwd ||
@@ -1818,6 +1831,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       resolvedTheme,
     } = use(ChatMarkdownRendererContext);
+    const panePlacement = usePanePlacement();
     const insideLink = use(MarkdownLinkContext);
     const imageExpand = insideLink ? undefined : expandMedia;
     const contextReference = typeof src === "string" ? parseComposerContextHref(src) : null;
@@ -1862,7 +1876,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
                   threadId: threadRef.threadId,
                   path: filePath,
                 },
-                onOpen: () => useRightPanelStore.getState().openFile(threadRef, filePath),
+                onOpen: () =>
+                  withSurfacePlacement(panePlacement, () =>
+                    useRightPanelStore.getState().openFile(threadRef, filePath),
+                  ),
                 workspaceMutationId,
               }
             : imageSource._tag === "Direct"
