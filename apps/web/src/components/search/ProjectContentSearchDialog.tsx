@@ -7,7 +7,9 @@ import { useState, type ReactNode } from "react";
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useRenderedAppearance, useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { getCommandPaletteReturnFocus } from "~/commandPaletteStore";
+import { focusedSurfacePlacement } from "~/lib/surfaceTabShortcuts";
+import { useRightPanelStore, withSurfacePlacement } from "~/rightPanelStore";
 import { useProjectContentSearch } from "~/state/queries";
 import { readEnvironmentScope } from "~/state/session";
 
@@ -166,7 +168,10 @@ function OpenContentSearchDialog(props: {
       return;
     }
     props.onOpenChange(false);
-    useRightPanelStore.getState().openFile(target.threadRef, match.path, match.lineNumber);
+    const targetPlacement = focusedSurfacePlacement(getCommandPaletteReturnFocus()) ?? "main";
+    withSurfacePlacement(targetPlacement, () =>
+      useRightPanelStore.getState().openFile(target.threadRef, match.path, match.lineNumber),
+    );
   };
   const fileCount = matchCounts.size;
   const showSearchStatus =
