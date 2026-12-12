@@ -12,5 +12,6 @@ To install G Code, see the [README on `main`](https://github.com/gerardsoftware/
 - **[Give Each Workspace Panel Its Own Tabs](patches/02_tabs/README.md)**
 - **[Show Lucide Project Icons on Mobile](patches/03_mobile-icons/README.md)**
 - **[Notify the Homebrew Tap After Publishing](patches/04_homebrew-release-notify/README.md)**
+- **[Use Windows Editors, File Explorer, and Browser Tabs With WSL Projects](patches/05_windows-wsl-integration/README.md)**
 
 <!-- END GENERATED FEATURES -->

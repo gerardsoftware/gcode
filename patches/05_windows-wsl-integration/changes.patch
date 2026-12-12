@@ -1,3 +1,134 @@
+diff --git a/apps/desktop/src/app/DesktopApp.test.ts b/apps/desktop/src/app/DesktopApp.test.ts
+index 5027e7a8ef2092e8a1a55d7ed0ec109cdb6aacc2..3b36cdf7f004aedf790f297c81519eaa24246bf3 100644
+--- a/apps/desktop/src/app/DesktopApp.test.ts
++++ b/apps/desktop/src/app/DesktopApp.test.ts
+@@ -78,6 +78,7 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
+ import * as ElectronWindow from "../electron/ElectronWindow.ts";
+ import * as MacPermissions from "../permissions/MacPermissions.ts";
+ import * as LoopbackTunnel from "../preview/LoopbackTunnel.ts";
++import * as DesktopBrowserHost from "../preview/DesktopBrowserHost.ts";
+ import * as PreviewManager from "../preview/Manager.ts";
+ import * as AppleSpeech from "../speech/AppleSpeech.ts";
+ 
+@@ -247,6 +248,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
+           Layer.mock(MacPermissions.MacPermissions, {}),
+           Layer.mock(AppleSpeech.AppleSpeech, {}),
+           Layer.mock(LoopbackTunnel.LoopbackTunnel, {}),
++          DesktopBrowserHost.layer,
+           Layer.mock(PreviewManager.PreviewManager, {
+             isBrowserPartition: () => {
+               throw new Error("unexpected browser partition lookup");
+diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
+index 51d1e5ea94036860e563a564e24ed27041441ed7..13c595a63ae1d35b0b8546745b57ca0344a944aa 100644
+--- a/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
++++ b/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
+@@ -16,7 +16,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
+ import * as Option from "effect/Option";
+ import * as Path from "effect/Path";
+ import * as Stream from "effect/Stream";
+-import { ChildProcessSpawner } from "effect/process";
++import { ChildProcess, ChildProcessSpawner } from "effect/process";
+ 
+ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+ import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
+@@ -211,7 +211,7 @@ const withPackagedWslHarness = <A, E, R>(
+               isAvailable: true,
+               distros: [{ name: "Ubuntu", isDefault: true, version: 2 }],
+               windowsToWslPath: () => Option.some(mountedAppRoot),
+-              getDistroIp: () => Option.some("172.27.0.99"),
++              getNetwork: () => ({ ip: "172.27.0.99", mode: "nat" }),
+               ...input.wsl(context),
+             }),
+           ),
+@@ -320,9 +320,9 @@ describe("DesktopBackendConfiguration", () => {
+                     t3Home: null,
+                   };
+                 },
+-                getDistroIp: (distro) => {
++                getNetwork: (distro) => {
+                   observedDistros.push(distro);
+-                  return Option.some("172.27.0.99");
++                  return { ip: "172.27.0.99", mode: "mirrored" };
+                 },
+               }),
+             ),
+@@ -338,13 +338,14 @@ describe("DesktopBackendConfiguration", () => {
+       );
+ 
+       assert.equal(config.runningDistro, "Ubuntu");
++      assert.equal(config.httpBaseUrl.hostname, "127.0.0.1");
+       assert.deepEqual(config.args.slice(0, 5), ["-d", "Ubuntu", "--cd", "~", "--exec"]);
+       assert.deepEqual(observedDistros, ["Ubuntu", "Ubuntu", "Ubuntu"]);
+       assert.isTrue(Option.isNone(config.preflightFailure));
+     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+   );
+ 
+-  it.effect("resolveWsl launches a packaged backend from the WSL-local runtime cache", () => {
++  it.live("resolveWsl launches a packaged backend from the WSL-local runtime cache", () => {
+     const observedArchives: Array<{
+       windowsArchivePath: string;
+       runtimeId: string;
+@@ -402,19 +403,40 @@ describe("DesktopBackendConfiguration", () => {
+             config.entryPath,
+             path.join(baseDir, "server.asar/apps/server/dist/bin.mjs"),
+           );
+-          assert.deepEqual(config.args, [
++          assert.deepEqual(config.args.slice(0, 7), [
+             "-d",
+             "Ubuntu",
+             "--cd",
+             "~",
+             "--exec",
++            "/bin/sh",
++            "-c",
++          ]);
++          assert.deepEqual(config.args.slice(9), [
+             "env",
+             `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${resolvedPath}`,
+             `T3CODE_HOME=${t3Home}`,
+             `${linuxAppRoot}/gcode`,
+             "--bootstrap-fd",
+-            "0",
++            "3",
+           ]);
++          if ((yield* HostProcess.Platform) !== "win32") {
++            const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
++            const input = '{"token":"$HOME"}\n{"type":"attached"}\n';
++            const output = yield* spawner.string(
++              ChildProcess.make(
++                "/bin/sh",
++                [
++                  ...config.args.slice(6, 9),
++                  "/bin/sh",
++                  "-c",
++                  `echo log; cat <&3 >&${config.bootstrap.desktopBrowserControlFd}; cat <&${config.bootstrap.desktopBrowserFd} >&${config.bootstrap.desktopBrowserControlFd}`,
++                ],
++                { stdin: Stream.encodeText(Stream.make(input)), stderr: "ignore" },
++              ),
++            );
++            assert.equal(output, input);
++          }
+           assert.notInclude(config.args, "/usr/bin/node");
+           assert.equal(config.wslRuntimeId, `sha256-${archiveHash}`);
+           assert.equal(config.wslT3Home, t3Home);
+@@ -575,7 +597,7 @@ describe("DesktopBackendConfiguration", () => {
+               DesktopWslEnvironment.layerTest({
+                 isAvailable: true,
+                 windowsToWslPath: () => Option.some("/mnt/c/repo/apps/server/src/index.ts"),
+-                getDistroIp: () => Option.some("172.27.0.99"),
++                getNetwork: () => ({ ip: "172.27.0.99", mode: "nat" }),
+               }),
+             ),
+             Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),
+@@ -624,7 +646,7 @@ describe("DesktopBackendConfiguration", () => {
+               DesktopWslEnvironment.layerTest({
+                 isAvailable: true,
+                 windowsToWslPath: () => Option.some("/mnt/c/repo/apps/server/src/index.ts"),
+-                getDistroIp: () => Option.some("172.27.0.99"),
++                getNetwork: () => ({ ip: "172.27.0.99", mode: "nat" }),
+               }),
+             ),
+             Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),
 diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
 index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea65fae53d3 100644
 --- a/apps/desktop/src/backend/DesktopBackendConfiguration.ts
@@ -78,6 +209,86 @@ index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea6
        ...devUrlArgs,
      ],
      preflightFailure: Option.none(),
+diff --git a/apps/desktop/src/backend/DesktopBackendManager.test.ts b/apps/desktop/src/backend/DesktopBackendManager.test.ts
+index 569615e2fa243c93dea304f0707dc277eb9facf5..0a0eab63cf18a4c63c7c20c7da970e20f0b77ce2 100644
+--- a/apps/desktop/src/backend/DesktopBackendManager.test.ts
++++ b/apps/desktop/src/backend/DesktopBackendManager.test.ts
+@@ -81,7 +81,7 @@ const readyLine = encodeDesktopTelemetryControl({ version: 1, type: "serverReady
+ const readyControlChannel: ChildProcessSpawner.ChildProcessHandle["getOutputFd"] = (fd) =>
+   fd === 5 ? Stream.encodeText(Stream.make(`${readyLine}\n`)) : Stream.empty;
+ 
+-// WSL backends get their bootstrap on stdin and have no control channel, so readiness is polled.
++// WSL backends get their bootstrap on stdin and have no telemetry channel, so readiness is polled.
+ const { desktopTelemetryControlFd: _controlFd, ...pollingBootstrap } = baseConfig.bootstrap;
+ const pollingConfig: DesktopBackendManager.DesktopBackendStartConfig = {
+   ...baseConfig,
+@@ -397,6 +397,43 @@ describe("DesktopBackendManager", () => {
+     }),
+   );
+ 
++  it.effect("keeps WSL browser commands out of startup diagnostics", () =>
++    Effect.gen(function* () {
++      const received = yield* Deferred.make<string>();
++      const logs: string[] = [];
++      const spawner = ChildProcessSpawner.make(() =>
++        Effect.succeed(
++          makeProcess({
++            stdout: Stream.encodeText(Stream.make("private ", "page data\n")),
++            stderr: Stream.encodeText(Stream.make("server log\n")),
++            exitCode: Deferred.await(received).pipe(Effect.as(ChildProcessSpawner.ExitCode(0))),
++          }),
++        ),
++      );
++      yield* DesktopBackendManager.runBackendProcess({
++        ...pollingConfig,
++        bootstrap: { ...pollingBootstrap, desktopBrowserFd: 6, desktopBrowserControlFd: 7 },
++        desktopTelemetryStream: Stream.empty,
++        desktopBrowserStream: Stream.empty,
++        onDesktopBrowserCommand: (line) => Deferred.succeed(received, line).pipe(Effect.asVoid),
++        onOutput: (_, chunk) =>
++          Effect.sync(() => {
++            logs.push(new TextDecoder().decode(chunk));
++          }),
++      }).pipe(
++        Effect.provide(
++          Layer.mergeAll(
++            Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
++            layerHealthyHttpClient,
++            Layer.mock(NetService.NetService, {}),
++          ),
++        ),
++      );
++      assert.equal(yield* Deferred.await(received), "private page data");
++      assert.deepEqual(logs, ["server log\n"]);
++    }),
++  );
++
+   it.effect("reports child exit before waiting for trailing output to drain", () =>
+     Effect.gen(function* () {
+       const exitObserved = yield* Deferred.make<void>();
+@@ -525,10 +562,14 @@ describe("DesktopBackendManager", () => {
+         httpClientLayer,
+       );
+       yield* Effect.gen(function* () {
++        const tunnel = yield* Deferred.make<boolean>();
+         const backend = yield* DesktopBackendManager.runBackendProcess({
+           ...pollingConfig,
+           executablePath: "wsl.exe",
+           httpBaseUrl: new URL("http://172.27.0.99:3773"),
++          runningDistro: "Ubuntu",
++          onReady: (_pid, requiresTunnel) =>
++            Deferred.succeed(tunnel, requiresTunnel).pipe(Effect.asVoid),
+           readinessProbe: Effect.succeed({
+             path: "/launch-proof",
+             accept: (body) => Effect.succeed(body === "current launch"),
+@@ -538,6 +579,7 @@ describe("DesktopBackendManager", () => {
+         }).pipe(Effect.scoped, Effect.forkChild);
+         yield* Deferred.await(firstLoopbackProbe);
+         yield* TestClock.adjust(Duration.seconds(11));
++        assert.isTrue(yield* Deferred.await(tunnel));
+         assert.isFalse(yield* Deferred.isDone(published));
+         yield* Ref.set(forwarding, true);
+         yield* TestClock.adjust(Duration.seconds(1));
 diff --git a/apps/desktop/src/backend/DesktopBackendManager.ts b/apps/desktop/src/backend/DesktopBackendManager.ts
 index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d5d24a79f 100644
 --- a/apps/desktop/src/backend/DesktopBackendManager.ts
@@ -392,6 +603,98 @@ index a6834c1861549fd8449ecb08dc17429e3b4f8805..5b53ae4eb9558f0285a8d8237e818753
  export const PREVIEW_GET_CONFIG_CHANNEL = "desktop:preview-get-config";
  export const PREVIEW_IMPORT_SOURCES_CHANNEL = "desktop:preview-import-sources";
  export const PREVIEW_IMPORT_COOKIES_CHANNEL = "desktop:preview-import-cookies";
+diff --git a/apps/desktop/src/ipc/methods/fileDrag.test.ts b/apps/desktop/src/ipc/methods/fileDrag.test.ts
+index 7e140f9db5445ac99d7bf7d762eff519d23b6f91..e1a49bf3e873ad815861c729f71c7eb51056aa6a 100644
+--- a/apps/desktop/src/ipc/methods/fileDrag.test.ts
++++ b/apps/desktop/src/ipc/methods/fileDrag.test.ts
+@@ -1,8 +1,11 @@
+ import { assert, it } from "@effect/vitest";
++import type { DesktopWslTarget } from "@t3tools/contracts";
+ import * as NodeServices from "@effect/platform-node/NodeServices";
+ import * as Effect from "effect/Effect";
+ import * as FileSystem from "effect/FileSystem";
+ import * as Path from "effect/Path";
++import { HttpClient } from "effect/http";
++import * as Layer from "effect/Layer";
+ import { vi } from "vite-plus/test";
+ 
+ const { startDrag, getFileIcon } = vi.hoisted(() => ({
+@@ -12,6 +15,8 @@ const { startDrag, getFileIcon } = vi.hoisted(() => ({
+ vi.mock("electron", () => ({ app: { getFileIcon } }));
+ 
+ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
++import * as DesktopBackendPool from "../../backend/DesktopBackendPool.ts";
++import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
+ import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+ import { startFileDrag } from "./fileDrag.ts";
+ 
+@@ -25,18 +30,35 @@ it.effect("only drags existing absolute paths from the host environment and app
+     const filePath = path.join(stateDir, "file with spaces.txt");
+     yield* fs.writeFileString(filePath, "file");
+     yield* fs.writeFileString(path.join(stateDir, "environment-id"), "host\n");
+-    const run = (environmentId: string, target: string, platform = "darwin", sender = 1) =>
+-      startFileDrag.handler({ environmentId, path: target }, { sender: { id: sender } }).pipe(
+-        Effect.provideService(DesktopEnvironment.DesktopEnvironment, {
+-          path,
+-          stateDir,
+-          platform,
+-        } as DesktopEnvironment.DesktopEnvironment["Service"]),
+-        Effect.provideService(ElectronWindow.ElectronWindow, {
+-          main: Effect.succeedSome({ webContents: { id: 1, startDrag } }),
+-        } as unknown as ElectronWindow.ElectronWindow["Service"]),
+-      );
++    const run = (
++      environmentId: string,
++      target: string,
++      platform = "darwin",
++      sender = 1,
++      wsl?: DesktopWslTarget,
++    ) =>
++      startFileDrag
++        .handler(
++          { environmentId, path: target, ...(wsl ? { wsl } : {}) },
++          { sender: { id: sender } },
++        )
++        .pipe(
++          Effect.provideService(DesktopEnvironment.DesktopEnvironment, {
++            path,
++            stateDir,
++            platform,
++          } as DesktopEnvironment.DesktopEnvironment["Service"]),
++          Effect.provideService(ElectronWindow.ElectronWindow, {
++            main: Effect.succeedSome({ webContents: { id: 1, startDrag } }),
++          } as unknown as ElectronWindow.ElectronWindow["Service"]),
++        );
+     assert.isFalse(yield* run("remote", filePath));
++    assert.isFalse(
++      yield* run("remote", filePath, "win32", 1, {
++        backendId: "wsl:default",
++        runningDistro: "Ubuntu",
++      }),
++    );
+     assert.isFalse(yield* run("host", "relative.txt"));
+     assert.isFalse(yield* run("host", `${filePath}:12`));
+     assert.isFalse(yield* run("host", filePath, "linux"));
+@@ -51,5 +73,18 @@ it.effect("only drags existing absolute paths from the host environment and app
+     yield* fs.remove(path.join(stateDir, "environment-id"));
+     assert.isFalse(yield* run("host", filePath));
+     assert.strictEqual(startDrag.mock.calls.length, 2);
+-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
++  }).pipe(
++    Effect.scoped,
++    Effect.provide(
++      Layer.mergeAll(
++        NodeServices.layer,
++        Layer.mock(DesktopBackendPool.DesktopBackendPool)({ get: () => Effect.succeedNone }),
++        DesktopWslEnvironment.layerTest(),
++        Layer.succeed(
++          HttpClient.HttpClient,
++          HttpClient.make(() => Effect.die("unexpected HTTP request")),
++        ),
++      ),
++    ),
++  ),
+ );
 diff --git a/apps/desktop/src/ipc/methods/fileDrag.ts b/apps/desktop/src/ipc/methods/fileDrag.ts
 index 227849c5935be1518976e39edf1486c692e820f4..423d98e573cd9ed981f88080bf706ee5ccb8f942 100644
 --- a/apps/desktop/src/ipc/methods/fileDrag.ts
@@ -502,6 +805,114 @@ index 8493170a88b03174fb6d20f8d11cfd0d08666049..b1f33c38fac733846e61750419296a8d
    resolveTunnelAccess,
    forwardPort,
    stopPortForward,
+diff --git a/apps/desktop/src/ipc/methods/window.test.ts b/apps/desktop/src/ipc/methods/window.test.ts
+index c0cb20000d9ede06620b06180a4e1ee83bc7f666..43015a8e3562e06f4c872fd2e1c58185617cda81 100644
+--- a/apps/desktop/src/ipc/methods/window.test.ts
++++ b/apps/desktop/src/ipc/methods/window.test.ts
+@@ -33,6 +33,7 @@ import * as ElectronDialog from "../../electron/ElectronDialog.ts";
+ import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+ import * as IpcChannels from "../channels.ts";
+ import * as DesktopIpc from "../DesktopIpc.ts";
++import { wslCodeArgs } from "./wslEditor.ts";
+ import {
+   getLocalEnvironmentBootstraps,
+   installRelayTelemetryEnabled,
+@@ -41,6 +42,7 @@ import {
+   readMedia,
+   syncHtmlFullscreen,
+   toLocalBackendPath,
++  toWindowsPath,
+ } from "./window.ts";
+ 
+ const readyWslConfig: DesktopBackendManager.DesktopBackendStartConfig = {
+@@ -95,6 +97,23 @@ const backendConfigurationLayer = Layer.succeed(
+ const bootstrapsLayer = (instances: ReadonlyArray<DesktopBackendManager.DesktopBackendInstance>) =>
+   Layer.merge(DesktopBackendPool.layerTest([...instances]), backendConfigurationLayer);
+ 
++it("opens VS Code in the running distro for dotted folders, drive mounts and positioned files", () => {
++  assert.deepEqual(wslCodeArgs("Dev Ubuntu", "/home/user/app.dev", {}, true), [
++    "--remote",
++    "wsl+Dev Ubuntu",
++    "--new-window",
++    "/home/user/app.dev/",
++  ]);
++  assert.deepEqual(
++    wslCodeArgs("Ubuntu", "/mnt/d/my project/Makefile", { line: 9, column: 3 }, false),
++    ["--remote", "wsl+Ubuntu", "--goto", "/mnt/d/my project/Makefile:9:3"],
++  );
++  assert.deepEqual(wslCodeArgs("Ubuntu", "/home/user/report:12", {}, false), [
++    "--file-uri",
++    "vscode-remote://wsl+Ubuntu/home/user/report%3A12",
++  ]);
++});
++
+ describe("getLocalEnvironmentBootstraps", () => {
+   it.effect("hands out the current window's token to a backend launched with the secret", () =>
+     Effect.gen(function* () {
+@@ -186,6 +205,8 @@ describe("pickFolder", () => {
+           // Debian became the Windows default after wsl:default started on Ubuntu.
+           DesktopWslEnvironment.layerTest({
+             isAvailable: true,
++            windowsToWslPath: (distro) =>
++              Option.some(distro === "Ubuntu" ? "/drives/c/repo" : "/mnt/c/repo"),
+             distros: [
+               { name: "Ubuntu", isDefault: false, version: 2 },
+               { name: "Debian", isDefault: true, version: 2 },
+@@ -199,6 +220,7 @@ describe("pickFolder", () => {
+     Effect.gen(function* () {
+       const debian = "\\\\wsl$\\Debian\\tmp\\demo";
+       const spaced = "\\\\wsl$\\Debian Dev\\tmp\\demo";
++      assert.strictEqual(yield* pick("wsl:default", "C:\\repo"), "/drives/c/repo");
+       assert.strictEqual(yield* pick("wsl:default", debian), debian);
+       assert.strictEqual(yield* pick("wsl:default", spaced), spaced);
+       assert.strictEqual(
+@@ -223,6 +245,37 @@ describe("pickFolder", () => {
+   );
+ });
+ 
++it.effect(
++  "only exports absolute paths from the running distro to its own share or a Windows drive",
++  () =>
++    Effect.gen(function* () {
++      const convert = (linuxPath: string, runningDistro = "Ubuntu") =>
++        toWindowsPath.handler({
++          target: { backendId: "wsl:default", runningDistro },
++          linuxPath,
++        });
++      assert.strictEqual(yield* convert("/home/a b"), "\\\\wsl.localhost\\Ubuntu\\home\\a b");
++      assert.strictEqual(yield* convert("/drives/c/src"), "C:\\src");
++      assert.strictEqual(yield* convert("/home/me", "Debian"), null);
++      assert.strictEqual(yield* convert("/other"), null);
++      assert.strictEqual(yield* convert("/../Debian/home/me"), null);
++      assert.strictEqual(yield* convert("/\\server\\share"), null);
++    }).pipe(
++      Effect.provide(
++        Layer.mergeAll(
++          DesktopBackendPool.layerTest([defaultWslInstance]),
++          DesktopWslEnvironment.layerTest({
++            wslToWindowsPath: (_, path) => {
++              if (path === "/drives/c/src") return Option.some("C:\\src");
++              if (path === "/other") return Option.some("\\\\wsl$\\Debian\\home");
++              return Option.none();
++            },
++          }),
++        ),
++      ),
++    ),
++);
++
+ describe("toLocalBackendPath", () => {
+   const { runningDistro: _, ...windowsConfig } = readyWslConfig;
+   it.effect("converts paths through wslpath only for backends running in WSL", () =>
+@@ -237,6 +290,8 @@ describe("toLocalBackendPath", () => {
+         "/home/me/repo",
+       );
+       assert.strictEqual(yield* convert("wsl:default", "\\\\wsl$\\Debian\\home\\me\\repo"), null);
++      assert.strictEqual(yield* convert("wsl:default", "//?/UNC/wsl.localhost/Debian/home"), null);
++      assert.strictEqual(yield* convert("wsl:default", "//wsl$/../home"), null);
+       assert.strictEqual(
+         yield* convert("primary", "\\\\wsl$\\Debian\\home\\me\\repo"),
+         "\\\\wsl$\\Debian\\home\\me\\repo",
 diff --git a/apps/desktop/src/ipc/methods/window.ts b/apps/desktop/src/ipc/methods/window.ts
 index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866cb69b3670 100644
 --- a/apps/desktop/src/ipc/methods/window.ts
@@ -820,6 +1231,118 @@ index bafcb3767b6d7ec7a152d0659306a997da07b3a4..733944f97933d549994c0d7be8438a60
    readonly setDownloadDirectory: (directory: string | null) => void;
  }
  
+diff --git a/apps/desktop/src/preview/DesktopBrowserHost.test.ts b/apps/desktop/src/preview/DesktopBrowserHost.test.ts
+index eac6e88525d5b2ec5aa62c65866b98e659068d3a..96aa3b7d50c684a0f776c94a42e331303bbbdbae 100644
+--- a/apps/desktop/src/preview/DesktopBrowserHost.test.ts
++++ b/apps/desktop/src/preview/DesktopBrowserHost.test.ts
+@@ -42,11 +42,7 @@ const makeDrawnHost = Effect.tap(DesktopBrowserHost.make, (host) =>
+   Effect.sync(() => host.setCaptureDrawn(key, true)),
+ );
+ /** Sends a page command whose id the fake debugger records as it receives it. */
+-const command = (
+-  host: DesktopBrowserHost.DesktopBrowserHost["Service"],
+-  id: number,
+-  method: string,
+-) =>
++const command = (host: DesktopBrowserHost.BrowserChannel, id: number, method: string) =>
+   host.handleCommandLine(
+     encodeJson({
+       type: "cdp",
+@@ -66,7 +62,7 @@ const makeDebuggee = (
+     readonly capturesStall?: () => boolean;
+     readonly refuse?: (method: string, sessionId: string | undefined) => boolean;
+     /** Answers a command at once with this value, unless it returns undefined. */
+-    readonly answer?: (method: string, sessionId: string | undefined) => unknown;
++    readonly answer?: (method: string, sessionId: string | undefined, params: unknown) => unknown;
+   } = {},
+ ) => {
+   const emitter = new NodeEvents.EventEmitter();
+@@ -99,7 +95,7 @@ const makeDebuggee = (
+           else resolve({});
+           return;
+         }
+-        const answer = options.answer?.(method, sessionId);
++        const answer = options.answer?.(method, sessionId, params);
+         if (answer !== undefined) {
+           resolve(answer);
+           return;
+@@ -193,7 +189,7 @@ const takeEvents = (host: DesktopBrowserHost.DesktopBrowserHost["Service"], coun
+  * go to `frames` by the session they were sent to.
+  */
+ const watchReplies = (
+-  host: DesktopBrowserHost.DesktopBrowserHost["Service"],
++  host: DesktopBrowserHost.BrowserChannel,
+   frames: Array<string | undefined> = [],
+   downloads: string[] = [],
+ ) =>
+@@ -216,7 +212,7 @@ const watchReplies = (
+   });
+ 
+ const enableDownloadEvents = (
+-  host: DesktopBrowserHost.DesktopBrowserHost["Service"],
++  host: DesktopBrowserHost.BrowserChannel,
+   replies: Queue.Queue<number>,
+ ) =>
+   Effect.gen(function* () {
+@@ -262,6 +258,58 @@ const watchViewerSizes = (host: DesktopBrowserHost.DesktopBrowserHost["Service"]
+   });
+ 
+ describe("DesktopBrowserHost", () => {
++  it.effect("keeps matching tab IDs, file transfers and replies on their owning backend", () =>
++    Effect.gen(function* () {
++      const host = yield* makeDrawnHost;
++      const wsl = { backendId: "wsl:default", runningDistro: "Ubuntu Dev" };
++      const channel = host.forWsl(wsl);
++      const calls: unknown[] = [];
++      const ubuntu = makeDebuggee({
++        answer: (method, _, params) => {
++          if (method === "DOM.setFileInputFiles") calls.push(params);
++          return {};
++        },
++      });
++      const windows = makeDebuggee({ answer: () => ({}) });
++      host.attach(key, windows.tab);
++      host.attach({ ...key, wsl }, ubuntu.tab);
++      const windowsReplies = yield* watchReplies(host);
++      const ubuntuReplies = yield* watchReplies(channel);
++      yield* enableDownloadEvents(channel, ubuntuReplies);
++      const upload = (id: number, path: string) =>
++        channel.handleCommandLine(
++          encodeJson({
++            type: "cdp",
++            ...key,
++            message: encodeJson({
++              id,
++              method: "DOM.setFileInputFiles",
++              params: { files: [path] },
++              sessionId: "t3-preview-page",
++            }),
++          }),
++        );
++      yield* upload(3, "/home/me/report.csv");
++      expect(yield* Queue.take(ubuntuReplies)).toBe(3);
++      yield* upload(4, "C:\\private.txt");
++      expect(yield* Queue.take(ubuntuReplies)).toBe(4);
++      expect(calls).toEqual([
++        { files: [String.raw`\\wsl.localhost\Ubuntu Dev\home\me\report.csv`] },
++      ]);
++      const paths: string[] = [];
++      const item = {
++        setSavePath: (path: string) => paths.push(path),
++      } as unknown as Electron.DownloadItem;
++      ubuntu.emit("Page.downloadWillBegin", { guid: "guid-1" });
++      expect(host.placeDownload(ubuntu.tab.webContents, item)).toBe(true);
++      expect(paths).toEqual([String.raw`\\wsl.localhost\Ubuntu Dev\srv\downloads\guid-1`]);
++      host.detach({ ...key, wsl });
++      yield* command(channel, 5, "DOM.enable");
++      yield* command(host, 6, "DOM.enable");
++      expect(yield* Queue.take(windowsReplies)).toBe(6);
++    }),
++  );
++
+   it.effect("announces tabs already attached to a backend that starts later", () =>
+     Effect.gen(function* () {
+       const host = yield* makeDrawnHost;
 diff --git a/apps/desktop/src/preview/DesktopBrowserHost.ts b/apps/desktop/src/preview/DesktopBrowserHost.ts
 index 1211d78b0429504becefccd19d3c69da172cde19..7d814939657afce4e5f4e0817aa276df5805f102 100644
 --- a/apps/desktop/src/preview/DesktopBrowserHost.ts
@@ -1243,6 +1766,37 @@ index e77d896be2469986114ef0d02e9343f26ac3a506..0686356b648a2462b9652fdaa0f7952b
          Effect.provideService(NetService.NetService, net),
          Effect.asSome,
          Effect.catch((error) =>
+diff --git a/apps/desktop/src/wsl/DesktopWslEnvironment.test.ts b/apps/desktop/src/wsl/DesktopWslEnvironment.test.ts
+index 4250e95e10d72f16d210d82bd6e7710a014414b8..48652febd7e9e23387ebc6cae2ddfadebee258c1 100644
+--- a/apps/desktop/src/wsl/DesktopWslEnvironment.test.ts
++++ b/apps/desktop/src/wsl/DesktopWslEnvironment.test.ts
+@@ -20,7 +20,7 @@ import {
+   buildWslRuntimeProbeScript,
+   parseResolvedPath,
+   parseWslRuntimeRoot,
+-  windowsToWslPathImpl,
++  runWslPath,
+ } from "./DesktopWslEnvironment.ts";
+ 
+ // The install script only fails the way this file cares about when a real shell
+@@ -332,7 +332,7 @@ describe("makeIsAvailable", () => {
+   );
+ });
+ 
+-describe("windowsToWslPathImpl", () => {
++describe("runWslPath", () => {
+   it.effect("runs wslpath without a shell so folder names stay one literal argument", () =>
+     Effect.gen(function* () {
+       const spawned: Array<ChildProcess.Command> = [];
+@@ -357,7 +357,7 @@ describe("windowsToWslPathImpl", () => {
+         );
+       });
+ 
+-      const converted = yield* windowsToWslPathImpl("Ubuntu", "C:\\a$b & c;(d)").pipe(
++      const converted = yield* runWslPath("Ubuntu", "C:\\a$b & c;(d)").pipe(
+         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+       );
+ 
 diff --git a/apps/desktop/src/wsl/DesktopWslEnvironment.ts b/apps/desktop/src/wsl/DesktopWslEnvironment.ts
 index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804155775b6 100644
 --- a/apps/desktop/src/wsl/DesktopWslEnvironment.ts
@@ -1611,6 +2165,22 @@ index 1df64f91dac0e4b6e2458fbd696baf4802cbd6e3..e2043337f4f7db83b4e1e4c96d326908
  }
  
  function resolveWslHomeUncPath(config: WslConfig, distros: readonly WslDistro[]): string | null {
+diff --git a/apps/server/src/preview/DesktopBrowserChannel.test.ts b/apps/server/src/preview/DesktopBrowserChannel.test.ts
+index 159e0c98f9d45b40a9dbc28e81c5d8d995dbdf7c..6c29d54f219d0d8d36387558b6aafdf195f7058d 100644
+--- a/apps/server/src/preview/DesktopBrowserChannel.test.ts
++++ b/apps/server/src/preview/DesktopBrowserChannel.test.ts
+@@ -29,6 +29,11 @@ it.effect("protects unknown desktop visibility until an explicit hidden report a
+       const send = (event: object) =>
+         Queue.offer(input, new TextEncoder().encode(`${JSON.stringify(event)}\n`));
+ 
++      const declined = yield* channel
++        .awaitAttached(key, "5 seconds")
++        .pipe(Effect.forkChild({ startImmediately: true }));
++      yield* send({ type: "declined", ...key });
++      expect(yield* Fiber.join(declined)).toBe(false);
+       expect(channel.isShown(key)).toBe(true);
+       yield* send({ type: "attached", ...key });
+       yield* channel.awaitAttached(key, "5 seconds");
 diff --git a/apps/server/src/preview/DesktopBrowserChannel.ts b/apps/server/src/preview/DesktopBrowserChannel.ts
 index 5ad136c6508a221bb692c2cce8dcef30496afb0d..b60d54a057de0c1d9ecb01f24cefa473af2b75ba 100644
 --- a/apps/server/src/preview/DesktopBrowserChannel.ts
@@ -1707,6 +2277,135 @@ index 5ad136c6508a221bb692c2cce8dcef30496afb0d..b60d54a057de0c1d9ecb01f24cefa473
      isAttached: Effect.fn("DesktopBrowserChannel.isAttached")(function (key) {
        return Effect.sync(() => attachedTabs.has(keyOf(key)));
      }),
+diff --git a/apps/server/src/preview/ServerBrowser.test.ts b/apps/server/src/preview/ServerBrowser.test.ts
+index 7d9229d62c3234c4a95488d3a4d9e87ddd8067e8..4cdfa5f1d7bd038a42d20caa94cca7ffa060425c 100644
+--- a/apps/server/src/preview/ServerBrowser.test.ts
++++ b/apps/server/src/preview/ServerBrowser.test.ts
+@@ -489,48 +489,25 @@ const dependencies = Layer.mergeAll(
+     awaitAttached: (key, timeout) =>
+       !desktopAttachesLate || desktopRenders(key.tabId)
+         ? Effect.sync(() => desktopRenders(key.tabId))
+-        : Effect.raceFirst(
+-            Stream.callback<string>((queue) =>
+-              Effect.acquireRelease(
+-                Effect.sync(() => {
+-                  const onAttach = (attached: { tabId: string }) =>
+-                    Queue.offerUnsafe(queue, attached.tabId);
+-                  desktopDetaches.on("attach", onAttach);
+-                  return onAttach;
+-                }),
+-                (onAttach) => Effect.sync(() => desktopDetaches.off("attach", onAttach)),
+-              ),
+-            ).pipe(
+-              Stream.filter((tabId) => tabId === key.tabId),
+-              Stream.runHead,
+-              Effect.as(true),
+-            ),
+-            Effect.sync(() => desktopAttachWaiting.resolve()).pipe(
+-              Effect.andThen(Effect.sleep(timeout)),
+-              Effect.as(false),
+-            ),
+-          ),
+-    detached: Stream.callback<{ threadId: string; tabId: string }>((queue) =>
++        : Effect.callback<boolean>((resume) => {
++            const onChange = (change: DesktopChannel.DesktopTabChange) => {
++              if (change.key.tabId === key.tabId && change.state !== "detached")
++                resume(Effect.succeed(change.state === "attached"));
++            };
++            desktopDetaches.on("change", onChange);
++            desktopAttachWaiting.resolve();
++            return Effect.sync(() => desktopDetaches.off("change", onChange));
++          }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.succeed(false) })),
++    tabChanges: Stream.callback<DesktopChannel.DesktopTabChange>((queue) =>
+       Effect.acquireRelease(
+         Effect.sync(() => {
+-          const onDetach = (key: { threadId: string; tabId: string }) =>
+-            Queue.offerUnsafe(queue, key);
+-          desktopDetaches.on("detach", onDetach);
++          const onChange = (change: DesktopChannel.DesktopTabChange) =>
++            Queue.offerUnsafe(queue, change);
++          desktopDetaches.on("change", onChange);
+           desktopDetachReady.resolve();
+-          return onDetach;
++          return onChange;
+         }),
+-        (onDetach) => Effect.sync(() => desktopDetaches.off("detach", onDetach)),
+-      ),
+-    ),
+-    attached: Stream.callback<{ threadId: string; tabId: string }>((queue) =>
+-      Effect.acquireRelease(
+-        Effect.sync(() => {
+-          const onAttach = (key: { threadId: string; tabId: string }) =>
+-            Queue.offerUnsafe(queue, key);
+-          desktopDetaches.on("attach", onAttach);
+-          return onAttach;
+-        }),
+-        (onAttach) => Effect.sync(() => desktopDetaches.off("attach", onAttach)),
++        (onChange) => Effect.sync(() => desktopDetaches.off("change", onChange)),
+       ),
+     ),
+     isAttached: (key) => Effect.sync(() => desktopRenders(key.tabId)),
+@@ -832,6 +809,48 @@ it.live("navigate fails when the page never commits within its timeout", () =>
+   ).pipe(Effect.provide(layer)),
+ );
+ 
++it.effect.each(["with a waiting viewer", "without a waiter"] as const)(
++  "streams the last URL when a reloaded desktop declines a tab %s",
++  (scenario) =>
++    Effect.scoped(
++      Effect.gen(function* () {
++        const url = "http://localhost:5173/dashboard";
++        desktopPageUrl = url;
++        const { tabId } = yield* openDesktopViewer;
++        const manager = yield* Manager.PreviewManager;
++        const key = { threadId: scope.thread.threadId, tabId };
++        yield* Effect.promise(() => desktopDetachReady.promise);
++        desktopTabs.delete(tabId);
++        desktopDetaches.emit("change", { state: "detached", key });
++        yield* Effect.promise(() => desktopReleased.promise);
++        yield* manager.reportStatus({
++          ...key,
++          serverControlled: true,
++          navStatus: { _tag: "Success", url, title: "Dashboard" },
++          canGoBack: false,
++          canGoForward: false,
++        });
++        desktopAttachesLate = true;
++        if (scenario === "with a waiting viewer") {
++          const browser = yield* ServerBrowser.ServerBrowser;
++          const viewer = yield* browser
++            .attachViewer(viewerInput(tabId, true))
++            .pipe(Effect.forkScoped);
++          yield* Effect.promise(() => desktopAttachWaiting.promise);
++          desktopDetaches.emit("change", { state: "declined", key });
++          yield* Fiber.join(viewer);
++        } else {
++          const loading = Promise.withResolvers<void>();
++          initialNavigation = async () => loading.resolve();
++          desktopDetaches.emit("change", { state: "declined", key });
++          yield* Effect.promise(() => loading.promise);
++        }
++        expect(contexts[0]!.page.goto).toHaveBeenCalledWith(url, expect.anything());
++        expect((yield* manager.list({ threadId: key.threadId })).sessions[0]?.headless).toBe(true);
++      }),
++    ).pipe(Effect.provide(layer)),
++);
++
+ it.effect("a tab the desktop does not draw is marked headless, so the desktop streams it", () =>
+   Effect.scoped(
+     Effect.gen(function* () {
+@@ -3498,7 +3517,10 @@ it.effect("a stalled desktop viewer still gets its size, control and reconnect",
+       expect(compacted.at(-1)).toEqual({ _tag: "viewport", width: 1000, height: 600 });
+       // The desktop takes the page back; a resize after it cannot bury the reconnect.
+       acked = stallViewer(viewer);
+-      desktopDetaches.emit("detach", { threadId: scope.thread.threadId, tabId });
++      desktopDetaches.emit("change", {
++        state: "detached",
++        key: { threadId: scope.thread.threadId, tabId },
++      });
+       yield* Effect.promise(() => desktopReleased.promise);
+       yield* resize(1000, 600);
+       expect(yield* Queue.takeAll(viewer.output)).toEqual([{ _tag: "reconnect" }]);
 diff --git a/apps/server/src/preview/ServerBrowser.ts b/apps/server/src/preview/ServerBrowser.ts
 index 033aca886e68720bc0ad5a67e51d3d2c5de6d883..e3f13f43c825fd332ef787d0c2866ee577f7cdc0 100644
 --- a/apps/server/src/preview/ServerBrowser.ts
@@ -1817,6 +2516,113 @@ index 789915fa4b19353a0a67ba44c59f1223e9a955af..fd16c6e3d424f75149cab0688bc66705
  const exitedWithError = (result: ProcessRunner.ProcessRunOutput): boolean =>
    result.code !== null && result.code !== 0;
  
+diff --git a/apps/web/src/browser/ElectronBrowserHost.browser.test.tsx b/apps/web/src/browser/ElectronBrowserHost.browser.test.tsx
+index d56125429042784b21965f1bf313ef28c7a48ad6..24f973d2a95fcd6e6f2f8a9a6180eb24e27b4af2 100644
+--- a/apps/web/src/browser/ElectronBrowserHost.browser.test.tsx
++++ b/apps/web/src/browser/ElectronBrowserHost.browser.test.tsx
+@@ -43,6 +43,8 @@ vi.mock(import("~/components/preview/previewBridge"), async (original) => ({
+     closeTab: mocks.closeTab,
+     registerWebview: mocks.registerWebview,
+     getPreviewConfig: mocks.getPreviewConfig,
++    setShown: vi.fn(),
++    setCaptureDrawn: vi.fn(),
+     onStateChange: () => () => {},
+   } as never,
+ }));
+@@ -57,7 +59,13 @@ import {
+   ensureClientSettingsHydrated,
+ } from "~/hooks/useSettings";
+ import { reconcilePreviewServerSessions, resetPreviewStateForTests } from "~/previewStateStore";
+-import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
++import { environmentCatalog } from "~/connection/catalog";
++import {
++  BearerConnectionTarget,
++  BearerConnectionProfile,
++} from "@t3tools/client-runtime/connection";
++import * as Option from "effect/Option";
++import { appAtomRegistry, AppAtomRegistryProvider } from "~/rpc/atomRegistry";
+ import { ElectronBrowserHost } from "./ElectronBrowserHost";
+ 
+ const threadRef = scopeThreadRef(
+@@ -115,6 +123,78 @@ async function renderHost() {
+ }
+ 
+ describe("ElectronBrowserHost", () => {
++  it("hosts only reachable WSL server tabs and binds automation to the running distro", async () => {
++    using _state = setup();
++    const { environmentId, threadId } = threadRef;
++    const wsl = { backendId: "wsl:default", runningDistro: "Ubuntu" };
++    const httpBaseUrl = "http://127.0.0.1:3774/";
++    const wsBaseUrl = "ws://127.0.0.1:3774/";
++    const target = { environmentId, connectionId: "local:wsl:default", label: "WSL" };
++    const canHostWslTab = vi.fn<DesktopPreviewBridge["canHostWslTab"]>(
++      async ({ port }) => port === 5173,
++    );
++    vi.stubGlobal("desktopBridge", {
++      getClientPlatform: () => "win32",
++      getWindowZoomFactor: () => 1,
++      getLocalEnvironmentBootstraps: () => [
++        {
++          id: wsl.backendId,
++          runningDistro: wsl.runningDistro,
++          label: "WSL",
++          httpBaseUrl,
++          wsBaseUrl,
++        },
++      ],
++      preview: {
++        canHostWslTab,
++        setShown: vi.fn(),
++        setCaptureDrawn: vi.fn(),
++        setColorScheme: vi.fn(),
++        setZoomFactor: vi.fn(),
++      },
++    });
++    try {
++      appAtomRegistry.ensureNode(environmentCatalog.catalogValueAtom).setInitialValue({
++        isReady: true,
++        entries: new Map([
++          [
++            environmentId,
++            {
++              target: new BearerConnectionTarget(target),
++              profile: Option.some(
++                new BearerConnectionProfile({ ...target, httpBaseUrl, wsBaseUrl }),
++              ),
++              enabled: true,
++            },
++          ],
++        ]),
++      });
++      reconcilePreviewServerSessions(threadRef, {
++        sessions: [5173, 5174, 5175].map((port) => ({
++          ...snapshot("tab_" + port, "2026-01-01T00:00:01.000Z"),
++          runtime: "server",
++          headless: port === 5175,
++          navStatus: { _tag: "Loading", url: "http://localhost:" + port + "/", title: "" },
++        })),
++        serverEpoch: "wsl-a",
++        revision: 1,
++      });
++      await using screen = await renderHost();
++      expect(canHostWslTab.mock.calls.map(([input]) => input.port).toSorted()).toEqual([
++        5173, 5174,
++      ]);
++      expect(mocks.createTab.mock.calls.map(([, defaults]) => defaults?.serverTab)).toEqual([
++        { threadId, tabId: "tab_5173", wsl },
++      ]);
++      expect(screen.container.querySelector("webview")?.getAttribute("src")).toBe(
++        "http://localhost:5173/",
++      );
++    } finally {
++      vi.unstubAllGlobals();
++      appAtomRegistry.reset();
++    }
++  });
++
+   it("never moves a tab's webview when the server reorders tabs by last update", async () => {
+     using _state = setup();
+     reconcilePreviewServerSessions(threadRef, {
 diff --git a/apps/web/src/browser/ElectronBrowserHost.tsx b/apps/web/src/browser/ElectronBrowserHost.tsx
 index bc1a64f00efea5681ceb43b57de25c4207439686..8e0cd30a10552e64f608306bc3a17a0c2670522e 100644
 --- a/apps/web/src/browser/ElectronBrowserHost.tsx
@@ -2246,6 +3052,22 @@ index a88fee1d34b75fd1f319f497911c0e1b7358bd49..42416d36cbd17b9a22c79cec3a3bf1b9
    useOpenFavoriteEditorShortcut({
      enabled: showOpenInPicker && !backgroundThread,
      environmentId: openInEnvironmentId,
+diff --git a/apps/web/src/components/CommandPalette.composition.browser.test.tsx b/apps/web/src/components/CommandPalette.composition.browser.test.tsx
+index 96e050cc363f652c45c94b9aed1a996c6aeafc95..00848b12672c5bf04d38ad05f555d561ad609f6b 100644
+--- a/apps/web/src/components/CommandPalette.composition.browser.test.tsx
++++ b/apps/web/src/components/CommandPalette.composition.browser.test.tsx
+@@ -83,7 +83,10 @@ vi.mock("../hooks/useHandleNewThread", () => ({
+   useNewThreadHandler: () => async () => undefined,
+ }));
+ vi.mock("../hooks/useOpenPanelPullRequestUrl", () => ({ useOpenPanelPullRequestUrl: () => null }));
+-vi.mock("../connection/useDesktopLocalBootstraps", () => ({ useDesktopLocalBootstraps: () => [] }));
++vi.mock(import("../connection/desktopWslTarget"), async (original) => ({
++  ...(await original()),
++  useDesktopWslTarget: () => null,
++}));
+ vi.mock("../state/use-atom-command", () => ({
+   // The add-project destination step starts a clone and follows its project id.
+   useAtomCommand: (command: unknown) =>
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
 index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a60f0f73e 100644
 --- a/apps/web/src/components/CommandPalette.tsx
@@ -2707,6 +3529,21 @@ index 3621ac39bfd176a7147855356890cd099e1127ed..3f8dabbfd0308cf92f39bc30bafa72bc
        if (clicked === "copy-relative" || clicked === "copy-full") {
          handleCopy(
            () =>
+diff --git a/apps/web/src/components/chat/OpenInPicker.browser.test.tsx b/apps/web/src/components/chat/OpenInPicker.browser.test.tsx
+index 4317e9fe72d2b38ed816c6f76c3f931120d78f52..157fd7e976f2e27355cfde41b7f0aaf4a85817d6 100644
+--- a/apps/web/src/components/chat/OpenInPicker.browser.test.tsx
++++ b/apps/web/src/components/chat/OpenInPicker.browser.test.tsx
+@@ -46,8 +46,8 @@ vi.mock(import("../../editorPreferences"), async (importOriginal) => {
+   const actual = await importOriginal();
+   return {
+     ...actual,
+-    usePreferredEditor: (available: readonly EditorId[]) => {
+-      const [preferred, setPreferred] = actual.usePreferredEditor(available);
++    usePreferredEditor: (available: readonly EditorId[], environmentId: EnvironmentId | null) => {
++      const [preferred, setPreferred] = actual.usePreferredEditor(available, environmentId);
+       const recordPreferred: typeof setPreferred = (editor) => {
+         state.setPreferred(editor);
+         setPreferred(editor);
 diff --git a/apps/web/src/components/chat/OpenInPicker.logic.ts b/apps/web/src/components/chat/OpenInPicker.logic.ts
 index 8e49592e05866e92bf1112db1f619489b7e65d5e..d59f8a59ef66dd26847d08aaab5cc94020f11abf 100644
 --- a/apps/web/src/components/chat/OpenInPicker.logic.ts
@@ -3340,6 +4177,53 @@ index 75c6904731ee6318f7042a9f58c35e5a3d944652..63a09c3a93d79dcfd422692e34dd6569
 -export function useDesktopLocalBootstraps(): ReadonlyArray<DesktopEnvironmentBootstrap> {
 -  return useAtomValue(desktopLocalBootstrapsAtom);
 -}
+diff --git a/apps/web/src/desktopAppActivation.test.ts b/apps/web/src/desktopAppActivation.test.ts
+index afed0dbc94298066fe50b1a231338cca0836aa8b..2e20bb5b87f04aa18d521b7996b9395c85fd8b96 100644
+--- a/apps/web/src/desktopAppActivation.test.ts
++++ b/apps/web/src/desktopAppActivation.test.ts
+@@ -23,6 +23,7 @@ function dependencies(
+ ): DesktopAppActivationDependencies {
+   return {
+     getTarget: () => ({ environmentId, platform: "linux" }),
++    resolveWslWorkspace: async () => null,
+     findProject: () => ({
+       id: existingProjectId,
+       environmentId,
+@@ -36,6 +37,34 @@ function dependencies(
+ }
+ 
+ describe("desktop app activation", () => {
++  it("routes dropped WSL folders before looking up or creating the project", async () => {
++    const wsl = EnvironmentId.make("ubuntu");
++    const unc = {
++      ...request,
++      workspaceRoot: "\\\\wsl$\\Ubuntu\\home\\me\\repo",
++      platform: "win32",
++    } as const;
++    const deps = dependencies({
++      getTarget: (id) =>
++        id === wsl
++          ? { environmentId: wsl, platform: "linux" }
++          : { environmentId, platform: "windows" },
++      findProject: () => null,
++    });
++    expect(await handleDesktopAppActivationRequest(unc, deps)).toMatchObject({ ok: false });
++    expect(deps.createProject).not.toHaveBeenCalled();
++    const result = await handleDesktopAppActivationRequest(unc, {
++      ...deps,
++      resolveWslWorkspace: async () => ({ environmentId: wsl, linuxPath: "/home/me/repo" }),
++    });
++    expect(result.ok).toBe(true);
++    expect(deps.createProject).toHaveBeenCalledWith(wsl, "/home/me/repo");
++    expect(deps.openThread).toHaveBeenCalledWith({
++      environmentId: wsl,
++      projectId: createdProjectId,
++    });
++  });
++
+   it("waits for a created project before it opens the thread", async () => {
+     const order: string[] = [];
+     const deps = dependencies({
 diff --git a/apps/web/src/desktopAppActivation.ts b/apps/web/src/desktopAppActivation.ts
 index dbb34dd7e270edf75cec6e76c555ed68f5dcf8db..b525e833adcdb2c75cdd62eed549dda40839a4fd 100644
 --- a/apps/web/src/desktopAppActivation.ts
@@ -3410,6 +4294,31 @@ index dbb34dd7e270edf75cec6e76c555ed68f5dcf8db..b525e833adcdb2c75cdd62eed549dda4
        await dependencies.waitForProject({ environmentId: target.environmentId, projectId });
      } catch (error) {
        return failure(
+diff --git a/apps/web/src/editorPreferences.test.ts b/apps/web/src/editorPreferences.test.ts
+index 74a421f3fbdf5b153703467ad72a9aca1eaa526b..0a04215662e3fd9e3626e4729ea2fe2dec3ab7ea 100644
+--- a/apps/web/src/editorPreferences.test.ts
++++ b/apps/web/src/editorPreferences.test.ts
+@@ -78,6 +78,20 @@ it("keeps a numeric colon suffix in an exact plain path", async () => {
+   });
+ });
+ 
++it("keeps a Windows editor choice when the WSL environment has to fall back", async () => {
++  state.allowed.add(primary);
++  state.allowed.add(secondary);
++  state.getPreference.mockImplementation((key: string) =>
++    key === "t3code:last-editor:primary" ? "vscode" : null,
++  );
++
++  const openWsl = useOpenInPreferredEditor(secondary, ["zed"]);
++  expect(await openWsl("/home/user/project")).toMatchObject({ _tag: "Success", value: "zed" });
++  const openWindows = useOpenInPreferredEditor(primary, ["cursor", "vscode"]);
++  expect(await openWindows("C:/project")).toMatchObject({ _tag: "Success", value: "vscode" });
++  expect(state.setPreference).not.toHaveBeenCalled();
++});
++
+ it("opens a saved Devin preference", async () => {
+   state.allowed.add(secondary);
+   state.getPreference.mockReturnValue("devin");
 diff --git a/apps/web/src/editorPreferences.ts b/apps/web/src/editorPreferences.ts
 index 55db9d23285d0baebb67ea40e00352300d423624..4ad79b1fabaa9167349888981fd62b25f39fde24 100644
 --- a/apps/web/src/editorPreferences.ts
@@ -3488,6 +4397,21 @@ index 55db9d23285d0baebb67ea40e00352300d423624..4ad79b1fabaa9167349888981fd62b25
      if (!editor) {
        return AsyncResult.failure(
          Cause.fail(
+diff --git a/apps/web/src/fileContextMenu.test.ts b/apps/web/src/fileContextMenu.test.ts
+index fb833db55849900f253fce14e68df4081f88805c..d8bf5768dbfcf5ee0e67551ccb13d7e1f73435c7 100644
+--- a/apps/web/src/fileContextMenu.test.ts
++++ b/apps/web/src/fileContextMenu.test.ts
+@@ -26,6 +26,10 @@ vi.mock(import("./state/session"), async (original) => ({
+   ...(await original()),
+   useEnvironmentScope: () => true,
+ }));
++vi.mock(import("./connection/desktopWslTarget"), async (original) => ({
++  ...(await original()),
++  useDesktopWslTarget: () => null,
++}));
+ vi.mock("./editorMenuIcons", () => ({ useEditorMenuIcons: () => new Map() }));
+ vi.mock("./state/use-atom-command", () => ({ useAtomCommand: () => state.openInEditor }));
+ vi.mock(import("./remoteOpen"), async (original) => ({
 diff --git a/apps/web/src/fileContextMenu.ts b/apps/web/src/fileContextMenu.ts
 index cbebbd40afcaf1d90a88f99f5d682e2d6fd49aba..8becec0f48d80fee403e7804710011cf970c94bc 100644
 --- a/apps/web/src/fileContextMenu.ts
@@ -3721,6 +4645,19 @@ index da22dcc0b2a8b672cf696963eaf0bd0fd18009d8..9fd8d7d04a5ffbc8bcc11fa3bceebc37
        findProject: (environmentId, workspaceRoot) =>
          findProjectByPath(
            readProjects().filter((project) => project.environmentId === environmentId),
+diff --git a/apps/web/src/hooks/useThreadActionMenu.test.ts b/apps/web/src/hooks/useThreadActionMenu.test.ts
+index d5d6d2fc534eada70eb5649c5419212005b14f56..aa0b3f0fd7c9ea927d8457b16e2aa6261f2bfe73 100644
+--- a/apps/web/src/hooks/useThreadActionMenu.test.ts
++++ b/apps/web/src/hooks/useThreadActionMenu.test.ts
+@@ -48,6 +48,8 @@ vi.mock("react", () => ({
+   useCallback: (callback: unknown) => callback,
+   useMemo: (factory: () => unknown) => factory(),
+ }));
++vi.mock("../connection/desktopWslTarget", () => ({ readDesktopWslTarget: () => null }));
++vi.mock("../connection/desktopWslPaths", () => ({ copyWslPath: vi.fn() }));
+ vi.mock("../threadPopoutActions", () => ({ popOutThread: vi.fn() }));
+ vi.mock("@tanstack/react-router", () => ({
+   useRouter: () => ({ navigate: async () => recordEffect("project-settings") }),
 diff --git a/apps/web/src/hooks/useThreadActionMenu.ts b/apps/web/src/hooks/useThreadActionMenu.ts
 index c7766b8ef6f039fc5dea1723d29fb563808f8bf1..b86ec5240109dcbb77b4a3ac4d26bb369f154dad 100644
 --- a/apps/web/src/hooks/useThreadActionMenu.ts
@@ -4002,6 +4939,90 @@ index 0000000000000000000000000000000000000000..ac3c7fe942c926f11c41f2202f3e0a15
 +    }).pipe(Atom.withLabel(`editor-config:${id}`)),
 +  );
 +}
+diff --git a/apps/web/src/state/server.test.ts b/apps/web/src/state/server.test.ts
+index 54dac8d4efc7d55c6b016f4dafd3931c2b4953ed..20db3e51fccd18f66891cb7d927fbdae8d11f8ce 100644
+--- a/apps/web/src/state/server.test.ts
++++ b/apps/web/src/state/server.test.ts
+@@ -1,4 +1,5 @@
+ import {
++  BearerConnectionProfile,
+   BearerConnectionTarget,
+   PrimaryConnectionTarget,
+   RelayConnectionTarget,
+@@ -11,6 +12,7 @@ import {
+   compileResolvedKeybindingsConfig,
+   extractKeybindingOverrides,
+ } from "@t3tools/shared/keybindings";
++import * as Option from "effect/Option";
+ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+ 
+@@ -18,7 +20,10 @@ import {
+   shouldSubscribeEnvironmentThemes,
+   WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
+ } from "../connection/runtime";
++import { environmentCatalog } from "../connection/catalog";
++import { desktopLocalBootstrapsAtom } from "../connection/useDesktopLocalBootstraps";
+ import { resolveShortcutCommand } from "../keybindings";
++import { desktopEditorsAtom, withDesktopEditors } from "./desktopEditors";
+ import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
+ import {
+   createProviderLastCheckedAtAtom,
+@@ -299,6 +304,54 @@ describe("createShortcutKeybindingsAtom", () => {
+   });
+ });
+ 
++it("adds Windows editors only to the desktop-managed WSL backend, even when a saved connection shares its URL", () => {
++  const httpBaseUrl = "http://127.0.0.1:3774/";
++  const wsBaseUrl = "ws://127.0.0.1:3774/";
++  const entry = (environmentId: EnvironmentId, connectionId: string) => {
++    const target = { environmentId, connectionId, label: "WSL" };
++    return {
++      target: new BearerConnectionTarget(target),
++      profile: Option.some(new BearerConnectionProfile({ ...target, httpBaseUrl, wsBaseUrl })),
++      enabled: true,
++    };
++  };
++  const registry = AtomRegistry.make({
++    initialValues: [
++      [
++        environmentCatalog.catalogValueAtom,
++        {
++          isReady: true,
++          entries: new Map([
++            [A, entry(A, "local:wsl:default")],
++            [B, entry(B, "saved")],
++          ]),
++        },
++      ],
++      [
++        desktopLocalBootstrapsAtom,
++        [{ id: "wsl:default", label: "WSL", runningDistro: "Ubuntu", httpBaseUrl, wsBaseUrl }],
++      ],
++      [desktopEditorsAtom, ["vscode", "vscode-insiders", "webstorm"]],
++    ],
++  });
++  registries.push(registry);
++  const linux: ServerConfig = { ...config([]), availableEditors: ["zed"] };
++  const effective = withDesktopEditors(() => Atom.make(linux));
++  vi.stubGlobal("window", {
++    desktopBridge: { getClientPlatform: () => "win32", openWslEditor: vi.fn() },
++  });
++  try {
++    expect(registry.get(effective(A))).toMatchObject({
++      availableEditors: ["zed", "vscode", "vscode-insiders", "file-manager"],
++      shellRevealInFileManager: true,
++      shellRevealInFileManagerKind: "file-explorer",
++    });
++    expect(registry.get(effective(B))).toBe(linux);
++  } finally {
++    vi.unstubAllGlobals();
++  }
++});
++
+ it("clears relay tracing permission when the primary session ends", () => {
+   const allowed = config([], true);
+   const sessionConfig = Atom.make<ServerConfig | null>(allowed);
 diff --git a/apps/web/src/state/server.ts b/apps/web/src/state/server.ts
 index 5761c1ab637d1f78a21ac23f9cd47876d39f0b8d..b824c3cf7412902d2a863761874cbdd501514c8f 100644
 --- a/apps/web/src/state/server.ts
@@ -4109,6 +5130,130 @@ index 772ef43f694167704c31f03d0cd86ff98e92aade..7ba0a7dc729b2766ee3419aa1e46a1e6
          if (!started) throw new Error(m(msg("The file is unavailable on this computer.")));
        })().catch((error: unknown) => {
          if (released) return;
+diff --git a/apps/web/src/wslPaths.test.ts b/apps/web/src/wslPaths.test.ts
+index 9e17ff7405f50a751db10e74169ce4905bb844ae..874ed59c60e7262877207806c9c6e520424ba8f3 100644
+--- a/apps/web/src/wslPaths.test.ts
++++ b/apps/web/src/wslPaths.test.ts
+@@ -1,11 +1,6 @@
+ import { describe, expect, it } from "vite-plus/test";
+ 
+-import {
+-  applyWslEnvironmentConfiguration,
+-  parseWslUncPath,
+-  resolveProjectPickerTarget,
+-  resolveWslProjectSelection,
+-} from "./wslPaths";
++import { parseWslUncPath, resolveWslProjectSelection } from "./wslPaths";
+ 
+ describe("parseWslUncPath", () => {
+   it("parses wsl.localhost UNC paths into distro and POSIX path", () => {
+@@ -24,8 +19,8 @@ describe("resolveWslProjectSelection", () => {
+   it("routes a UNC path to the matching WSL backend", () => {
+     expect(
+       resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", [
+-        { environmentId: "env-debian", backendId: "wsl:Debian", runningDistro: null },
+-        { environmentId: "env-ubuntu", backendId: "wsl:Ubuntu", runningDistro: null },
++        { environmentId: "env-debian", backendId: "wsl:Debian", runningDistro: "Debian" },
++        { environmentId: "env-ubuntu", backendId: "wsl:Ubuntu", runningDistro: "Ubuntu" },
+       ]),
+     ).toEqual({
+       distro: "Ubuntu",
+@@ -50,84 +45,18 @@ describe("resolveWslProjectSelection", () => {
+       resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", candidates),
+     ).toBeNull();
+   });
+-});
+-
+-describe("applyWslEnvironmentConfiguration", () => {
+-  const ubuntuConfiguration = {
+-    enabled: true,
+-    wslOnly: false,
+-    distro: null,
+-    distros: [
+-      { name: "Debian", isDefault: false },
+-      { name: "Ubuntu", isDefault: true },
+-    ],
+-  };
+-
+-  it("uses the live primary distro for a default-tracking WSL-only primary", () => {
+-    const candidates = applyWslEnvironmentConfiguration(
+-      [],
+-      "env-primary",
+-      {
+-        ...ubuntuConfiguration,
+-        wslOnly: true,
+-        distros: [],
+-      },
+-      "Ubuntu",
+-    );
+-
+-    expect(candidates).toEqual([
+-      { environmentId: "env-primary", backendId: "wsl:default", runningDistro: "Ubuntu" },
+-    ]);
+-    expect(
+-      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", candidates),
+-    ).toEqual({
+-      distro: "Ubuntu",
+-      environmentId: "env-primary",
+-      linuxPath: "/home/theo/repo",
+-    });
+-  });
+-});
+-
+-describe("resolveProjectPickerTarget", () => {
+-  const ubuntuConfiguration = {
+-    enabled: true,
+-    wslOnly: true,
+-    distro: "Ubuntu-22.04",
+-    distros: [
+-      { name: "Debian", isDefault: true },
+-      { name: "Ubuntu-22.04", isDefault: false },
+-    ],
+-  };
+-
+-  it("routes a WSL-only primary picker to its configured distro", () => {
+-    expect(
+-      resolveProjectPickerTarget({
+-        browseEnvironmentId: "env-primary",
+-        primaryEnvironmentId: "env-primary",
+-        desktopInstanceId: null,
+-        wslConfiguration: ubuntuConfiguration,
+-      }),
+-    ).toBe("wsl:Ubuntu-22.04");
+-  });
+-
+-  it("preserves combo-mode routing for primary and WSL backends", () => {
+-    const comboConfiguration = { ...ubuntuConfiguration, wslOnly: false };
+ 
++  it("only routes to a running local distro, including a WSL-only primary", () => {
++    const unc = "\\\\wsl.localhost\\Ubuntu\\home\\me\\repo";
++    const inactive = { environmentId: "stopped", backendId: "wsl:Ubuntu", runningDistro: null };
++    const remote = { environmentId: "remote", backendId: "ssh:Ubuntu", runningDistro: "Ubuntu" };
++    expect(resolveWslProjectSelection(unc, [inactive, remote])).toBeNull();
+     expect(
+-      resolveProjectPickerTarget({
+-        browseEnvironmentId: "env-primary",
+-        primaryEnvironmentId: "env-primary",
+-        desktopInstanceId: null,
+-        wslConfiguration: comboConfiguration,
+-      }),
+-    ).toBeNull();
+-    expect(
+-      resolveProjectPickerTarget({
+-        browseEnvironmentId: "env-wsl",
+-        primaryEnvironmentId: "env-primary",
+-        desktopInstanceId: "wsl:Ubuntu-22.04",
+-        wslConfiguration: comboConfiguration,
+-      }),
+-    ).toBe("wsl:Ubuntu-22.04");
++      resolveWslProjectSelection(unc, [
++        inactive,
++        remote,
++        { environmentId: "linux", backendId: "primary", runningDistro: "ubuntu" },
++      ]),
++    ).toEqual({ environmentId: "linux", distro: "Ubuntu", linuxPath: "/home/me/repo" });
+   });
+ });
 diff --git a/apps/web/src/wslPaths.ts b/apps/web/src/wslPaths.ts
 index d50fc8f4057c68c8253ccf1c3a90a88fa8f4e92b..eb9fe8023532cfb675395b6036067dd4b8368b20 100644
 --- a/apps/web/src/wslPaths.ts
@@ -4253,6 +5398,25 @@ index d50fc8f4057c68c8253ccf1c3a90a88fa8f4e92b..eb9fe8023532cfb675395b6036067dd4
 -  return candidates;
 +  return exact ? { ...parsed, environmentId: exact.environmentId } : null;
  }
+diff --git a/docs/user/install.md b/docs/user/install.md
+index 762a2cad412c03175601ef64e8f2c55f86d235e3..a5786152b81e0a2b0eb07746386f47f19e57dfa1 100644
+--- a/docs/user/install.md
++++ b/docs/user/install.md
+@@ -69,7 +69,13 @@ The desktop app bundles `t3` and sets it up on first launch (manage anytime unde
+ 
+ ### Windows Subsystem for Linux
+ 
+-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T3 Code manages its own server runtime inside WSL automatically.
++On Windows, choose your distribution in **Settings → Sharing & access**. You can use Windows and WSL side by side or use only WSL. Install provider CLIs inside the distribution. G Code manages the server runtime there.
++
++For a WSL project, choose **Open in** to use Windows File Explorer or an installed editor. Install the WSL extension in VS Code or VS Code Insiders to open the project in the running distribution. Each environment remembers your preferred editor.
++
++Drag a WSL folder from File Explorer into the sidebar or paste its path when adding a project. The distribution in the path must match the one running in G Code. Use **Copy Windows path** for Windows applications and **Copy Linux path** for your WSL terminal.
++
++The integrated browser checks Windows access when you or an agent opens a WSL development server. It can use a shared localhost port or the preview tunnel. If the Windows port belongs to another application or the desktop cannot take the tab, the browser runs in WSL.
+ 
+ ## Mobile app
+ 
 diff --git a/packages/client-runtime/src/state/shellCommands.ts b/packages/client-runtime/src/state/shellCommands.ts
 index f1f456ef1b6a2db7966e0b58766a16f57e0e85b4..6bf8b7db77400f95c12231c4c346b3df4412e8c8 100644
 --- a/packages/client-runtime/src/state/shellCommands.ts
