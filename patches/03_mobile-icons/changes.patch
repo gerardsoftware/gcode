@@ -1,9 +1,9 @@
 diff --git a/apps/server/package.json b/apps/server/package.json
-index ab1d6d26b70763a007a4321dbdd91f2087c5b761..61b131f33f28d6ed48d264414c1a500ce1a08ced 100644
+index 2be3751d43040fccad9f93e8026e10ac330077da..1c25c231855b5f262274b5320b617e84b1eceb24 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
-@@ -73,6 +73,8 @@
-     "node-pty": "^1.2.0-beta.15",
+@@ -74,6 +74,8 @@
+     "onnxruntime-node": "1.31.1",
      "playwright-core": "1.64.1",
      "proper-lockfile": "4.1.2",
 +    "react": "catalog:",
@@ -1525,10 +1525,10 @@ index 9d15f7b1026ee486f01b00cc476edffa75ffe6c4..68e1f7cd65ed2287a113f1f4c395f0c7
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index f7c2d251a395d81cf7a8976fbc20a3568098945b..bbc134905d9df81faffc2aaee3666c8b69505068 100644
+index 51c5c7b86637bd0b31d5fa39aea885aea41704dc..5a719c41dd43faff34a188e8c4345b432b13dec9 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -748,6 +748,10 @@
+@@ -752,6 +752,10 @@
        "types": "./src/threadFindBlockTags.ts",
        "import": "./src/threadFindBlockTags.ts"
      },
@@ -1539,7 +1539,7 @@ index f7c2d251a395d81cf7a8976fbc20a3568098945b..bbc134905d9df81faffc2aaee3666c8b
      "./assistantInsights": {
        "types": "./src/assistantInsights.ts",
        "import": "./src/assistantInsights.ts"
-@@ -773,6 +777,7 @@
+@@ -777,6 +781,7 @@
      "get-east-asian-width": "^1.6.0",
      "gt-i18n": "2.0.0-samsara.15",
      "hast-util-sanitize": "^5.0.2",
@@ -1580,7 +1580,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 8b062dfe36744f61acd435b86169b665625b5b4a..30fd4458f98e63ab7eef493b3ba04dea10597c83 100644
+index 277d687dc878a9d97e939057dee58efdef5470fb..56da4f410515bb65d8c0f1bc957ad862b5631aac 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -279,6 +279,9 @@ catalogs:
@@ -1593,7 +1593,7 @@ index 8b062dfe36744f61acd435b86169b665625b5b4a..30fd4458f98e63ab7eef493b3ba04dea
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1231,6 +1234,12 @@ importers:
+@@ -1234,6 +1237,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -1606,7 +1606,7 @@ index 8b062dfe36744f61acd435b86169b665625b5b4a..30fd4458f98e63ab7eef493b3ba04dea
        saxes:
          specifier: 6.0.0
          version: 6.0.0
-@@ -1521,7 +1530,7 @@ importers:
+@@ -1524,7 +1533,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -1615,7 +1615,7 @@ index 8b062dfe36744f61acd435b86169b665625b5b4a..30fd4458f98e63ab7eef493b3ba04dea
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2437,6 +2446,9 @@ importers:
+@@ -2440,6 +2449,9 @@ importers:
        hast-util-sanitize:
          specifier: ^5.0.2
          version: 5.0.2
@@ -1626,10 +1626,10 @@ index 8b062dfe36744f61acd435b86169b665625b5b4a..30fd4458f98e63ab7eef493b3ba04dea
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 0728afb3d1641538377df54cea585d2fe30c069a..4164f29945d0d4255743b2c87e58c8e993126c0e 100644
+index b533303c526b89bd87596a70d53bf22be64ae8e7..c6bd3e44ff7e058fa2d134f8325abf22051a07ab 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -79,6 +79,7 @@ catalog:
+@@ -81,6 +81,7 @@ catalog:
    jose: 6.2.2
    jsonc-parser: 3.3.1
    lightningcss: 1.33.0
@@ -1667,10 +1667,10 @@ index b1ac5dd022adece316608c7fa898c1903c2eec58..85bf92a49f2c30007da19ca55951e669
    return [...specifiers].sort();
  }
 diff --git a/scripts/lib/cli-external-packages.test.ts b/scripts/lib/cli-external-packages.test.ts
-index ca64493a115ea5dcd82d05ac65b7fe41461dac6d..fe25b76cadf5e1f296d814c00f8b676092ae6952 100644
+index f8b10fed3b986535c740a23e8d55828cc1b690c6..47e0914d4c64b765479bc9f53c5764a39c554eeb 100644
 --- a/scripts/lib/cli-external-packages.test.ts
 +++ b/scripts/lib/cli-external-packages.test.ts
-@@ -199,4 +199,11 @@ describe("findEsmImportsOfExternalPackages", () => {
+@@ -206,4 +206,11 @@ describe("findEsmImportsOfExternalPackages", () => {
        "node-pty",
      ]);
    });
