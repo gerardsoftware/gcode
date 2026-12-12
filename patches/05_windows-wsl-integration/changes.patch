@@ -1,3 +1,335 @@
+diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
+index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea65fae53d3 100644
+--- a/apps/desktop/src/backend/DesktopBackendConfiguration.ts
++++ b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
+@@ -124,6 +124,12 @@ const WSL_FORWARDED_ENV_NAMES = [
+ ] as const;
+ 
+ const WSL_SERVER_SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
++// wsl.exe carries only standard streams. Split the first line from browser traffic,
++// restore the server's usual descriptors and keep all application logs on stderr.
++const WSL_BACKEND_LAUNCHER = `IFS= read -r envelope || exit 70
++exec "$@" 6<&0 7>&1 </dev/null 1>&2 3<<BOOTSTRAP
++$envelope
++BOOTSTRAP`;
+ 
+ const nodeBinDirOf = (nodePath: string): string => {
+   const lastSlash = nodePath.lastIndexOf("/");
+@@ -496,7 +502,6 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
+   } as const;
+ });
+ 
+-// In WSL2 mirrored mode, eth0 matches a host IP; use loopback for the renderer.
+ const isLocalHostIpv4 = (ip: string): boolean => {
+   const interfaces = NodeOS.networkInterfaces();
+   for (const list of Object.values(interfaces)) {
+@@ -629,6 +634,8 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+     desktopBootstrapToken: input.bootstrapToken,
+     desktopBootstrapSecret: input.bootstrapSecret,
+     desktopReadinessSecret: input.readiness.secret,
++    desktopBrowserFd: 6,
++    desktopBrowserControlFd: 7,
+     // PortSchema rejects 0 even when Tailscale Serve is disabled.
+     tailscaleServeEnabled: false,
+     tailscaleServePort: 443,
+@@ -674,14 +681,10 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+   const runningDistro = preflight._tag === "Ready" ? preflight.runningDistro : null;
+   const distroForConfig = runningDistro ?? input.distro;
+ 
+-  const distroIp = yield* wslEnvironment.getDistroIp(distroForConfig);
+-  const usesSharedNetworkStack = Option.match(distroIp, {
+-    onNone: () => false,
+-    onSome: (ip) => isLocalHostIpv4(ip),
+-  });
+-  const rendererHost = usesSharedNetworkStack
+-    ? "127.0.0.1"
+-    : Option.getOrElse(distroIp, () => "127.0.0.1");
++  const { mode, ip } = yield* wslEnvironment.getNetwork(distroForConfig);
++  // VirtioProxy and older WSL releases without wslinfo can also share a Windows address.
++  const shared = mode === "mirrored" || (ip !== null && isLocalHostIpv4(ip));
++  const rendererHost = shared || ip === null ? "127.0.0.1" : ip;
+   const httpBaseUrl = new URL(`http://${rendererHost}:${input.port}`);
+ 
+   const distroArgs = distroForConfig ? ["-d", distroForConfig] : [];
+@@ -718,7 +721,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+     bootstrap,
+     bootstrapDelivery: "stdin" as const,
+     httpBaseUrl,
+-    // wsl.exe carries no control channel, so the backend proves over HTTP that it is this launch.
++    // The WSL backend has no telemetry channel to signal readiness.
+     readinessProbe: input.readiness.probe,
+     ...(input.hostTailscaleServe === undefined
+       ? {}
+@@ -766,12 +769,16 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+       "--cd",
+       "~",
+       "--exec",
++      "/bin/sh",
++      "-c",
++      WSL_BACKEND_LAUNCHER,
++      "t3-wsl",
+       "env",
+       `PATH=${launchPath}`,
+       ...(preflight.t3Home === null ? [] : [`T3CODE_HOME=${preflight.t3Home}`]),
+       ...command,
+       "--bootstrap-fd",
+-      "0",
++      "3",
+       ...devUrlArgs,
+     ],
+     preflightFailure: Option.none(),
+diff --git a/apps/desktop/src/backend/DesktopBackendManager.ts b/apps/desktop/src/backend/DesktopBackendManager.ts
+index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d5d24a79f 100644
+--- a/apps/desktop/src/backend/DesktopBackendManager.ts
++++ b/apps/desktop/src/backend/DesktopBackendManager.ts
+@@ -104,6 +104,7 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
+     readonly tailscaleServePort: number;
+   };
+   readonly runningDistro?: string;
++  readonly wslRequiresTunnel?: boolean;
+   readonly wslRuntimeId?: string;
+   readonly wslT3Home?: string | null;
+ }
+@@ -231,7 +232,7 @@ interface RunBackendProcessOptions extends DesktopBackendStartConfig {
+   readonly trackProcess?: TrackBackendProcess;
+   readonly onStarted?: (pid: number) => Effect.Effect<void>;
+   readonly onExitObserved?: () => Effect.Effect<void>;
+-  readonly onReady?: (pid: number) => Effect.Effect<void>;
++  readonly onReady?: (pid: number, wslRequiresTunnel: boolean) => Effect.Effect<void>;
+   readonly onReadinessFailure?: (error: BackendReadinessTimeoutError) => Effect.Effect<void>;
+   readonly onOutput?: (
+     streamName: BackendProcessOutputStream,
+@@ -484,6 +485,9 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+   );
+   const onOutput = options.onOutput ?? (() => Effect.void);
+   const bootstrapStream = Stream.encodeText(Stream.make(`${bootstrapJson}\n`));
++  const browserViaStdio =
++    options.bootstrapDelivery === "stdin" &&
++    options.bootstrap.desktopBrowserControlFd !== undefined;
+   const additionalFds: Record<`fd${number}`, ChildProcess.AdditionalFdConfig> = {};
+   if (options.bootstrapDelivery === "fd3") {
+     additionalFds.fd3 = {
+@@ -518,12 +522,16 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+     cwd: options.cwd,
+     env: options.env,
+     extendEnv: options.extendEnv,
+-    stdin: options.bootstrapDelivery === "stdin" ? bootstrapStream : "ignore",
+-    stdout: options.captureOutput ? "pipe" : "inherit",
++    stdin:
++      browserViaStdio && options.desktopBrowserStream
++        ? Stream.concat(bootstrapStream, options.desktopBrowserStream)
++        : options.bootstrapDelivery === "stdin"
++          ? bootstrapStream
++          : "ignore",
++    stdout: browserViaStdio || options.captureOutput ? "pipe" : "inherit",
+     stderr: options.captureOutput ? "pipe" : "inherit",
+     killSignal: "SIGTERM",
+     forceKillAfter: DEFAULT_BACKEND_TERMINATE_GRACE,
+-    // wsl.exe drops extra file descriptors; deliver its bootstrap via stdin.
+     ...(options.bootstrapDelivery === "fd3" ? { additionalFds } : {}),
+   });
+ 
+@@ -591,16 +599,14 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+   ) {
+     const browserFd = options.bootstrap.desktopBrowserControlFd;
+     const handleCommand = options.onDesktopBrowserCommand;
+-    yield* handle.getOutputFd(browserFd).pipe(
++    const commands = browserViaStdio ? handle.stdout : handle.getOutputFd(browserFd);
++    yield* commands.pipe(
+       Stream.decodeText(),
+       Stream.splitLines,
+       Stream.filter((line) => line.length > 0),
+       Stream.runForEach(handleCommand),
+-      Effect.catchCause((cause) =>
+-        logBackendProcessWarning("desktop browser command stream stopped", {
+-          fd: browserFd,
+-          cause: Cause.pretty(cause),
+-        }),
++      Effect.catchCause(() =>
++        logBackendProcessWarning("desktop browser command stream stopped", { fd: browserFd }),
+       ),
+       Effect.forkScoped,
+     );
+@@ -614,14 +620,19 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+       pid: Number(handle.pid),
+     };
+     const onOutputFailure = options.onOutputFailure ?? (() => Effect.void);
++    // The WSL command pipe contains page data and must never enter logs or the startup error tail.
++    if (!browserViaStdio) {
++      outputFibers.push(
++        yield* drainBackendOutput(
++          outputContext,
++          "stdout",
++          handle.stdout,
++          onOutput,
++          onOutputFailure,
++        ).pipe(Effect.forkScoped),
++      );
++    }
+     outputFibers.push(
+-      yield* drainBackendOutput(
+-        outputContext,
+-        "stdout",
+-        handle.stdout,
+-        onOutput,
+-        onOutputFailure,
+-      ).pipe(Effect.forkScoped),
+       yield* drainBackendOutput(
+         outputContext,
+         "stderr",
+@@ -663,10 +674,25 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+               ),
+           }),
+         );
++  // A listener on the Windows port could be a different service. Only trust NAT forwarding
++  // if the same backend answers our launch challenge on both the distro IP and loopback.
++  const loopbackReady = (timeout: Duration.Duration) =>
++    waitForHttpReady({
++      ...readinessContext,
++      ...(options.readinessProbe === undefined ? {} : { readinessProbe: options.readinessProbe }),
++      httpBaseUrl: new URL(`http://127.0.0.1:${options.bootstrap.port}`),
++      timeout,
++    });
++  const requiresTunnel =
++    options.runningDistro && !LOOPBACK_HOSTNAMES.has(options.httpBaseUrl.hostname)
++      ? loopbackReady(Duration.millis(600)).pipe(Effect.isFailure)
++      : Effect.succeed(false);
++
+   // Cold WSL boots across /mnt/c can exceed one probe budget; retry while the backend is alive.
+   const probeReadiness = Effect.fn("desktop.backendProcess.probeReadiness")(() =>
+     awaitReady.pipe(
+-      Effect.flatMap(() => options.onReady?.(handle.pid) ?? Effect.void),
++      Effect.andThen(requiresTunnel),
++      Effect.flatMap((tunnel) => options.onReady?.(handle.pid, tunnel) ?? Effect.void),
+       Effect.as(true),
+       Effect.catchTags({
+         BackendReadinessTimeoutError: (error) =>
+@@ -683,22 +709,15 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+     hostServe === undefined || hostServeScope === undefined
+       ? Effect.void
+       : Effect.gen(function* () {
+-          const loopbackReady = waitForHttpReady({
+-            ...readinessContext,
+-            ...(options.readinessProbe === undefined
+-              ? {}
+-              : { readinessProbe: options.readinessProbe }),
+-            httpBaseUrl: new URL(`http://127.0.0.1:${options.bootstrap.port}`),
+-            timeout: Duration.seconds(10),
+-          });
++          const forwarded = loopbackReady(Duration.seconds(10));
+           // Tailscale Serve proxies to Windows loopback, which WSL can forward after the distro IP is ready.
+-          yield* loopbackReady.pipe(
++          yield* forwarded.pipe(
+             Effect.catchTags({
+               BackendReadinessTimeoutError: () =>
+                 logBackendProcessWarning(
+                   "WSL localhost forwarding is not yet reachable; waiting before enabling Tailscale HTTPS",
+                   { localPort: options.bootstrap.port, servePort: hostServe.tailscaleServePort },
+-                ).pipe(Effect.andThen(loopbackReady.pipe(Effect.retry({ while: () => true })))),
++                ).pipe(Effect.andThen(forwarded.pipe(Effect.retry({ while: () => true })))),
+             }),
+           );
+           yield* manageTailscaleServe({
+@@ -1068,12 +1087,19 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
+             );
+           });
+ 
++          const browser =
++            config.value.runningDistro === undefined
++              ? desktopBrowserHost
++              : desktopBrowserHost.forWsl({
++                  backendId: spec.id,
++                  runningDistro: config.value.runningDistro,
++                });
+           const program = runBackendProcess({
+             ...config.value,
+             ...(spec.trackProcess === undefined ? {} : { trackProcess: spec.trackProcess }),
+             desktopTelemetryStream: desktopTelemetryPublisher.encoded,
+-            desktopBrowserStream: desktopBrowserHost.events,
+-            onDesktopBrowserCommand: desktopBrowserHost.handleCommandLine,
++            desktopBrowserStream: browser.events,
++            onDesktopBrowserCommand: browser.handleCommandLine,
+             onDesktopTelemetryControl: (message) =>
+               desktopTelemetryPublisher.handleControlForSource(spec.id, message),
+             onStarted: Effect.fn("desktop.backendInstance.onStarted")(function* (pid) {
+@@ -1094,40 +1120,45 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
+                 ...run,
+                 exitObserved: true,
+               })),
+-            onReady: Effect.fn("desktop.backendInstance.onReady")(function* (pid) {
+-              const isCurrentRun = yield* SubscriptionRef.modify(state, (latest) => {
+-                const activeRun = Option.getOrUndefined(latest.active);
+-                if (activeRun?.id !== runId) {
+-                  return [false, latest] as const;
+-                }
++            onReady: Effect.fn("desktop.backendInstance.onReady")(
++              function* (pid, wslRequiresTunnel) {
++                const isCurrentRun = yield* SubscriptionRef.modify(state, (latest) => {
++                  const activeRun = Option.getOrUndefined(latest.active);
++                  if (activeRun?.id !== runId) {
++                    return [false, latest] as const;
++                  }
+ 
+-                return [
+-                  true,
+-                  {
+-                    ...latest,
+-                    restartAttempt: 0,
+-                    ready: true,
+-                  },
+-                ] as const;
+-              });
+-              if (!isCurrentRun) {
+-                return;
+-              }
++                  return [
++                    true,
++                    {
++                      ...latest,
++                      restartAttempt: 0,
++                      ready: true,
++                      config: wslRequiresTunnel
++                        ? Option.some({ ...config.value, wslRequiresTunnel })
++                        : config,
++                    },
++                  ] as const;
++                });
++                if (!isCurrentRun) {
++                  return;
++                }
+ 
+-              yield* Ref.set(migrationProgress, null);
+-              yield* spec.onMigrationProgress?.(null) ?? Effect.void;
+-              yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
+-              if (
+-                config.value.runningDistro !== undefined &&
+-                config.value.wslRuntimeId !== undefined
+-              ) {
+-                yield* wslEnvironment.pruneRuntimes(
+-                  config.value.runningDistro,
+-                  config.value.wslRuntimeId,
+-                  config.value.wslT3Home ?? null,
+-                );
+-              }
+-            }),
++                yield* Ref.set(migrationProgress, null);
++                yield* spec.onMigrationProgress?.(null) ?? Effect.void;
++                yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
++                if (
++                  config.value.runningDistro !== undefined &&
++                  config.value.wslRuntimeId !== undefined
++                ) {
++                  yield* wslEnvironment.pruneRuntimes(
++                    config.value.runningDistro,
++                    config.value.wslRuntimeId,
++                    config.value.wslT3Home ?? null,
++                  );
++                }
++              },
++            ),
+             onReadinessFailure: Effect.fn("desktop.backendInstance.onReadinessFailure")(
+               function* (error) {
+                 if (
 diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 index b70247085150ca609597e3a3175004ca80b2a6e0..b15c8a6d427e4e2b7f252760f76033c2174af264 100644
 --- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
@@ -60,6 +392,56 @@ index a6834c1861549fd8449ecb08dc17429e3b4f8805..5b53ae4eb9558f0285a8d8237e818753
  export const PREVIEW_GET_CONFIG_CHANNEL = "desktop:preview-get-config";
  export const PREVIEW_IMPORT_SOURCES_CHANNEL = "desktop:preview-import-sources";
  export const PREVIEW_IMPORT_COOKIES_CHANNEL = "desktop:preview-import-cookies";
+diff --git a/apps/desktop/src/ipc/methods/preview.ts b/apps/desktop/src/ipc/methods/preview.ts
+index 8493170a88b03174fb6d20f8d11cfd0d08666049..b1f33c38fac733846e61750419296a8dfcb3a8b9 100644
+--- a/apps/desktop/src/ipc/methods/preview.ts
++++ b/apps/desktop/src/ipc/methods/preview.ts
+@@ -5,6 +5,7 @@ import {
+   DesktopPreviewPickElementInputSchema,
+   DesktopPreviewArtifactInputSchema,
+   DesktopPreviewConfigInputSchema,
++  DesktopWslPreviewInput,
+   DesktopPreviewFindInPageInputSchema,
+   DesktopPreviewNavigateInputSchema,
+   DesktopPreviewRecordingArtifactSchema,
+@@ -43,6 +44,8 @@ import * as NodeURL from "node:url";
+ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
+ import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+ import * as BrowserImport from "../../preview/BrowserImport/BrowserImport.ts";
++import { DesktopBrowserHost } from "../../preview/DesktopBrowserHost.ts";
++import { canHostWslTab } from "../../wsl/DesktopWslPreview.ts";
+ import * as LoopbackTunnel from "../../preview/LoopbackTunnel.ts";
+ import * as PreviewManager from "../../preview/Manager.ts";
+ import { normalizeCaptureFailure } from "../../preview/captureErrors.ts";
+@@ -354,6 +357,20 @@ const resolveClearPartitions = Effect.fn("desktop.ipc.preview.resolveClearPartit
+   return [yield* manager.getBrowserPartition(scope, persistent, namespace)];
+ });
+ 
++const checkWslTab = DesktopIpc.makeIpcMethod({
++  channel: IpcChannels.PREVIEW_CAN_HOST_WSL_TAB_CHANNEL,
++  payload: DesktopWslPreviewInput,
++  result: Schema.Boolean,
++  handler: Effect.fn("desktop.ipc.preview.checkWslTab")(function* (input) {
++    const allowed = yield* canHostWslTab(input);
++    if (!allowed) {
++      const { threadId, tabId, wsl } = input;
++      (yield* DesktopBrowserHost).decline({ threadId, tabId, wsl });
++    }
++    return allowed;
++  }),
++});
++
+ const getPreviewConfig = DesktopIpc.makeIpcMethod({
+   channel: IpcChannels.PREVIEW_GET_CONFIG_CHANNEL,
+   payload: DesktopPreviewConfigInputSchema,
+@@ -582,6 +599,7 @@ export const methods = [
+   clearCookies,
+   clearCache,
+   getPreviewConfig,
++  checkWslTab,
+   resolveTunnelAccess,
+   forwardPort,
+   stopPortForward,
 diff --git a/apps/desktop/src/ipc/methods/wslEditor.ts b/apps/desktop/src/ipc/methods/wslEditor.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..8ac83b1103077bfc26e9fcaeefcfd1ef94198894
@@ -208,6 +590,402 @@ index 672644af4b2b617a043b716f15605c83975613b9..0d799d8f49d2d36eec99c97fc1892586
      getPreviewConfig: (environmentId, profileId, tunnelLoopback) =>
        ipcRenderer.invoke(IpcChannels.PREVIEW_GET_CONFIG_CHANNEL, {
          environmentId,
+diff --git a/apps/desktop/src/preview/CdpRelay.ts b/apps/desktop/src/preview/CdpRelay.ts
+index bafcb3767b6d7ec7a152d0659306a997da07b3a4..733944f97933d549994c0d7be8438a6020940d0c 100644
+--- a/apps/desktop/src/preview/CdpRelay.ts
++++ b/apps/desktop/src/preview/CdpRelay.ts
+@@ -20,7 +20,7 @@ export interface CdpRelayTarget {
+   readonly url: () => string;
+   readonly title: () => string;
+   readonly userAgent: () => string;
+-  /** The desktop and its server share a disk; download paths need no translation. */
++  /** The host converts the server's directory into a path Electron can write. */
+   readonly setDownloadDirectory: (directory: string | null) => void;
+ }
+ 
+diff --git a/apps/desktop/src/preview/DesktopBrowserHost.ts b/apps/desktop/src/preview/DesktopBrowserHost.ts
+index 1211d78b0429504becefccd19d3c69da172cde19..7d814939657afce4e5f4e0817aa276df5805f102 100644
+--- a/apps/desktop/src/preview/DesktopBrowserHost.ts
++++ b/apps/desktop/src/preview/DesktopBrowserHost.ts
+@@ -4,6 +4,8 @@ import {
+   DesktopBrowserCommand,
+   DesktopBrowserEvent,
+   type DesktopBrowserEvent as DesktopBrowserEventType,
++  type DesktopPreviewTabDefaults,
++  type DesktopWslTarget,
+   type PreviewAutomationLoadError,
+ } from "@t3tools/contracts";
+ import * as Context from "effect/Context";
+@@ -16,6 +18,7 @@ import * as PubSub from "effect/PubSub";
+ import * as Schema from "effect/Schema";
+ import * as Stream from "effect/Stream";
+ 
++import { wslLinuxPathToUncPath } from "../wsl/wslPathParsing.ts";
+ import { createCdpRelayConnection, type CdpRelayConnection } from "./CdpRelay.ts";
+ import {
+   type FrameDetachWatch,
+@@ -53,10 +56,7 @@ const FIRST_PAGE_TIMEOUT = "5 seconds";
+ const DOWNLOAD_COPY_TIMEOUT = "30 seconds";
+ const ERR_ABORTED = -3;
+ 
+-export interface DesktopBrowserTabKey {
+-  readonly threadId: string;
+-  readonly tabId: string;
+-}
++export type DesktopBrowserTabKey = NonNullable<DesktopPreviewTabDefaults["serverTab"]>;
+ 
+ export interface DesktopBrowserTabDebugger {
+   readonly webContents: Electron.WebContents;
+@@ -69,7 +69,35 @@ export interface DesktopBrowserTabDebugger {
+   readonly flattenScreenshot?: (pngBase64: string) => string;
+ }
+ 
+-const keyOf = ({ threadId, tabId }: DesktopBrowserTabKey) => `${threadId}\u0000${tabId}`;
++// A default-distro change can reuse the same backend ID, including "primary" in WSL-only mode.
++const ownerOf = (wsl?: DesktopWslTarget) =>
++  wsl ? JSON.stringify([wsl.backendId, wsl.runningDistro]) : "";
++export const keyOf = ({ wsl, threadId, tabId }: DesktopBrowserTabKey) =>
++  `${ownerOf(wsl)}\u0000${threadId}\u0000${tabId}`;
++
++function desktopFilePath(wsl: DesktopWslTarget, path: unknown): string {
++  const unc = typeof path === "string" && wslLinuxPathToUncPath(wsl.runningDistro, path);
++  if (!unc) throw new Error("The preview file path cannot be represented in Windows.");
++  return unc;
++}
++
++function desktopFileParams(
++  wsl: DesktopWslTarget | undefined,
++  method: string,
++  params: Record<string, unknown>,
++) {
++  if (!wsl) return params;
++  if (method === "DOM.setFileInputFiles" && Array.isArray(params["files"])) {
++    return { ...params, files: params["files"].map((path: unknown) => desktopFilePath(wsl, path)) };
++  }
++  if (
++    (method === "Page.setDownloadBehavior" || method === "Browser.setDownloadBehavior") &&
++    params["downloadPath"] !== undefined
++  ) {
++    return { ...params, downloadPath: desktopFilePath(wsl, params["downloadPath"]) };
++  }
++  return params;
++}
+ 
+ const trackFrameSession = (
+   tab: {
+@@ -211,11 +239,16 @@ interface AttachedTab {
+   stopWaiting: (() => void) | null;
+ }
+ 
++export interface BrowserChannel {
++  readonly events: Stream.Stream<Uint8Array>;
++  readonly handleCommandLine: (line: string) => Effect.Effect<void>;
++}
++
+ export class DesktopBrowserHost extends Context.Service<
+   DesktopBrowserHost,
+-  {
+-    readonly events: Stream.Stream<Uint8Array>;
+-    readonly handleCommandLine: (line: string) => Effect.Effect<void>;
++  BrowserChannel & {
++    readonly decline: (key: DesktopBrowserTabKey) => void;
++    readonly forWsl: (target: DesktopWslTarget) => BrowserChannel;
+     readonly attach: (key: DesktopBrowserTabKey, debuggee: DesktopBrowserTabDebugger) => void;
+     readonly detach: (key: DesktopBrowserTabKey) => void;
+     readonly loadFailed: (key: DesktopBrowserTabKey, failure: PreviewAutomationLoadError) => void;
+@@ -250,7 +283,8 @@ export class DesktopBrowserHost extends Context.Service<
+ >()("@t3tools/desktop/preview/DesktopBrowserHost") {}
+ 
+ export const make = Effect.gen(function* () {
+-  const outbox = yield* PubSub.unbounded<DesktopBrowserEventType>();
++  type Send = (event: DesktopBrowserEventType) => void;
++  const outboxes = new Map<string, Send>();
+   const pointers = yield* PubSub.sliding<{
+     readonly key: DesktopBrowserTabKey;
+     readonly phase: "move" | "click";
+@@ -268,14 +302,15 @@ export const make = Effect.gen(function* () {
+   const runFork = Effect.runForkWith(yield* Effect.context<never>());
+   const tabs = new Map<string, AttachedTab>();
+   /** Threads whose agent turn runs, by the server's account. */
+-  const agentTurns = new Set<string>();
++  const agentTurns = new Map<string, Set<string>>();
+   // Kept apart from attachment: the renderer can show a webview before its debugger attaches,
+   // and the server forgets `shown` on detach, for example while DevTools holds the debugger.
+   const shownTabs = new Map<string, boolean>();
+   const isShown = (key: DesktopBrowserTabKey) => shownTabs.get(keyOf(key)) === true;
+   const drawnTabs = new Set<string>();
+   const drawWaiters = new Map<string, Set<() => void>>();
+-  const emit = (event: DesktopBrowserEventType) => runFork(PubSub.publish(outbox, event));
++  const emit = (event: DesktopBrowserEventType & { readonly wsl?: DesktopWslTarget }) =>
++    outboxes.get(ownerOf(event.wsl))?.(event);
+ 
+   const nextScreenshot = (tab: AttachedTab) => {
+     tab.screenshotTurn = null;
+@@ -377,7 +412,7 @@ export const make = Effect.gen(function* () {
+           return;
+         }
+         // The agent pauses to think between steps; its tab stays focused until the turn ends.
+-        if (tab.agentUsed && agentTurns.has(tab.key.threadId)) return;
++        if (tab.agentUsed && agentTurns.get(ownerOf(tab.key.wsl))?.has(tab.key.threadId)) return;
+         tab.agentUsed = false;
+         if (tabs.get(keyOf(tab.key)) === tab) setFocusEmulation(tab, false);
+       }),
+@@ -533,6 +568,8 @@ export const make = Effect.gen(function* () {
+ 
+   const dropRelay = (tab: AttachedTab) => {
+     tab.relay = null;
++    tab.downloadDirectory = null;
++    tab.pendingDownloadGuid = null;
+     tab.downloadCompletions.clear();
+     tab.screencasts.clear();
+     tab.agentUsed = false;
+@@ -569,10 +606,10 @@ export const make = Effect.gen(function* () {
+    * may never settle; the turn's end ends every focus hold. The agent also sends on its own extra
+    * session, so this cannot spare other sessions; a viewer's screencast still holds.
+    */
+-  const endAgentTurn = (threadId: string) => {
+-    agentTurns.delete(threadId);
++  const endAgentTurn = (owner: string, threadId: string) => {
++    agentTurns.get(owner)?.delete(threadId);
+     for (const tab of tabs.values()) {
+-      if (tab.key.threadId !== threadId) continue;
++      if (tab.key.threadId !== threadId || ownerOf(tab.key.wsl) !== owner) continue;
+       tab.agentUsed = false;
+       // Still sent in turn, so the queue keeps moving, but no longer kept focused.
+       for (const waiting of tab.waitingScreenshots) waiting.held = false;
+@@ -639,7 +676,7 @@ export const make = Effect.gen(function* () {
+             webContents,
+             debuggee,
+             method,
+-            params,
++            desktopFileParams(tab.key.wsl, method, params),
+             sessionId,
+             routeMouse,
+             refuseAnnotated,
+@@ -754,7 +791,10 @@ export const make = Effect.gen(function* () {
+         title: () => webContents.getTitle(),
+         userAgent: () => webContents.getUserAgent(),
+         setDownloadDirectory: (directory) => {
+-          tab.downloadDirectory = directory;
++          if (tab.relay !== relay) return;
++          tab.downloadDirectory = null;
++          tab.downloadDirectory =
++            directory && tab.key.wsl ? desktopFilePath(tab.key.wsl, directory) : directory;
+         },
+       },
+       (message) => {
+@@ -796,7 +836,8 @@ export const make = Effect.gen(function* () {
+     );
+     const guid = tab?.pendingDownloadGuid;
+     if (!tab?.downloadDirectory || !guid) return false;
+-    item.setSavePath(NodePath.join(tab.downloadDirectory, guid));
++    const path = tab.key.wsl ? NodePath.win32 : NodePath;
++    item.setSavePath(path.join(tab.downloadDirectory, guid));
+     tab.pendingDownloadGuid = null;
+     if (copy) {
+       tab.downloadCompletions.set(guid, null);
+@@ -1008,20 +1049,23 @@ export const make = Effect.gen(function* () {
+     if (tabs.has(keyOf(key))) emit({ type: "loadFailed", ...key, ...failure });
+   };
+ 
+-  const handleCommandLine = (line: string) =>
++  const handleCommandLine = (line: string, owner: string, wsl?: DesktopWslTarget) =>
+     Effect.sync(() => {
+       const command = decodeCommand(line);
+       if (Option.isNone(command)) return;
+       if (command.value.type === "turn") {
+-        if (command.value.active) agentTurns.add(command.value.threadId);
+-        else endAgentTurn(command.value.threadId);
++        if (command.value.active) {
++          const turns = agentTurns.get(owner) ?? new Set<string>();
++          agentTurns.set(owner, turns.add(command.value.threadId));
++        } else endAgentTurn(owner, command.value.threadId);
+         return;
+       }
+-      const tab = tabs.get(keyOf(command.value));
++      const { threadId, tabId } = command.value;
++      const tab = tabs.get(keyOf({ threadId, tabId, ...(wsl ? { wsl } : {}) }));
+       if (!tab) return;
+       if (command.value.type === "pointer") {
+-        const { threadId, tabId, phase, x, y } = command.value;
+-        runFork(PubSub.publish(pointers, { key: { threadId, tabId }, phase, x, y }));
++        const { phase, x, y } = command.value;
++        runFork(PubSub.publish(pointers, { key: tab.key, phase, x, y }));
+         return;
+       }
+       if (command.value.type === "release") {
+@@ -1046,49 +1090,56 @@ export const make = Effect.gen(function* () {
+     return tab !== undefined && performance.now() - tab.agentLedAt <= AGENT_INPUT_WINDOW_MS;
+   };
+ 
+-  const announceAll = Effect.suspend(() => {
+-    // A new backend: the old one's turns ended without telling us.
+-    agentTurns.clear();
+-    return Effect.forEach(
+-      [...tabs.values()],
+-      (tab) => {
++  // The launch owns its pipe. A command cannot select a different backend by naming it.
++  const channel = (wsl?: DesktopWslTarget): BrowserChannel => {
++    const owner = ownerOf(wsl);
++    let connected: Send | undefined;
++    const reset = (send?: Send) => {
++      agentTurns.delete(owner);
++      for (const tab of tabs.values()) {
++        if (ownerOf(tab.key.wsl) !== owner) continue;
+         dropRelay(tab);
+-        // Announced once its first page is up.
+-        if (tab.stopWaiting !== null) return Effect.void;
++        if (!send || tab.stopWaiting !== null) continue;
+         const shown = shownTabs.get(keyOf(tab.key));
+-        return PubSub.publish(outbox, { type: "attached", ...tab.key }).pipe(
+-          Effect.andThen(
+-            shown !== undefined
+-              ? PubSub.publish(outbox, { type: "shown", ...tab.key, shown })
+-              : Effect.void,
+-          ),
++        send({ type: "attached", ...tab.key });
++        if (shown !== undefined) send({ type: "shown", ...tab.key, shown });
++      }
++    };
++    const events = Stream.unwrap(
++      Effect.gen(function* () {
++        const outbox = yield* PubSub.unbounded<DesktopBrowserEventType>();
++        const subscription = yield* PubSub.subscribe(outbox);
++        const send: Send = (event) => runFork(PubSub.publish(outbox, event));
++        yield* Effect.addFinalizer(() =>
++          Effect.sync(() => {
++            if (outboxes.get(owner) !== send) return;
++            outboxes.delete(owner);
++            connected = undefined;
++            reset();
++          }),
+         );
+-      },
+-      { discard: true },
+-    );
+-  });
++        connected = send;
++        outboxes.set(owner, send);
++        reset(send);
++        return Stream.fromSubscription(subscription);
++      }),
++    ).pipe(Stream.map((event) => lineEncoder.encode(`${encodeEvent(event)}\n`)));
++    return {
++      events,
++      handleCommandLine: (line) =>
++        wsl && (!connected || outboxes.get(owner) !== connected)
++          ? Effect.void
++          : handleCommandLine(line, owner, wsl),
++    };
++  };
+ 
+   return DesktopBrowserHost.of({
+     pointers: Stream.fromPubSub(pointers),
+     painting: Stream.fromPubSub(painting),
+     viewerSizes: Stream.fromPubSub(viewerSizes),
+-    // Subscribes before announcing, so no attach falls between the two.
+-    events: Stream.unwrap(
+-      Effect.gen(function* () {
+-        const subscription = yield* PubSub.subscribe(outbox);
+-        yield* announceAll;
+-        return Stream.fromSubscription(subscription);
+-      }),
+-    ).pipe(
+-      Stream.map((event) => lineEncoder.encode(`${encodeEvent(event)}\n`)),
+-      // The backend that asked for these sizes has gone.
+-      Stream.ensuring(
+-        Effect.sync(() => {
+-          for (const tab of tabs.values()) setViewerSize(tab, null);
+-        }),
+-      ),
+-    ),
+-    handleCommandLine,
++    ...channel(),
++    forWsl: channel,
++    decline: (key) => emit({ type: "declined", ...key }),
+     attach,
+     detach,
+     loadFailed,
+diff --git a/apps/desktop/src/preview/Manager.ts b/apps/desktop/src/preview/Manager.ts
+index 1c6222f15bf7a1e5286f69c0f01f01679b8220e0..ce75e1cb42ee2977a9e71a54b650beb6b8d43f75 100644
+--- a/apps/desktop/src/preview/Manager.ts
++++ b/apps/desktop/src/preview/Manager.ts
+@@ -126,7 +126,7 @@ export interface PreviewTabState {
+   capturing: boolean;
+   viewerSize: { readonly width: number; readonly height: number } | null;
+   favicon?: DesktopPreviewFavicon;
+-  serverTab?: { readonly threadId: string; readonly tabId: string };
++  serverTab?: DesktopBrowserHost.DesktopBrowserTabKey;
+   updatedAt: string;
+ }
+ 
+@@ -3769,18 +3769,24 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
+     );
+   });
+ 
++  const findServerTab = (serverTab: DesktopBrowserHost.DesktopBrowserTabKey) => {
++    const key = DesktopBrowserHost.keyOf(serverTab);
++    return SynchronizedRef.get(tabsRef).pipe(
++      Effect.map((tabs) =>
++        [...tabs.values()].find(
++          (tab) => tab.serverTab && DesktopBrowserHost.keyOf(tab.serverTab) === key,
++        ),
++      ),
++    );
++  };
+   let pointerSequence = 0;
+   const emitAgentPointer = Effect.fn("PreviewManager.emitAgentPointer")(function* (pointer: {
+-    readonly key: { readonly threadId: string; readonly tabId: string };
++    readonly key: DesktopBrowserHost.DesktopBrowserTabKey;
+     readonly phase: "move" | "click";
+     readonly x: number;
+     readonly y: number;
+   }) {
+-    const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find(
+-      (candidate) =>
+-        candidate.serverTab?.threadId === pointer.key.threadId &&
+-        candidate.serverTab.tabId === pointer.key.tabId,
+-    );
++    const tab = yield* findServerTab(pointer.key);
+     if (!tab) return;
+     const event: DesktopPreviewPointerEvent = {
+       tabId: tab.tabId,
+@@ -3809,15 +3815,11 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
+   const serverCaptureLeases = new Map<string, { readonly tabId: string; readonly lease: symbol }>();
+   const updateServerTabCapturing = Effect.fn("PreviewManager.updateServerTabCapturing")(
+     function* (painting: {
+-      readonly key: { readonly threadId: string; readonly tabId: string };
++      readonly key: DesktopBrowserHost.DesktopBrowserTabKey;
+       readonly active: boolean;
+     }) {
+-      const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find(
+-        (candidate) =>
+-          candidate.serverTab?.threadId === painting.key.threadId &&
+-          candidate.serverTab.tabId === painting.key.tabId,
+-      );
+-      const key = `${painting.key.threadId}\u0000${painting.key.tabId}`;
++      const tab = yield* findServerTab(painting.key);
++      const key = DesktopBrowserHost.keyOf(painting.key);
+       const held = serverCaptureLeases.get(key);
+       if (!painting.active && held) {
+         serverCaptureLeases.delete(key);
+@@ -3843,14 +3845,10 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
+   );
+   const updateServerTabViewerSize = Effect.fn("PreviewManager.updateServerTabViewerSize")(
+     function* (viewer: {
+-      readonly key: { readonly threadId: string; readonly tabId: string };
++      readonly key: DesktopBrowserHost.DesktopBrowserTabKey;
+       readonly size: { readonly width: number; readonly height: number } | null;
+     }) {
+-      const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find(
+-        (candidate) =>
+-          candidate.serverTab?.threadId === viewer.key.threadId &&
+-          candidate.serverTab.tabId === viewer.key.tabId,
+-      );
++      const tab = yield* findServerTab(viewer.key);
+       if (tab) yield* update(tab.tabId, { viewerSize: viewer.size });
+     },
+   );
 diff --git a/apps/desktop/src/wsl/DesktopWslBackend.ts b/apps/desktop/src/wsl/DesktopWslBackend.ts
 index e77d896be2469986114ef0d02e9343f26ac3a506..0686356b648a2462b9652fdaa0f7952b7b0daa5b 100644
 --- a/apps/desktop/src/wsl/DesktopWslBackend.ts
@@ -498,6 +1276,66 @@ index 0000000000000000000000000000000000000000..2282782c183ccd37a8f08f511a2d7785
 +  if (isWindowsDrivePath(path) && path.length > 2) return path;
 +  return extractDistroFromUncPath(path)?.toLowerCase() === distro.toLowerCase() ? unc : null;
 +});
+diff --git a/apps/desktop/src/wsl/DesktopWslPreview.ts b/apps/desktop/src/wsl/DesktopWslPreview.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..80692b2cdd680a240a818f16c2474275673fb155
+--- /dev/null
++++ b/apps/desktop/src/wsl/DesktopWslPreview.ts
+@@ -0,0 +1,54 @@
++import type { DesktopWslPreviewInput } from "@t3tools/contracts";
++import * as HostProcess from "@t3tools/shared/HostProcess";
++import { NetService } from "@t3tools/shared/Net";
++import { parseWindowsTcpListeners } from "@t3tools/shared/preview";
++import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
++import * as Effect from "effect/Effect";
++import * as Option from "effect/Option";
++import { ChildProcess, ChildProcessSpawner } from "effect/process";
++
++import { wslTargetConfig } from "./DesktopWslPaths.ts";
++
++export const canHostWslTab = Effect.fn("desktop.wsl.canHostTab")(function* (
++  input: typeof DesktopWslPreviewInput.Type,
++) {
++  const { wsl, port } = input;
++  const config = yield* wslTargetConfig(wsl, input.environmentId);
++  if (!config) return false;
++  // The renderer can still have the previous backend's bootstrap after a restart.
++  if (config.wslRequiresTunnel) return input.route === "tunnel";
++  if (input.route !== "direct") return false;
++  if (port === null) return true;
++  const net = yield* NetService;
++  if (!(yield* net.hasListenerOnHost(port, "127.0.0.1"))) return false;
++
++  // Mirrored ignoredPorts and NAT permit a different Windows app on the same port.
++  // Mirrored Linux sockets need no Windows listener. A NAT listener belongs to WSL's relay.
++  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
++  const env = yield* HostProcess.Environment;
++  const output = (exe: string, args: string[]) =>
++    spawner
++      .string(
++        ChildProcess.make(windowsSystem32Path(env, exe), args, {
++          stdin: "ignore",
++          stderr: "ignore",
++        }),
++      )
++      .pipe(
++        Effect.timeoutOption("2 seconds"),
++        Effect.orElseSucceed(() => Option.none<string>()),
++      );
++  const table = yield* output("netstat.exe", ["-ano"]);
++  if (Option.isNone(table)) return false;
++  const owners = new Set(
++    parseWindowsTcpListeners(table.value)
++      .filter((entry) => entry.port === port)
++      .map((entry) => entry.pid),
++  );
++  for (const pid of owners) {
++    if (pid === null) return false;
++    const row = yield* output("tasklist.exe", ["/fi", `PID eq ${pid}`, "/fo", "csv", "/nh"]);
++    if (Option.isNone(row) || !/^"wsl(?:relay|host)\.exe",/i.test(row.value.trim())) return false;
++  }
++  return true;
++});
 diff --git a/apps/desktop/src/wsl/wslPathParsing.ts b/apps/desktop/src/wsl/wslPathParsing.ts
 index 1df64f91dac0e4b6e2458fbd696baf4802cbd6e3..e2043337f4f7db83b4e1e4c96d326908c79aab3d 100644
 --- a/apps/desktop/src/wsl/wslPathParsing.ts
@@ -556,6 +1394,522 @@ index 1df64f91dac0e4b6e2458fbd696baf4802cbd6e3..e2043337f4f7db83b4e1e4c96d326908
  }
  
  function resolveWslHomeUncPath(config: WslConfig, distros: readonly WslDistro[]): string | null {
+diff --git a/apps/server/src/preview/DesktopBrowserChannel.ts b/apps/server/src/preview/DesktopBrowserChannel.ts
+index 5ad136c6508a221bb692c2cce8dcef30496afb0d..b60d54a057de0c1d9ecb01f24cefa473af2b75ba 100644
+--- a/apps/server/src/preview/DesktopBrowserChannel.ts
++++ b/apps/server/src/preview/DesktopBrowserChannel.ts
+@@ -34,6 +34,11 @@ export interface DesktopTabKey {
+   readonly tabId: string;
+ }
+ 
++export interface DesktopTabChange {
++  readonly key: DesktopTabKey;
++  readonly state: "attached" | "detached" | "declined";
++}
++
+ const keyOf = ({ threadId, tabId }: DesktopTabKey) => `${threadId}\u0000${tabId}`;
+ 
+ export class DesktopBrowserChannel extends Context.Service<
+@@ -42,8 +47,7 @@ export class DesktopBrowserChannel extends Context.Service<
+     readonly available: boolean;
+     /** Subscribe before checking so concurrent attaches cannot be missed. */
+     readonly awaitAttached: (key: DesktopTabKey, timeout: Duration.Input) => Effect.Effect<boolean>;
+-    readonly detached: Stream.Stream<DesktopTabKey>;
+-    readonly attached: Stream.Stream<DesktopTabKey>;
++    readonly tabChanges: Stream.Stream<DesktopTabChange>;
+     readonly isAttached: (key: DesktopTabKey) => Effect.Effect<boolean>;
+     /** Whether a desktop window draws the tab on screen, which no streamed viewer counts. */
+     readonly isShown: (key: DesktopTabKey) => boolean;
+@@ -69,7 +73,7 @@ const make = Effect.gen(function* () {
+   const config = yield* ServerConfig.ServerConfig;
+   const inputFd = config.desktopBrowserFd;
+   const controlFd = config.desktopBrowserControlFd;
+-  const changes = yield* PubSub.unbounded<{ key: DesktopTabKey; attached: boolean }>();
++  const changes = yield* PubSub.unbounded<DesktopTabChange>();
+   const attachedTabs = new Set<string>();
+   // Missing reports protect desktop tabs until the renderer explicitly marks them hidden.
+   const shownTabs = new Map<string, boolean>();
+@@ -84,8 +88,7 @@ const make = Effect.gen(function* () {
+       awaitAttached: Effect.fn("DesktopBrowserChannel.awaitAttached")(function () {
+         return Effect.succeed(false);
+       }),
+-      detached: Stream.empty,
+-      attached: Stream.empty,
++      tabChanges: Stream.empty,
+       isAttached: Effect.fn("DesktopBrowserChannel.isAttached")(function () {
+         return Effect.succeed(false);
+       }),
+@@ -141,9 +144,11 @@ const make = Effect.gen(function* () {
+           const queue = inbound.get(id);
+           return queue ? Queue.offer(queue, event.message).pipe(Effect.asVoid) : Effect.void;
+         }
++        case "declined":
++          return PubSub.publish(changes, { key, state: event.type } as const);
+         case "attached":
+           attachedTabs.add(id);
+-          return PubSub.publish(changes, { key, attached: true });
++          return PubSub.publish(changes, { key, state: event.type } as const);
+         case "loadFailed":
+           loadFailures.set(id, {
+             url: event.url.slice(0, 2048),
+@@ -157,7 +162,7 @@ const make = Effect.gen(function* () {
+           loadFailures.delete(id);
+           const queue = inbound.get(id);
+           return (queue ? Queue.shutdown(queue) : Effect.void).pipe(
+-            Effect.andThen(PubSub.publish(changes, { key, attached: false })),
++            Effect.andThen(PubSub.publish(changes, { key, state: event.type } as const)),
+           );
+         }
+         case "shown":
+@@ -247,23 +252,18 @@ const make = Effect.gen(function* () {
+           const subscription = yield* PubSub.subscribe(changes);
+           if (attachedTabs.has(keyOf(key))) return true;
+           return yield* Stream.fromSubscription(subscription).pipe(
+-            Stream.filter((change) => change.attached && keyOf(change.key) === keyOf(key)),
++            Stream.filter(
++              (change) => change.state !== "detached" && keyOf(change.key) === keyOf(key),
++            ),
+             Stream.runHead,
+-            Effect.map(Option.isSome),
++            Effect.map((change) => Option.isSome(change) && change.value.state === "attached"),
+             Effect.timeoutOption(timeout),
+             Effect.map((result) => Option.getOrElse(result, () => false)),
+           );
+         }),
+       );
+     }),
+-    detached: Stream.fromPubSub(changes).pipe(
+-      Stream.filter((change) => !change.attached),
+-      Stream.map((change) => change.key),
+-    ),
+-    attached: Stream.fromPubSub(changes).pipe(
+-      Stream.filter((change) => change.attached),
+-      Stream.map((change) => change.key),
+-    ),
++    tabChanges: Stream.fromPubSub(changes),
+     isAttached: Effect.fn("DesktopBrowserChannel.isAttached")(function (key) {
+       return Effect.sync(() => attachedTabs.has(keyOf(key)));
+     }),
+diff --git a/apps/server/src/preview/ServerBrowser.ts b/apps/server/src/preview/ServerBrowser.ts
+index 033aca886e68720bc0ad5a67e51d3d2c5de6d883..e3f13f43c825fd332ef787d0c2866ee577f7cdc0 100644
+--- a/apps/server/src/preview/ServerBrowser.ts
++++ b/apps/server/src/preview/ServerBrowser.ts
+@@ -1704,10 +1704,13 @@ const make = Effect.gen(function* () {
+     // Desktop pages and popups navigate on their own and can finish loading before these listeners attach.
+     if (desktop || adopted)
+       void page.waitForLoadState("load").then(() => reportLoaded(tab), constVoid);
++    // A replacement page starts blank even if its previous desktop page finished loading.
+     // Existing desktop and popup PDFs can start loading before interception attaches.
++    const newPage = !adopted && !desktop;
+     if (
+-      snapshot.navStatus._tag === "Loading" &&
+-      ((!adopted && !desktop) || isPdfAssetUrl(snapshot.navStatus.url))
++      (snapshot.navStatus._tag === "Loading" &&
++        (newPage || isPdfAssetUrl(snapshot.navStatus.url))) ||
++      (snapshot.navStatus._tag === "Success" && newPage)
+     ) {
+       tab.loading = true;
+       const initialUrl = URL.parse(snapshot.navStatus.url);
+@@ -4190,30 +4193,29 @@ const make = Effect.gen(function* () {
+     );
+   }
+ 
+-  yield* desktopChannel.detached.pipe(
+-    Stream.runForEach((key) =>
+-      Effect.sync(() => {
+-        const tab = tabs.get(tabKey(key.threadId, key.tabId));
+-        if (tab?.desktop) dropTab(tab, false);
+-      }),
+-    ),
+-    Effect.forkScoped,
+-  );
+   // The desktop keeps the tabs an agent uses focused until its turn ends, not just per command.
+   yield* Stream.fromSubscription(agentTurns).pipe(
+     Stream.runForEach((change) => desktopChannel.turn(change.threadId, change.active)),
+     Effect.forkScoped,
+   );
+-  // Reconnect returned pages immediately so all clients keep receiving URL and title changes.
+-  yield* desktopChannel.attached.pipe(
+-    Stream.runForEach((key) =>
++  // A reloaded desktop can decline a previously attached tab even when no opener is waiting.
++  yield* desktopChannel.tabChanges.pipe(
++    Stream.runForEach(({ key, state }) =>
+       Effect.gen(function* () {
+-        if (tabs.has(tabKey(key.threadId, key.tabId))) return;
++        const id = tabKey(key.threadId, key.tabId);
++        const tab = tabs.get(id);
++        if (state === "detached") {
++          if (tab?.desktop) dropTab(tab, false);
++          return;
++        }
++        if (tab || pendingTabs.has(id)) return;
+         const { sessions } = yield* manager.list({ threadId: ThreadId.make(key.threadId) });
+         const snapshot = sessions.find(
+           (session) => session.tabId === key.tabId && session.runtime === "server",
+         );
+-        if (snapshot) yield* Effect.promise(() => ensureTab(snapshot).catch(constVoid));
++        if (!snapshot) return;
++        const restored = state === "declined" ? { ...snapshot, headless: true } : snapshot;
++        void ensureTab(restored).catch(constVoid);
+       }).pipe(Effect.ignore),
+     ),
+     Effect.forkScoped,
+diff --git a/apps/server/src/process/windowsTcpListeners.ts b/apps/server/src/process/windowsTcpListeners.ts
+index 789915fa4b19353a0a67ba44c59f1223e9a955af..fd16c6e3d424f75149cab0688bc66705131e375c 100644
+--- a/apps/server/src/process/windowsTcpListeners.ts
++++ b/apps/server/src/process/windowsTcpListeners.ts
+@@ -1,4 +1,5 @@
+-import { LSOF_LOCAL_HOST_TOKENS } from "@t3tools/shared/preview";
++import { parseWindowsTcpListeners } from "@t3tools/shared/preview";
++export type { WindowsTcpListener } from "@t3tools/shared/preview";
+ import * as Duration from "effect/Duration";
+ import * as Effect from "effect/Effect";
+ 
+@@ -8,34 +9,6 @@ const NETSTAT_TIMEOUT = Duration.seconds(5);
+ /** `netstat -ano` lists every connection, not just listeners; ~80 bytes per row, sized for ~200k rows. */
+ const NETSTAT_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+ 
+-export interface WindowsTcpListener {
+-  readonly port: number;
+-  readonly pid: number | null;
+-}
+-
+-const parseWindowsTcpListenerLine = (line: string): WindowsTcpListener | null => {
+-  // Foreign port `:0` identifies a listening TCP socket regardless of Windows locale.
+-  const fields = line.trim().split(/\s+/);
+-  if (fields.length < 4 || fields[0]?.toUpperCase() !== "TCP") return null;
+-  const localEndpoint = fields[1] ?? "";
+-  const foreignEndpoint = fields[2] ?? "";
+-  if (!foreignEndpoint.endsWith(":0")) return null;
+-  const lastColon = localEndpoint.lastIndexOf(":");
+-  if (lastColon <= 0) return null;
+-  const host = localEndpoint.slice(0, lastColon);
+-  if (!LSOF_LOCAL_HOST_TOKENS.has(host) && host !== "::") return null;
+-  const port = Number(localEndpoint.slice(lastColon + 1));
+-  if (!Number.isInteger(port) || port <= 0 || port >= 65536) return null;
+-  const pid = Number(fields.at(-1));
+-  return { port, pid: Number.isInteger(pid) && pid > 0 ? pid : null };
+-};
+-
+-const parseWindowsTcpListeners = (raw: string): ReadonlyArray<WindowsTcpListener> =>
+-  raw.split(/\r?\n/g).flatMap((line) => {
+-    const listener = parseWindowsTcpListenerLine(line);
+-    return listener === null ? [] : [listener];
+-  });
+-
+ const exitedWithError = (result: ProcessRunner.ProcessRunOutput): boolean =>
+   result.code !== null && result.code !== 0;
+ 
+diff --git a/apps/web/src/browser/ElectronBrowserHost.tsx b/apps/web/src/browser/ElectronBrowserHost.tsx
+index bc1a64f00efea5681ceb43b57de25c4207439686..8e0cd30a10552e64f608306bc3a17a0c2670522e 100644
+--- a/apps/web/src/browser/ElectronBrowserHost.tsx
++++ b/apps/web/src/browser/ElectronBrowserHost.tsx
+@@ -2,6 +2,7 @@ import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+ import {
+   AuthPreviewOperateScope,
+   type DesktopPreviewBridge,
++  type DesktopWslTarget,
+   type DesktopPreviewOpenLinkEvent,
+   type EnvironmentId,
+   FILL_PREVIEW_VIEWPORT,
+@@ -9,8 +10,10 @@ import {
+ import { useAtomValue } from "@effect/atom-react";
+ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+ import { type ComponentProps, useState } from "react";
+-
+-import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
++import { isLoopbackHost } from "@t3tools/shared/preview";
++import * as Effect from "effect/Effect";
++import { AsyncResult, Atom } from "effect/reactivity";
++import { desktopWslRequiresTunnelAtom, useDesktopWslTarget } from "~/connection/desktopWslTarget";
+ 
+ import { isElectron } from "~/env";
+ import { useClientSettingsHydrated } from "~/hooks/useSettings";
+@@ -35,13 +38,17 @@ import { useBrowserDefaults } from "./browserDefaults";
+ import { useBrowserPointerStore } from "./browserPointerStore";
+ import { HostedBrowserWebview } from "./HostedBrowserWebview";
+ import { openUrlInPreview } from "./openFileInPreview";
+-import { rendersServerTabNatively } from "./previewRuntime";
++import {
++  desktopBrowserEnvironmentIdsAtom,
++  rendersServerTabNatively,
++  useDesktopLoadsLoopback,
++} from "./previewRuntime";
+ import { previewRuntimeTabId } from "./previewRuntimeTabId";
+ 
+ /** Every session this window renders as a hosted webview, in a fixed (non-display) order. */
+ function hostedBrowserSessions(
+   previewByThreadKey: Record<string, ThreadPreviewState>,
+-  primaryEnvironmentId: EnvironmentId | null,
++  desktopEnvironments: ReadonlySet<EnvironmentId>,
+ ) {
+   const activeSessions = Object.entries(previewByThreadKey).flatMap(([threadKey, previewState]) => {
+     const threadRef = parseScopedThreadKey(threadKey);
+@@ -50,7 +57,7 @@ function hostedBrowserSessions(
+           .filter(
+             (snapshot) =>
+               snapshot.runtime !== "server" ||
+-              rendersServerTabNatively(threadRef.environmentId, primaryEnvironmentId, snapshot),
++              rendersServerTabNatively(threadRef.environmentId, desktopEnvironments, snapshot),
+           )
+           .map((snapshot) => ({
+             threadRef,
+@@ -103,7 +110,7 @@ function startAnnotationThemeSync(preview: DesktopPreviewBridge): () => void {
+ function openLinkInPreview({ tabId, url, background }: DesktopPreviewOpenLinkEvent): void {
+   const source = hostedBrowserSessions(
+     readActivePreviewSessions(),
+-    appAtomRegistry.get(primaryEnvironmentIdAtom),
++    appAtomRegistry.get(desktopBrowserEnvironmentIdsAtom),
+   ).find((session) => session.runtimeTabId === tabId);
+   if (!source) return;
+   const panel = selectThreadRightPanelState(
+@@ -144,9 +151,9 @@ export function startElectronBrowserHost(): () => void {
+ 
+ export function ElectronBrowserHost() {
+   const previewByThreadKey = useActivePreviewSessions();
+-  const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
+-  useDesktopHostedPreviewSessions(primaryEnvironmentId);
+-  const sessions = hostedBrowserSessions(previewByThreadKey, primaryEnvironmentId);
++  const desktopEnvironments = useAtomValue(desktopBrowserEnvironmentIdsAtom);
++  useDesktopHostedPreviewSessions();
++  const sessions = hostedBrowserSessions(previewByThreadKey, desktopEnvironments);
+ 
+   if (!isElectron) return null;
+   return (
+@@ -186,7 +193,45 @@ function AuthorizedBrowserWebview(props: ComponentProps<typeof HostedBrowserWebv
+     AuthPreviewOperateScope,
+   );
+   const profileId = useTabProfileId(props.profileId);
+-  return canOperatePreview ? <HostedBrowserWebview {...props} profileId={profileId} /> : null;
++  const wsl = useDesktopWslTarget(props.threadRef.environmentId);
++  if (!canOperatePreview) return null;
++  if (props.serverDriven && wsl) {
++    return (
++      <WslBrowserWebview key={JSON.stringify(wsl)} {...props} profileId={profileId} wsl={wsl} />
++    );
++  }
++  return <HostedBrowserWebview {...props} profileId={profileId} />;
++}
++
++// Decide once, before a guest can load the initial URL. A later navigation must not move a live page.
++function WslBrowserWebview(
++  props: ComponentProps<typeof HostedBrowserWebview> & { wsl: DesktopWslTarget },
++) {
++  const { threadRef, tabId, wsl, initialUrl } = props;
++  const requiresTunnel = useAtomValue(desktopWslRequiresTunnelAtom(threadRef.environmentId));
++  const allowed = useDesktopLoadsLoopback(threadRef.environmentId);
++  const [check] = useState(() => {
++    const url = initialUrl ? URL.parse(initialUrl) : null;
++    const port =
++      url && isLoopbackHost(url.hostname)
++        ? Number(url.port || (url.protocol === "https:" ? 443 : 80))
++        : null;
++    return Atom.make(
++      Effect.promise(() =>
++        window
++          .desktopBridge!.preview.canHostWslTab({
++            wsl,
++            ...threadRef,
++            tabId,
++            port,
++            route: !allowed ? "blocked" : requiresTunnel ? "tunnel" : "direct",
++          })
++          .catch(() => false),
++      ),
++    );
++  });
++  const result = useAtomValue(check);
++  return AsyncResult.getOrElse(result, () => false) ? <HostedBrowserWebview {...props} /> : null;
+ }
+ 
+ // Latch after hydration: Electron fixes the partition when the guest attaches.
+diff --git a/apps/web/src/browser/HostedBrowserWebview.tsx b/apps/web/src/browser/HostedBrowserWebview.tsx
+index cdaf95a63b78447f7d506588d71c6b901a998eb4..21395f149d714bc9d60a4e3067cca213b9b9c109 100644
+--- a/apps/web/src/browser/HostedBrowserWebview.tsx
++++ b/apps/web/src/browser/HostedBrowserWebview.tsx
+@@ -1,5 +1,6 @@
+ import type {
+   DesktopPreviewColorScheme,
++  DesktopWslTarget,
+   PreviewViewportSetting,
+   ScopedThreadRef,
+ } from "@t3tools/contracts";
+@@ -70,6 +71,7 @@ export function HostedBrowserWebview(props: {
+   /** Fixed for the tab lifetime; Electron reads partition before guest attachment. */
+   readonly profileId: string | undefined;
+   readonly zoomFactor: number;
++  readonly wsl?: DesktopWslTarget;
+   readonly serverDriven?: boolean;
+   readonly serverRendering?: {
+     readonly colorScheme: DesktopPreviewColorScheme;
+@@ -89,6 +91,7 @@ export function HostedBrowserWebview(props: {
+     serverRendering,
+   } = props;
+   const clientSettingsHydrated = useClientSettingsHydrated();
++  const wsl = props.wsl;
+   const config = usePreviewWebviewConfig(threadRef.environmentId, profileId);
+   const [initialSrc] = useState(() => initialUrl ?? "about:blank");
+   const tabLeaseRef = useRef<AcquiredDesktopTab | null>(null);
+@@ -126,14 +129,14 @@ export function HostedBrowserWebview(props: {
+     crashRecoveryRef.current = INITIAL_WEBVIEW_CRASH_RECOVERY_STATE;
+     const lease = acquireDesktopTab(
+       runtimeTabId,
+-      serverDriven ? { threadId: threadRef.threadId, tabId } : undefined,
++      serverDriven ? { threadId: threadRef.threadId, tabId, ...(wsl ? { wsl } : {}) } : undefined,
+     );
+     tabLeaseRef.current = lease;
+     return () => {
+       if (tabLeaseRef.current === lease) tabLeaseRef.current = null;
+       lease.release();
+     };
+-  }, [clientSettingsHydrated, runtimeTabId, serverDriven, tabId, threadRef.threadId]);
++  }, [clientSettingsHydrated, runtimeTabId, serverDriven, tabId, threadRef.threadId, wsl]);
+ 
+   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the server color scheme to the desktop preview tab through the desktop bridge
+   useEffect(() => {
+diff --git a/apps/web/src/browser/desktopTabLifetime.ts b/apps/web/src/browser/desktopTabLifetime.ts
+index 6c94951a0cf34df529055c609b83a4632e4de660..8ef18ef80bd66f88f9c1e554830c7c9f882f6c28 100644
+--- a/apps/web/src/browser/desktopTabLifetime.ts
++++ b/apps/web/src/browser/desktopTabLifetime.ts
+@@ -1,3 +1,4 @@
++import type { DesktopPreviewTabDefaults } from "@t3tools/contracts";
+ import { previewBridge } from "~/components/preview/previewBridge";
+ 
+ import { browserDefaultTabState, resolveBrowserDefaults } from "./browserDefaults";
+@@ -43,7 +44,7 @@ export interface AcquiredDesktopTab {
+ 
+ export function acquireDesktopTab(
+   tabId: string,
+-  serverTab?: { readonly threadId: string; readonly tabId: string },
++  serverTab?: DesktopPreviewTabDefaults["serverTab"],
+ ): AcquiredDesktopTab {
+   const current =
+     leases.get(tabId) ??
+diff --git a/apps/web/src/browser/previewRuntime.ts b/apps/web/src/browser/previewRuntime.ts
+index 8b68ff5e96aaab1b0b2d8ae4b5e9362e557be745..49adc9b7cb43f777cf0beb7a1cf6a1946708d5d8 100644
+--- a/apps/web/src/browser/previewRuntime.ts
++++ b/apps/web/src/browser/previewRuntime.ts
+@@ -8,6 +8,7 @@ import {
+ import { Atom } from "effect/reactivity";
+ 
+ import { environmentCatalog } from "~/connection/catalog";
++import { desktopWslTargetAtom, desktopWslRequiresTunnelAtom } from "~/connection/desktopWslTarget";
+ import { isElectron } from "~/env";
+ import { isPreviewSupportedInRuntime } from "~/previewStateStore";
+ import { appAtomRegistry } from "~/rpc/atomRegistry";
+@@ -20,11 +21,31 @@ import { environmentServerConfigsAtom } from "~/state/server";
+ 
+ import { tunnelsEnvironmentLoopback } from "./browserTargetResolver";
+ 
++// Only backends started by this desktop have a private browser control channel.
++export const desktopBrowserEnvironmentIdsAtom = Atom.make((get): ReadonlySet<EnvironmentId> => {
++  const ids = new Set<EnvironmentId>();
++  if (!isElectron) return ids;
++  const primary = get(primaryEnvironmentIdAtom);
++  if (primary !== null) ids.add(primary);
++  if (typeof window !== "undefined" && window.desktopBridge?.getClientPlatform?.() === "win32") {
++    for (const id of get(environmentCatalog.catalogValueAtom).entries.keys()) {
++      if (get(desktopWslTargetAtom(id))) ids.add(id);
++    }
++  }
++  return ids;
++}).pipe(
++  Atom.withEquality<ReadonlySet<EnvironmentId>>(
++    (a, b) => a.size === b.size && [...a].every((id) => b.has(id)),
++  ),
++  Atom.withLabel("preview:desktop-browser-environments"),
++);
++
+ /** Whether this desktop loads the environment's localhost itself: it is local, or its tunnel is on. */
+ const desktopLoadsLoopbackAtom = Atom.family((environmentId: EnvironmentId) =>
+   Atom.make((get) => {
+     const target = get(environmentCatalog.catalogValueAtom).entries.get(environmentId)?.target;
+-    if (!tunnelsEnvironmentLoopback(target)) return true;
++    if (!tunnelsEnvironmentLoopback(target) && !get(desktopWslRequiresTunnelAtom(environmentId)))
++      return true;
+     const config = get(environmentServerConfigsAtom).get(environmentId);
+     return config !== undefined && allowsPreviewTunnel(config);
+   }).pipe(Atom.withLabel(`preview:desktop-loads-loopback:${environmentId}`)),
+@@ -35,7 +56,7 @@ export function previewRuntimeFor(environmentId: EnvironmentId): PreviewRuntime
+   // Without its tunnel, another environment's tabs stream from it, as on the web.
+   if (
+     isPreviewSupportedInRuntime() &&
+-    environmentId !== appAtomRegistry.get(primaryEnvironmentIdAtom) &&
++    !appAtomRegistry.get(desktopBrowserEnvironmentIdsAtom).has(environmentId) &&
+     appAtomRegistry.get(desktopLoadsLoopbackAtom(environmentId))
+   ) {
+     return undefined;
+@@ -45,13 +66,13 @@ export function previewRuntimeFor(environmentId: EnvironmentId): PreviewRuntime
+ 
+ export function alternatePreviewRuntime(
+   environmentId: EnvironmentId,
+-  primaryEnvironmentId: EnvironmentId | null,
++  desktopEnvironments: ReadonlySet<EnvironmentId>,
+   serverBrowser: boolean,
+   desktopLoadsLoopback: boolean,
+   snapshot: Pick<PreviewSessionSnapshot, "runtime"> | null | undefined,
+ ): PreviewRuntime | null {
+   if (!snapshot || !serverBrowser || !isPreviewSupportedInRuntime()) return null;
+-  if (environmentId === primaryEnvironmentId) return null;
++  if (desktopEnvironments.has(environmentId)) return null;
+   if (snapshot.runtime === "server") return desktopLoadsLoopback ? "desktop" : null;
+   return "server";
+ }
+@@ -71,15 +92,14 @@ export function usePreviewAvailable(environmentId: EnvironmentId | null): boolea
+ 
+ export function rendersServerTabNatively(
+   environmentId: EnvironmentId,
+-  primaryEnvironmentId: EnvironmentId | null,
++  desktopEnvironments: ReadonlySet<EnvironmentId>,
+   snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless"> | null | undefined,
+ ): boolean {
+   return (
+     isElectron &&
+     snapshot?.runtime === "server" &&
+     !snapshot.headless &&
+-    primaryEnvironmentId !== null &&
+-    environmentId === primaryEnvironmentId
++    desktopEnvironments.has(environmentId)
+   );
+ }
+ 
+@@ -87,5 +107,9 @@ export function useRendersServerTabNatively(
+   environmentId: EnvironmentId,
+   snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless"> | null | undefined,
+ ): boolean {
+-  return rendersServerTabNatively(environmentId, useAtomValue(primaryEnvironmentIdAtom), snapshot);
++  return rendersServerTabNatively(
++    environmentId,
++    useAtomValue(desktopBrowserEnvironmentIdsAtom),
++    snapshot,
++  );
+ }
+diff --git a/apps/web/src/browser/previewWebviewConfigState.ts b/apps/web/src/browser/previewWebviewConfigState.ts
+index 6787738c4765b3bf55123072636e24d475513e30..aa500bae66d9e84e3b470704b74de6c9042f8ad2 100644
+--- a/apps/web/src/browser/previewWebviewConfigState.ts
++++ b/apps/web/src/browser/previewWebviewConfigState.ts
+@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
+ import { AsyncResult, Atom } from "effect/reactivity";
+ 
+ import { previewBridge } from "~/components/preview/previewBridge";
++import { desktopWslRequiresTunnelAtom } from "~/connection/desktopWslTarget";
+ import { environmentCatalog } from "~/connection/catalog";
+ 
+ import { tunnelsEnvironmentLoopback } from "./browserTargetResolver";
+@@ -84,9 +85,10 @@ const previewWebviewConfigAtom = Atom.family((key: string) => {
+     loadPreviewWebviewConfig(
+       environmentId,
+       profileId,
+-      tunnelsEnvironmentLoopback(
+-        get(environmentCatalog.catalogValueAtom).entries.get(environmentId)?.target,
+-      ),
++      get(desktopWslRequiresTunnelAtom(environmentId)) ||
++        tunnelsEnvironmentLoopback(
++          get(environmentCatalog.catalogValueAtom).entries.get(environmentId)?.target,
++        ),
+     ),
+   ).pipe(
+     Atom.swr({
 diff --git a/apps/web/src/components/BranchToolbar.tsx b/apps/web/src/components/BranchToolbar.tsx
 index bb326051109e4814bdfa389758b4b79b0177f2f9..d9324fb4b3f7911136c040d35484658b5d4c077a 100644
 --- a/apps/web/src/components/BranchToolbar.tsx
@@ -856,6 +2210,160 @@ index fe2a9c7ef2fb99104cf71609f82c2e4ee1c0decf..0ba0b6c739f9da1229902ccb43a3b5b9
              <OpenInPicker
                environmentId={environmentId}
                keybindings={keybindings}
+diff --git a/apps/web/src/components/preview/PreviewView.tsx b/apps/web/src/components/preview/PreviewView.tsx
+index af62068a82ba4362584d176c2a3d1a9dcd95da22..1bbcb4c1683618495a39f26532a54eef8d2992fc 100644
+--- a/apps/web/src/components/preview/PreviewView.tsx
++++ b/apps/web/src/components/preview/PreviewView.tsx
+@@ -56,11 +56,7 @@ import {
+   resolveExternalServerUrl,
+ } from "~/browser/browserTargetResolver";
+ import { useEnvironmentSupportsServerBrowser } from "~/state/entities";
+-import {
+-  useEnvironment,
+-  useEnvironmentHttpBaseUrl,
+-  usePrimaryEnvironmentId,
+-} from "~/state/environments";
++import { useEnvironment, useEnvironmentHttpBaseUrl } from "~/state/environments";
+ import { previewEnvironment } from "~/state/preview";
+ import { usePreviewStreamAccess } from "~/state/previewStream";
+ import { useAtomCommand } from "~/state/use-atom-command";
+@@ -95,6 +91,7 @@ import { Badge } from "~/components/ui/badge";
+ import { BrowserSurfaceSlot } from "~/browser/BrowserSurfaceSlot";
+ import {
+   alternatePreviewRuntime,
++  desktopBrowserEnvironmentIdsAtom,
+   useDesktopLoadsLoopback,
+   useRendersServerTabNatively,
+ } from "~/browser/previewRuntime";
+@@ -225,7 +222,7 @@ export function PreviewView({
+   const open = useAtomCommand(previewEnvironment.open);
+   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
+   const environmentLabel = useEnvironment(threadRef.environmentId)?.label ?? null;
+-  const primaryEnvironmentId = usePrimaryEnvironmentId();
++  const desktopEnvironments = useAtomValue(desktopBrowserEnvironmentIdsAtom);
+   const serverBrowser = useEnvironmentSupportsServerBrowser(threadRef.environmentId);
+   const desktopLoadsLoopback = useDesktopLoadsLoopback(threadRef.environmentId);
+   const adjust = useAtomCommand(previewEnvironment.adjust, "preview appearance or zoom");
+@@ -487,7 +484,7 @@ export function PreviewView({
+ 
+   const moveTarget = alternatePreviewRuntime(
+     threadRef.environmentId,
+-    primaryEnvironmentId,
++    desktopEnvironments,
+     serverBrowser,
+     desktopLoadsLoopback,
+     snapshot,
+diff --git a/apps/web/src/components/preview/closePreviewSession.ts b/apps/web/src/components/preview/closePreviewSession.ts
+index bf8b71a8d24912430df8a54a6e1fe642fedbd6c1..263169fde8df00a1f3eeff27359fa4624bf20574 100644
+--- a/apps/web/src/components/preview/closePreviewSession.ts
++++ b/apps/web/src/components/preview/closePreviewSession.ts
+@@ -6,7 +6,10 @@ import type {
+   ScopedThreadRef,
+ } from "@t3tools/contracts";
+ 
+-import { rendersServerTabNatively } from "~/browser/previewRuntime";
++import {
++  desktopBrowserEnvironmentIdsAtom,
++  rendersServerTabNatively,
++} from "~/browser/previewRuntime";
+ import type { SurfacePlacement } from "~/rightPanelStore";
+ import { useClosedViewStore } from "~/closedViewStore";
+ import {
+@@ -15,7 +18,6 @@ import {
+   markPreviewSessionClosing,
+ } from "~/previewStateStore";
+ import { appAtomRegistry } from "~/rpc/atomRegistry";
+-import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
+ 
+ interface ClosePreviewSessionInput<E> {
+   readonly closePreview: (input: {
+@@ -35,7 +37,7 @@ export async function closePreviewSession<E>(
+   // server has unloaded it.
+   const keepMounted = rendersServerTabNatively(
+     input.threadRef.environmentId,
+-    appAtomRegistry.get(primaryEnvironmentIdAtom),
++    appAtomRegistry.get(desktopBrowserEnvironmentIdsAtom),
+     input.snapshot,
+   );
+   if (keepMounted) markPreviewSessionClosing(input.threadRef, input.tabId);
+diff --git a/apps/web/src/components/preview/threadPreviewMiniPlayerState.ts b/apps/web/src/components/preview/threadPreviewMiniPlayerState.ts
+index 63ebe13025adfde5e6562534db567d63c69019b0..f6a458cb31f7b20d2d128de85f77ad64ca0ba7af 100644
+--- a/apps/web/src/components/preview/threadPreviewMiniPlayerState.ts
++++ b/apps/web/src/components/preview/threadPreviewMiniPlayerState.ts
+@@ -7,7 +7,10 @@ import { Atom } from "effect/reactivity";
+ import { create } from "zustand";
+ 
+ import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
+-import { rendersServerTabNatively } from "~/browser/previewRuntime";
++import {
++  desktopBrowserEnvironmentIdsAtom,
++  rendersServerTabNatively,
++} from "~/browser/previewRuntime";
+ import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
+ import { useBrowserLayoutZoomFactor } from "~/browser/useBrowserLayoutZoomFactor";
+ import {
+@@ -18,7 +21,6 @@ import {
+   previewMiniPlayerSourceKey,
+ } from "~/previewMiniPlayerStore";
+ import { useThreadPreviewState } from "~/previewStateStore";
+-import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
+ import type { ChatCanvasPreview } from "../chat/chatCanvasLayout";
+ import { deviceScreenKey, deviceStreamScreenAtom } from "../device/deviceStreamScreen";
+ import {
+@@ -73,11 +75,11 @@ export function useBrowserMiniPlayerSource(
+   const fittedSourceContent = useBrowserSurfaceStore((state) =>
+     runtimeTabId === null ? null : (state.byTabId[runtimeTabId]?.fittedSourceContent ?? null),
+   );
+-  const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
++  const desktopEnvironments = useAtomValue(desktopBrowserEnvironmentIdsAtom);
+   const serverTab =
+     threadRef !== null &&
+     snapshot?.runtime === "server" &&
+-    !rendersServerTabNatively(threadRef.environmentId, primaryEnvironmentId, snapshot);
++    !rendersServerTabNatively(threadRef.environmentId, desktopEnvironments, snapshot);
+   const streamViewport = useStreamedSourceSize((state) =>
+     threadRef &&
+     tabId !== null &&
+diff --git a/apps/web/src/components/preview/usePreviewSession.ts b/apps/web/src/components/preview/usePreviewSession.ts
+index cf350d446c9c8b27ea2dea4b02044541e12479d7..97694b23b7b588882b8d0834452690724af27bc5 100644
+--- a/apps/web/src/components/preview/usePreviewSession.ts
++++ b/apps/web/src/components/preview/usePreviewSession.ts
+@@ -20,7 +20,7 @@ import {
+   readThreadPreviewState,
+   reconcilePreviewServerSessions,
+ } from "~/previewStateStore";
+-import { isElectron } from "~/env";
++import { desktopBrowserEnvironmentIdsAtom } from "~/browser/previewRuntime";
+ import { previewEnvironment } from "~/state/preview";
+ 
+ class PreviewSessionThreadKeyParseError extends Schema.TaggedError<PreviewSessionThreadKeyParseError>()(
+@@ -116,8 +116,6 @@ export function usePreviewSession(threadRef: ScopedThreadRef): void {
+   useAtomValue(previewSessionSyncAtom(scopedThreadKey(threadRef)));
+ }
+ 
+-const inactiveAtom = Atom.make(() => undefined);
+-
+ // Discover background tabs without listing every thread at startup. Keep each
+ // sync while the thread has tabs so later events still arrive while chat is
+ // absent, then release it so closed previews stop costing a list and a fan-out.
+@@ -159,10 +157,11 @@ const desktopHostedPreviewSyncAtom = Atom.family((environmentId: EnvironmentId)
+   }).pipe(Atom.withLabel(`preview:desktop-hosted-sync:${environmentId}`));
+ });
+ 
+-export function useDesktopHostedPreviewSessions(environmentId: EnvironmentId | null): void {
+-  useAtomValue(
+-    isElectron && environmentId !== null
+-      ? desktopHostedPreviewSyncAtom(environmentId)
+-      : inactiveAtom,
+-  );
++const hostedSessionsAtom = Atom.make((get) => {
++  for (const id of get(desktopBrowserEnvironmentIdsAtom))
++    get.mount(desktopHostedPreviewSyncAtom(id));
++});
++
++export function useDesktopHostedPreviewSessions(): void {
++  useAtomValue(hostedSessionsAtom);
+ }
 diff --git a/apps/web/src/components/workflows/WorkflowsPage.tsx b/apps/web/src/components/workflows/WorkflowsPage.tsx
 index bd8c201a3db18a0ec978698295062c57dcdb394b..feb9a3ba5eb1d733ebfc6f688f36206c8cb5054f 100644
 --- a/apps/web/src/components/workflows/WorkflowsPage.tsx
@@ -1290,6 +2798,18 @@ index b4738522f890a8da48f23a946c2e4d2755a324a8..3510a2f589f5639dd3206e3bb348bc2f
    [WS_METHODS.projectsCreateFile]: AuthFilesystemWriteScope,
    [WS_METHODS.projectsCreateDirectory]: AuthFilesystemWriteScope,
    [WS_METHODS.projectsRenameEntry]: AuthFilesystemWriteScope,
+diff --git a/packages/contracts/src/desktopBrowser.ts b/packages/contracts/src/desktopBrowser.ts
+index b7c3981f9ee0bb72aab2b4070255957cd2a0dae6..753583321e5696a3cffca56953b447db088d62c5 100644
+--- a/packages/contracts/src/desktopBrowser.ts
++++ b/packages/contracts/src/desktopBrowser.ts
+@@ -9,6 +9,7 @@ const TabKey = {
+ 
+ export const DesktopBrowserEvent = Schema.Union([
+   Schema.Struct({ type: Schema.Literal("attached"), ...TabKey }),
++  Schema.Struct({ type: Schema.Literal("declined"), ...TabKey }),
+   /** Its `<webview>` went away: closed, crashed, swapped, or devtools took the debugger. */
+   Schema.Struct({ type: Schema.Literal("detached"), ...TabKey }),
+   Schema.Struct({ type: Schema.Literal("cdp"), ...TabKey, message: Schema.String }),
 diff --git a/packages/contracts/src/ipc.ts b/packages/contracts/src/ipc.ts
 index f1e546587c374659f62b09901bcdb9ed86d3fca7..657a38daff58506b1d1f73aa352e90ee5b1d761b 100644
 --- a/packages/contracts/src/ipc.ts
@@ -1412,3 +2932,42 @@ index f1e546587c374659f62b09901bcdb9ed86d3fca7..657a38daff58506b1d1f73aa352e90ee
    setForwardedShortcuts: (shortcuts: ReadonlyArray<PreviewForwardedShortcut>) => Promise<void>;
    createTab: (tabId: string, defaults?: DesktopPreviewTabDefaults) => Promise<void>;
    closeTab: (tabId: string) => Promise<void>;
+diff --git a/packages/shared/src/preview.ts b/packages/shared/src/preview.ts
+index 2b3a90809aa92ad4d90728a4a4b4815457d80fe4..0e4d5c8548a5e0ea9e4a5bb9c30d4f2d5b4e4a90 100644
+--- a/packages/shared/src/preview.ts
++++ b/packages/shared/src/preview.ts
+@@ -49,6 +49,34 @@ export const LSOF_LOCAL_HOST_TOKENS: ReadonlySet<string> = new Set([
+   "[::1]",
+ ]);
+ 
++export interface WindowsTcpListener {
++  readonly port: number;
++  readonly pid: number | null;
++}
++
++const parseWindowsTcpListenerLine = (line: string): WindowsTcpListener | null => {
++  // Foreign port `:0` identifies a listening TCP socket regardless of Windows locale.
++  const fields = line.trim().split(/\s+/);
++  if (fields.length < 4 || fields[0]?.toUpperCase() !== "TCP") return null;
++  const localEndpoint = fields[1] ?? "";
++  const foreignEndpoint = fields[2] ?? "";
++  if (!foreignEndpoint.endsWith(":0")) return null;
++  const lastColon = localEndpoint.lastIndexOf(":");
++  if (lastColon <= 0) return null;
++  const host = localEndpoint.slice(0, lastColon);
++  if (!LSOF_LOCAL_HOST_TOKENS.has(host) && host !== "::") return null;
++  const port = Number(localEndpoint.slice(lastColon + 1));
++  if (!Number.isInteger(port) || port <= 0 || port >= 65536) return null;
++  const pid = Number(fields.at(-1));
++  return { port, pid: Number.isInteger(pid) && pid > 0 ? pid : null };
++};
++
++export const parseWindowsTcpListeners = (raw: string): ReadonlyArray<WindowsTcpListener> =>
++  raw.split(/\r?\n/g).flatMap((line) => {
++    const listener = parseWindowsTcpListenerLine(line);
++    return listener === null ? [] : [listener];
++  });
++
+ const LOOPBACK_PREFIX_PATTERN = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::|\/|$)/i;
+ 
+ export function isLoopbackHost(host: string): boolean {
