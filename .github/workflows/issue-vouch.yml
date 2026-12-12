@@ -21,7 +21,7 @@ concurrency:
 jobs:
   label:
     name: Label issues by author trust
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER == 'groundbox' && 'groundbox-auto-issue-vouch-label' || 'ubuntu-24.04' }}
     permissions:
       contents: read
       issues: write
