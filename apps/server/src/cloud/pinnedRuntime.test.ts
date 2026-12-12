@@ -634,11 +634,11 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
       const root = yield* fs.makeTempDirectoryScoped();
       const alias = path.join(root, "alias");
       yield* Effect.promise(() => NodeFSP.symlink(baseDir, alias, "junction"));
-      const shim = path.join(root, "t3.cmd");
-      const target = path.join(alias, "runtime", "versions", "1.0.0", "t3.exe");
-      yield* fs.writeFileString(path.join(versionsDir, "1.0.0", "t3.exe"), "");
+      const shim = path.join(root, "gcode.cmd");
+      const target = path.join(alias, "gcode", "versions", "1.0.0", "gcode.exe");
+      yield* fs.writeFileString(path.join(versionsDir, "1.0.0", "gcode.exe"), "");
       yield* fs.writeFileString(shim, `@echo off\r\n"${target}" %*`);
-      yield* fs.writeFileString(path.join(baseDir, "runtime", "launchers"), `${shim}\r\n`);
+      yield* fs.writeFileString(path.join(baseDir, "gcode", "launchers"), `${shim}\r\n`);
       assert.isTrue(yield* fs.exists(target));
 
       yield* prunePinnedRuntimes({ baseDir, keep: ["2.0.0"] }).pipe(
