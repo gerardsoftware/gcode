@@ -1,6 +1,6 @@
 {
   "upstream": {
-    "tag": "v0.1.16-nightly.20261212.6091",
+    "tag": "v0.1.16-nightly.20261212.6093",
     "commit": "59f7df5494f471b0fba3736fc6e430faba11d50c"
   },
   "patchFormat": "numbered",

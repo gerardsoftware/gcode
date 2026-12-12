@@ -513668,6 +513668,31 @@ index d66add0623ff563a31ffeca6f23f48748a4514a5..f35b4fe98b9c33218f1909f49d224409
  LOG_FILE="$STATE_DIR/server.log"
  if [ -f "$LOG_FILE" ]; then
    tail -n 80 "$LOG_FILE" 2>/dev/null || true
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index b315f8deb547bc216d1d4e4f0c5d34a56d6c2929..8b062dfe36744f61acd435b86169b665625b5b4a 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -377,6 +377,7 @@ overrides:
+   '@exodus/bytes>@noble/hashes': 1.8.0
+   '@react-navigation/core': 7.24.0
+   unenv: 2.0.0-rc.24
++  blume@2.2.7>@astrojs/mdx: 8.1.6
+   dbus-next>usocket: '-'
+   '@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-darwin-arm64': '-'
+   '@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-darwin-x64': '-'
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index 7cd8223514f4db3a0cb4afe19bebcf6a7dc9cb5c..0728afb3d1641538377df54cea585d2fe30c069a 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -156,6 +156,8 @@ overrides:
+   # @cloudflare/unenv-preset peers on this exact version, but alchemy's runtime
+   # takes a caret range, so lockfile-free installs drift to a newer prerelease.
+   unenv: 2.0.0-rc.24
++  # Blume 2.2.7 uses markdown-satteri 0.4.x, but MDX 8.2 requires 0.5.x on fresh installs.
++  "blume@2.2.7>@astrojs/mdx": 8.1.6
+   # The dbus-next patch drops usocket from the package, but pnpm resolves from the
+   # registry manifest, so the edge has to be cut here as well.
+   "dbus-next>usocket": "-"
 diff --git a/scripts/build-cli-archive.test.ts b/scripts/build-cli-archive.test.ts
 index 3519e1440c6d42e7f04ce9f46f0f551422df6cc0..a3bb37cfda21c6c8afb4c3b4c2fb3155da764b62 100644
 --- a/scripts/build-cli-archive.test.ts
