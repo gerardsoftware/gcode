@@ -392,6 +392,66 @@ index a6834c1861549fd8449ecb08dc17429e3b4f8805..5b53ae4eb9558f0285a8d8237e818753
  export const PREVIEW_GET_CONFIG_CHANNEL = "desktop:preview-get-config";
  export const PREVIEW_IMPORT_SOURCES_CHANNEL = "desktop:preview-import-sources";
  export const PREVIEW_IMPORT_COOKIES_CHANNEL = "desktop:preview-import-cookies";
+diff --git a/apps/desktop/src/ipc/methods/fileDrag.ts b/apps/desktop/src/ipc/methods/fileDrag.ts
+index 227849c5935be1518976e39edf1486c692e820f4..423d98e573cd9ed981f88080bf706ee5ccb8f942 100644
+--- a/apps/desktop/src/ipc/methods/fileDrag.ts
++++ b/apps/desktop/src/ipc/methods/fileDrag.ts
+@@ -1,3 +1,4 @@
++import { DesktopWslTarget } from "@t3tools/contracts";
+ import * as Effect from "effect/Effect";
+ import * as FileSystem from "effect/FileSystem";
+ import * as Option from "effect/Option";
+@@ -5,6 +6,7 @@ import * as Schema from "effect/Schema";
+ import * as Electron from "electron";
+ 
+ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
++import { wslTargetConfig, resolveWslPath } from "../../wsl/DesktopWslPaths.ts";
+ import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+ import * as IpcChannels from "../channels.ts";
+ import { makeIpcMethod } from "../DesktopIpc.ts";
+@@ -12,22 +14,35 @@ import { getHostEnvironmentId } from "./localEnvironment.ts";
+ 
+ export const startFileDrag = makeIpcMethod({
+   channel: IpcChannels.START_FILE_DRAG_CHANNEL,
+-  payload: Schema.Struct({ environmentId: Schema.String, path: Schema.String }),
++  payload: Schema.Struct({
++    environmentId: Schema.String,
++    path: Schema.String,
++    wsl: Schema.optionalKey(DesktopWslTarget),
++  }),
+   result: Schema.Boolean,
+   handler: Effect.fn("desktop.ipc.fileDrag.start")(function* (input, event) {
+     const environment = yield* DesktopEnvironment.DesktopEnvironment;
+     if (environment.platform !== "darwin" && environment.platform !== "win32") return false;
+-    if (!environment.path.isAbsolute(input.path)) return false;
+-    const hostEnvironmentId = yield* getHostEnvironmentId.handler(undefined);
+-    if (hostEnvironmentId === null || input.environmentId !== hostEnvironmentId) return false;
+     const window = yield* (yield* ElectronWindow.ElectronWindow).main;
+     if (Option.isNone(window) || event?.sender.id !== window.value.webContents.id) return false;
++    let file = input.path;
++    if (input.wsl) {
++      if (environment.platform !== "win32") return false;
++      const { backendId, runningDistro } = input.wsl;
++      if (!(yield* wslTargetConfig(input.wsl, input.environmentId))) return false;
++      const converted = yield* resolveWslPath(backendId, runningDistro, input.path);
++      if (converted === null) return false;
++      file = converted;
++    } else {
++      const hostEnvironmentId = yield* getHostEnvironmentId.handler(undefined);
++      if (hostEnvironmentId === null || input.environmentId !== hostEnvironmentId) return false;
++    }
+     const fs = yield* FileSystem.FileSystem;
+-    if (!(yield* fs.exists(input.path))) return false;
++    if (!environment.path.isAbsolute(file) || !(yield* fs.exists(file))) return false;
+     return yield* Effect.promise(async () => {
+       try {
+-        const icon = await Electron.app.getFileIcon(input.path, { size: "normal" });
+-        window.value.webContents.startDrag({ file: input.path, icon });
++        const icon = await Electron.app.getFileIcon(file, { size: "normal" });
++        window.value.webContents.startDrag({ file, icon });
+         return true;
+       } catch {
+         return false;
 diff --git a/apps/desktop/src/ipc/methods/preview.ts b/apps/desktop/src/ipc/methods/preview.ts
 index 8493170a88b03174fb6d20f8d11cfd0d08666049..b1f33c38fac733846e61750419296a8dfcb3a8b9 100644
 --- a/apps/desktop/src/ipc/methods/preview.ts
@@ -442,6 +502,163 @@ index 8493170a88b03174fb6d20f8d11cfd0d08666049..b1f33c38fac733846e61750419296a8d
    resolveTunnelAccess,
    forwardPort,
    stopPortForward,
+diff --git a/apps/desktop/src/ipc/methods/window.ts b/apps/desktop/src/ipc/methods/window.ts
+index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866cb69b3670 100644
+--- a/apps/desktop/src/ipc/methods/window.ts
++++ b/apps/desktop/src/ipc/methods/window.ts
+@@ -6,6 +6,7 @@ import {
+   DesktopEnvironmentBootstrapSchema,
+   DesktopMediaReadSchema,
+   DesktopThemeSchema,
++  DesktopWslTarget,
+   EDITORS,
+   EditorId,
+   PickedThemeFileSchema,
+@@ -18,6 +19,7 @@ import {
+ } from "@t3tools/contracts";
+ import { PROJECT_FAVICON_EXTENSIONS } from "@t3tools/shared/projectFavicon";
+ import { resolveEditorCommand } from "@t3tools/shared/editor";
++import { isWslSharePath } from "@t3tools/shared/path";
+ import * as HostProcess from "@t3tools/shared/HostProcess";
+ import { isRelayTracingEnabled } from "@t3tools/shared/otelEnvironment";
+ import * as FileSystem from "effect/FileSystem";
+@@ -39,7 +41,7 @@ import * as DesktopManagedPolicy from "../../app/DesktopManagedPolicy.ts";
+ import * as DesktopPrimaryPaste from "../../app/DesktopPrimaryPaste.ts";
+ import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
+ import * as DesktopShellEnvironment from "../../shell/DesktopShellEnvironment.ts";
+-import * as DesktopWslBackend from "../../wsl/DesktopWslBackend.ts";
++import { resolveWslPath, runningWslDistro } from "../../wsl/DesktopWslPaths.ts";
+ import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
+ import * as ElectronApp from "../../electron/ElectronApp.ts";
+ import * as ElectronAudio from "../../electron/ElectronAudio.ts";
+@@ -237,6 +239,7 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
+         id: instance.id,
+         label: runningDistro === null ? yield* instance.label : `WSL (${runningDistro})`,
+         runningDistro,
++        ...(config.value.wslRequiresTunnel ? { wslRequiresTunnel: true } : {}),
+         httpBaseUrl: httpBaseUrl.href,
+         wsBaseUrl: toWebSocketBaseUrl(httpBaseUrl),
+         // The renderer uses this token with httpBaseUrl once the backend has reported ready.
+@@ -254,14 +257,6 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
+   }),
+ });
+ 
+-function extractWslDistroFromEnvironmentId(envId: string): string | null {
+-  if (!envId.startsWith(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX)) {
+-    return null;
+-  }
+-  const suffix = envId.slice(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX.length);
+-  return suffix === "default" || suffix.length === 0 ? null : suffix;
+-}
+-
+ export const getLocalEnvironmentBearerToken = DesktopIpc.makeIpcMethod({
+   channel: IpcChannels.GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL,
+   payload: Schema.Void,
+@@ -277,31 +272,9 @@ const windowsPathToWsl = Effect.fn("desktop.ipc.window.windowsPathToWsl")(functi
+   distro: string | null,
+   windowsPath: string,
+ ) {
+-  const linuxUncPath = wslUncPathToLinuxPath(windowsPath);
+-  if (linuxUncPath !== null) return Option.some(linuxUncPath);
++  if (isWslSharePath(windowsPath)) return Option.fromNullishOr(wslUncPathToLinuxPath(windowsPath));
+   const wslEnvironment = yield* DesktopWslEnvironment.DesktopWslEnvironment;
+-  return yield* wslEnvironment.windowsToWslPath(
+-    extractDistroFromUncPath(windowsPath) ?? distro,
+-    windowsPath,
+-  );
+-});
+-
+-// WSL-only mode runs the WSL backend as the primary instance, so a wsl:* target may not be pooled.
+-const targetRunningDistro = Effect.fn("desktop.ipc.window.targetRunningDistro")(function* (
+-  targetId: string,
+-  settings: DesktopAppSettings.DesktopSettings,
+-) {
+-  const pool = yield* DesktopBackendPool.DesktopBackendPool;
+-  const pooled = yield* pool.get(DesktopBackendManager.BackendInstanceId(targetId));
+-  const instance = Option.isSome(pooled)
+-    ? pooled
+-    : settings.wslOnly && settings.wslBackendEnabled
+-      ? Option.some(yield* pool.primary)
+-      : Option.none();
+-  if (Option.isNone(instance)) return undefined;
+-  const config = yield* instance.value.currentConfig;
+-  if (Option.isNone(config) || Option.isSome(config.value.preflightFailure)) return undefined;
+-  return config.value.runningDistro;
++  return yield* wslEnvironment.windowsToWslPath(distro, windowsPath);
+ });
+ 
+ export const pickFolder = DesktopIpc.makeIpcMethod({
+@@ -320,16 +293,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+       return null;
+     }
+     const targetId = options?.targetEnvironmentId;
+-    const wslDistroFromTarget =
+-      targetId !== undefined && targetId.startsWith(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX)
+-        ? extractWslDistroFromEnvironmentId(targetId)
+-        : null;
+-    const useWsl =
+-      targetId !== undefined &&
+-      targetId !== PRIMARY_LOCAL_ENVIRONMENT_ID &&
+-      targetId.startsWith(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX);
+-    // Match the orchestrator's persisted distro fallback for wsl:default.
+-    const wslDistro = useWsl ? (wslDistroFromTarget ?? settings.wslDistro) : null;
++    // Older renderers address a WSL-only primary by its synthetic wsl:* picker id.
++    const backendId =
++      settings.wslOnly && settings.wslBackendEnabled && targetId?.startsWith("wsl:")
++        ? PRIMARY_LOCAL_ENVIRONMENT_ID
++        : targetId;
++    const wslDistro = backendId ? yield* runningWslDistro(backendId) : null;
++    const useWsl = wslDistro !== null;
+     const defaultPath = useWsl
+       ? Option.fromNullishOr(
+           resolveWslPickFolderDefaultPath(
+@@ -339,7 +309,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+             Option.getOrNull(yield* wslEnvironment.getUserHome(wslDistro)),
+           ),
+         )
+-      : environment.resolvePickFolderDefaultPath(options);
++      : targetId?.startsWith("wsl:")
++        ? Option.none<string>()
++        : environment.resolvePickFolderDefaultPath(options);
+     const selectedPath = yield* dialog.pickFolder({
+       owner: yield* electronWindow.focusedMainOrFirst,
+       defaultPath,
+@@ -347,15 +319,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+     if (Option.isNone(selectedPath)) {
+       return null;
+     }
+-    if (!useWsl) {
+-      return selectedPath.value;
+-    }
++    if (!backendId || !useWsl) return selectedPath.value;
++    if ((yield* runningWslDistro(backendId)) !== wslDistro) return null;
+     // Only the target backend's running distro can take a Linux path; any other UNC folder keeps its
+     // distro so the renderer routes it, or asks for that distro's backend.
+     const uncDistro = extractDistroFromUncPath(selectedPath.value);
+-    if (uncDistro !== null) {
+-      const runningDistro = yield* targetRunningDistro(targetId, settings);
+-      if (runningDistro?.toLowerCase() !== uncDistro.toLowerCase()) return selectedPath.value;
++    if (uncDistro !== null && wslDistro.toLowerCase() !== uncDistro.toLowerCase()) {
++      return selectedPath.value;
+     }
+     const converted = yield* windowsPathToWsl(wslDistro, selectedPath.value);
+     return Option.getOrElse(converted, () => selectedPath.value);
+@@ -380,6 +350,15 @@ export const toLocalBackendPath = DesktopIpc.makeIpcMethod({
+   }),
+ });
+ 
++export const toWindowsPath = DesktopIpc.makeIpcMethod({
++  channel: IpcChannels.TO_WINDOWS_PATH_CHANNEL,
++  payload: Schema.Struct({ target: DesktopWslTarget, linuxPath: Schema.String }),
++  result: Schema.NullOr(Schema.String),
++  handler: Effect.fn("desktop.ipc.window.toWindowsPath")(function* ({ target, linuxPath }) {
++    return yield* resolveWslPath(target.backendId, target.runningDistro, linuxPath);
++  }),
++});
++
+ export const pickProjectFavicon = DesktopIpc.makeIpcMethod({
+   channel: IpcChannels.PICK_PROJECT_FAVICON_CHANNEL,
+   payload: Schema.UndefinedOr(Schema.String),
 diff --git a/apps/desktop/src/ipc/methods/wslEditor.ts b/apps/desktop/src/ipc/methods/wslEditor.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..8ac83b1103077bfc26e9fcaeefcfd1ef94198894
@@ -2029,6 +2246,425 @@ index a88fee1d34b75fd1f319f497911c0e1b7358bd49..42416d36cbd17b9a22c79cec3a3bf1b9
    useOpenFavoriteEditorShortcut({
      enabled: showOpenInPicker && !backgroundThread,
      environmentId: openInEnvironmentId,
+diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
+index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a60f0f73e 100644
+--- a/apps/web/src/components/CommandPalette.tsx
++++ b/apps/web/src/components/CommandPalette.tsx
+@@ -50,11 +50,9 @@ import {
+   AuthOrchestrationOperateScope,
+   AuthSourceControlWriteScope,
+   AuthFilesystemReadScope,
+-  type DesktopWslState,
+   type EnvironmentId,
+   type FilesystemBrowseResult,
+   SourceControlProviderKind,
+-  PRIMARY_LOCAL_ENVIRONMENT_ID,
+   type Project,
+   resolveEnvironmentMachineKind,
+   type ScopedProjectRef,
+@@ -104,6 +102,7 @@ import {
+   useReducer,
+   useRef,
+   useState,
++  type ClipboardEvent,
+   type KeyboardEvent,
+   type ReactNode,
+ } from "react";
+@@ -111,8 +110,8 @@ import type { LegendListRef } from "@legendapp/list/react";
+ import { useAtomValue } from "@effect/atom-react";
+ 
+ import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
+-import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
+-import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
++import { useDesktopWslTarget } from "../connection/desktopWslTarget";
++import { readWslProjectSelection } from "../connection/desktopWslPaths";
+ import { useHandleNewThread } from "../hooks/useHandleNewThread";
+ import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
+ import { copyActiveReference } from "../lib/copyThreadReference";
+@@ -184,7 +183,7 @@ import {
+   isUnsupportedWindowsProjectPath,
+   resolveProjectPathForDispatch,
+ } from "@t3tools/client-runtime/state/projects";
+-import { resolvePastedPath } from "@t3tools/shared/path";
++import { isWindowsDrivePath, isWslSharePath, resolvePastedPath } from "@t3tools/shared/path";
+ import {
+   dispatchCommandPalette,
+   getCommandPaletteReturnFocus,
+@@ -214,12 +213,6 @@ import {
+   newProjectId,
+ } from "../lib/utils";
+ import { buildThreadRouteParams } from "../threadRoutes";
+-import {
+-  applyWslEnvironmentConfiguration,
+-  parseWslUncPath,
+-  resolveProjectPickerTarget,
+-  resolveWslProjectSelection,
+-} from "../wslPaths";
+ import {
+   resolveCommandPaletteProject,
+   ADDON_ICON_CLASS,
+@@ -567,7 +560,6 @@ function OpenCommandPaletteDialog(props: {
+   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+     reportFailure: false,
+   });
+-  const desktopLocalBootstraps = useDesktopLocalBootstraps();
+   const primaryEnvironmentId = usePrimaryEnvironmentId();
+   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
+   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
+@@ -861,21 +853,7 @@ function OpenCommandPaletteDialog(props: {
+   const canCreateProject = useEnvironmentScope(browseEnvironmentId, AuthOrchestrationOperateScope);
+   const browseEnvironment =
+     environments.find((environment) => environment.environmentId === browseEnvironmentId) ?? null;
+-  const browseEnvironmentIsDesktopLocal =
+-    browseEnvironment !== null && isDesktopLocalConnectionTarget(browseEnvironment.entry.target);
+-  // pickFolder routes desktop-local environments by pool id, not catalog environmentId.
+-  const browseDesktopInstanceId = (() => {
+-    if (!browseEnvironmentIsDesktopLocal || browseEnvironment === null) {
+-      return null;
+-    }
+-    const displayUrl = browseEnvironment.displayUrl;
+-    if (displayUrl === null) {
+-      return null;
+-    }
+-    return (
+-      desktopLocalBootstraps.find((bootstrap) => bootstrap.httpBaseUrl === displayUrl)?.id ?? null
+-    );
+-  })();
++  const browseWsl = useDesktopWslTarget(browseEnvironmentId);
+   const sourceControlDiscovery = useEnvironmentQuery(
+     browseEnvironmentId === null
+       ? null
+@@ -887,6 +865,11 @@ function OpenCommandPaletteDialog(props: {
+   const browseEnvironmentPlatform = getEnvironmentBrowsePlatform(
+     browseEnvironment?.serverConfig?.environment.platform.os,
+   );
++  const browsingLocalDesktop =
++    window.desktopBridge !== undefined &&
++    (browseWsl !== null ||
++      (browseEnvironmentId === primaryEnvironmentId &&
++        !(isWindowsPlatform(navigator.platform) && browseEnvironmentPlatform === "Linux")));
+   const isRemoteProjectCloneFlow = addProjectCloneFlow !== null;
+   const isRemoteProjectRepositoryStep = addProjectCloneFlow?.step === "repository";
+   const pinnedCloneDirectoryName =
+@@ -1212,6 +1195,73 @@ function OpenCommandPaletteDialog(props: {
+     setHighlightedItemValue(null);
+   });
+ 
++  function selectWslFolder(path: string) {
++    const selection = readWslProjectSelection(path);
++    if (workspaceFolder && selection?.environmentId !== workspaceFolder.thread.environmentId) {
++      setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
++      return null;
++    }
++    if (!selection) {
++      toastManager.add(
++        stackedThreadToast({
++          type: "error",
++          title: gt`Could not add WSL project`,
++          description: gt`Start the matching WSL backend, then choose the folder again.`,
++        }),
++      );
++      return null;
++    }
++    if (addProjectCloneFlow && selection.environmentId !== addProjectCloneFlow.environmentId) {
++      toastManager.add(
++        stackedThreadToast({
++          type: "error",
++          title: gt`Clone failed`,
++          description: gt`Choose a folder in the environment the repository is cloned into.`,
++        }),
++      );
++      return null;
++    }
++    return selection;
++  }
++
++  function handleFolderPaste(event: ClipboardEvent<HTMLInputElement>) {
++    if (!canBrowsePaths || !browsingLocalDesktop) return;
++    const path = resolvePastedPath("", event.clipboardData.getData("text/plain").trim());
++    if (isWslSharePath(path)) {
++      event.preventDefault();
++      browseNavigation.invalidate();
++      clearTypedHighlight();
++      const selection = selectWslFolder(path);
++      if (!selection) return;
++      if (selection.environmentId !== browseEnvironmentId) {
++        setAddProjectEnvironmentId(selection.environmentId);
++      }
++      const suffix = hasTrailingPathSeparator(path) && selection.linuxPath !== "/" ? "/" : "";
++      setQuery(selection.linuxPath + suffix);
++    } else if (browseWsl && isWindowsDrivePath(path)) {
++      event.preventDefault();
++      clearTypedHighlight();
++      setQuery(path);
++      let converted: string | null = null;
++      void browseNavigation.run(
++        async () => {
++          converted =
++            (await window.desktopBridge
++              ?.toLocalBackendPath(browseWsl.backendId, path)
++              .catch(() => null)) ?? null;
++        },
++        () => {
++          if (converted) setQuery(converted);
++          else
++            toastManager.add({
++              type: "error",
++              title: gt`The file is unavailable on this computer.`,
++            });
++        },
++      );
++    }
++  }
++
+   function handleQueryChange(nextQuery: string, source: EventTarget | null): void {
+     browseNavigation.invalidate();
+     clearTypedHighlight();
+@@ -3164,20 +3214,8 @@ function OpenCommandPaletteDialog(props: {
+     canCreateProjectInEnvironment(browseEnvironment?.connection.phase) &&
+     !isRemoteProjectPending;
+   const fileManagerName = getLocalFileManagerName(navigator.platform, messages);
+-  // The native WSL picker can strip the distro name when it converts a UNC path.
+-  const workspaceCanUseFileManager =
+-    browseEnvironmentIsDesktopLocal &&
+-    !(isWindowsPlatform(navigator.platform) && browseEnvironmentPlatform === "Linux") &&
+-    (browseEnvironmentId === primaryEnvironmentId || browseDesktopInstanceId !== null);
+   const canOpenProjectFromFileManager =
+-    isBrowsing &&
+-    browseEnvironmentId !== null &&
+-    (workspaceFolder === null
+-      ? browseEnvironmentId === primaryEnvironmentId ||
+-        (browseEnvironmentIsDesktopLocal && browseDesktopInstanceId !== null)
+-      : workspaceCanUseFileManager) &&
+-    typeof window !== "undefined" &&
+-    window.desktopBridge !== undefined;
++    isBrowsing && browseEnvironmentId !== null && browsingLocalDesktop;
+   const fileManagerInitialPath = (() => {
+     if (!canOpenProjectFromFileManager) {
+       return undefined;
+@@ -3443,20 +3481,8 @@ function OpenCommandPaletteDialog(props: {
+ 
+     setIsPickingProjectFolder(true);
+     let pickedPath: string | null = null;
+-    let desktopWslState: DesktopWslState | null = null;
+     try {
+-      desktopWslState =
+-        browseEnvironmentId === primaryEnvironmentId && browseEnvironmentPlatform === "Linux"
+-          ? ((await window.desktopBridge?.getWslState().catch(() => null)) ?? null)
+-          : null;
+-      // WSL-only primaries need their pool id from desktop settings; the native picker converts WSL UNC
+-      // paths.
+-      const pickerTargetEnvironmentId = resolveProjectPickerTarget({
+-        browseEnvironmentId,
+-        primaryEnvironmentId,
+-        desktopInstanceId: browseDesktopInstanceId,
+-        wslConfiguration: desktopWslState,
+-      });
++      const pickerTargetEnvironmentId = browseWsl?.backendId;
+       const pickerOptions = {
+         ...(fileManagerInitialPath ? { initialPath: fileManagerInitialPath } : {}),
+         ...(pickerTargetEnvironmentId ? { targetEnvironmentId: pickerTargetEnvironmentId } : {}),
+@@ -3474,72 +3500,14 @@ function OpenCommandPaletteDialog(props: {
+     if (!pickedPath || folderSelectionIsStale()) {
+       return;
+     }
+-    if (parseWslUncPath(pickedPath)) {
+-      if (desktopWslState === null) {
+-        desktopWslState = (await window.desktopBridge?.getWslState().catch(() => null)) ?? null;
+-        if (folderSelectionIsStale()) return;
+-      }
+-      let primaryRunningDistro: string | null = null;
+-      try {
+-        primaryRunningDistro =
+-          window.desktopBridge
+-            ?.getLocalEnvironmentBootstraps()
+-            .find((bootstrap) => bootstrap.id === PRIMARY_LOCAL_ENVIRONMENT_ID)?.runningDistro ??
+-          null;
+-      } catch {}
+-      const selection = resolveWslProjectSelection(
+-        pickedPath,
+-        applyWslEnvironmentConfiguration(
+-          environments.flatMap((environment) => {
+-            const backendId = desktopLocalBackendId(environment.entry.target);
+-            if (!backendId) {
+-              return [];
+-            }
+-
+-            const bootstrap = desktopLocalBootstraps.find(
+-              (candidate) => candidate.httpBaseUrl === environment.displayUrl,
+-            );
+-            const runningDistro = bootstrap?.runningDistro ?? null;
+-            return [{ environmentId: environment.environmentId, backendId, runningDistro }];
+-          }),
+-          primaryEnvironmentId,
+-          desktopWslState ?? null,
+-          primaryRunningDistro,
+-        ),
+-      );
+-      if (!selection) {
+-        if (workspaceFolder !== null) {
+-          setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
+-          return;
+-        }
+-        toastManager.add(
+-          stackedThreadToast({
+-            type: "error",
+-            title: gt`Could not add WSL project`,
+-            description: gt`Start the matching WSL backend, then choose the folder again.`,
+-          }),
+-        );
+-        return;
+-      }
++    if (isWslSharePath(pickedPath)) {
++      const selection = selectWslFolder(pickedPath);
++      if (!selection) return;
+       if (workspaceFolder !== null) {
+-        if (selection.environmentId !== workspaceFolder.thread.environmentId) {
+-          setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
+-        } else {
+-          await submitBrowseFolder(selection.linuxPath, closeProjectView);
+-        }
++        await submitBrowseFolder(selection.linuxPath, closeProjectView);
+         return;
+       }
+       if (addProjectCloneFlow?.step === "confirm") {
+-        if (selection.environmentId !== addProjectCloneFlow.environmentId) {
+-          toastManager.add(
+-            stackedThreadToast({
+-              type: "error",
+-              title: gt`Clone failed`,
+-              description: gt`Choose a folder in the environment the repository is cloned into.`,
+-            }),
+-          );
+-          return;
+-        }
+         await submitAddProjectCloneFlow(
+           getCloneDestinationForPickedFolder({
+             pickedPath: selection.linuxPath,
+@@ -3709,6 +3677,7 @@ function OpenCommandPaletteDialog(props: {
+             ? { startAddon: workspaceFolder === null ? <FolderPlusIcon /> : <FolderIcon /> }
+             : {}),
+         onKeyDown: handleKeyDown,
++        onPaste: handleFolderPaste,
+       }}
+       mode="none"
+       items={resultRows.itemValues}
+diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
+index 669b3dd11efce954fbfdd119bf58cec993e64d4f..94c154962645cdca1d4ec6b131c2ab10b6fe221e 100644
+--- a/apps/web/src/components/Sidebar.tsx
++++ b/apps/web/src/components/Sidebar.tsx
+@@ -1,3 +1,5 @@
++import { readDesktopWslTarget } from "../connection/desktopWslTarget";
++import { copyWslPath } from "../connection/desktopWslPaths";
+ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+ import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+ import { m } from "../i18n/messages";
+@@ -1307,11 +1309,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+       const api = readLocalApi();
+       if (!api) return;
+       void (async () => {
++        const wsl = readDesktopWslTarget(group.environmentId);
+         const clicked = await settlePromise(() =>
+           api.contextMenu.show(
+             [
+               { id: "new-thread", label: gt`New thread` },
+-              { id: "copy-path", label: gt`Copy path` },
++              { id: "copy-path", label: wsl ? gt`Copy Linux path` : gt`Copy path` },
++              ...(wsl ? [{ id: "copy-windows-path", label: gt`Copy Windows path` }] : []),
+               ...(canPinProject(group)
+                 ? [
+                     group.pinned
+@@ -1330,6 +1334,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+           case "new-thread":
+             startThreadInProjectFolder(group);
+             return;
++          case "copy-windows-path":
++            if (wsl) await copyWslPath(wsl, group.workspaceRoot, true);
++            return;
+           case "copy-path":
+             copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
+             return;
+@@ -3077,9 +3084,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+         const workspacePath =
+           session.worktreePath ??
+           projectByKey.get(`${session.environmentId}:${session.projectId}`)?.workspaceRoot;
++        const wsl = readDesktopWslTarget(session.environmentId);
+         const clicked = await settlePromise(() =>
+           api.contextMenu.show(
+             buildDraftActionMenuItems({
++              wsl: wsl !== null,
+               hasPath: Boolean(workspacePath),
+               hasBranch: Boolean(session.branch),
+               hasProject: projectGroup != null,
+@@ -3097,6 +3106,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+                 projectId: session.projectId,
+               });
+             return;
++          case "copy-windows-path":
++            if (wsl && workspacePath) await copyWslPath(wsl, workspacePath, true);
++            return;
+           case "copy-path":
+             if (workspacePath) copyPathToClipboard(workspacePath, { path: workspacePath });
+             return;
+@@ -3156,9 +3168,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+         );
+         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
+         const wasPoppedOut = isThreadPoppedOut(threadRef);
++        const wsl = readDesktopWslTarget(thread.environmentId);
+         const clicked = await settlePromise(() =>
+           api.contextMenu.show(
+             buildSidebarThreadMenuItems({
++              wsl: wsl !== null,
+               canOperate: readEnvironmentScope(
+                 threadRef.environmentId,
+                 AuthOrchestrationOperateScope,
+@@ -3294,6 +3308,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+           case "mark-unread":
+             markThreadUnread(threadRef);
+             return;
++          case "copy-windows-path":
+           case "copy-path":
+             if (!threadWorkspacePath) {
+               toastManager.add(
+@@ -3305,7 +3320,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+               );
+               return;
+             }
+-            copyPathToClipboard(threadWorkspacePath, { path: threadWorkspacePath });
++            if (wsl && clicked.value === "copy-windows-path") {
++              await copyWslPath(wsl, threadWorkspacePath, true);
++            } else {
++              copyPathToClipboard(threadWorkspacePath, { path: threadWorkspacePath });
++            }
+             return;
+           case "copy-branch":
+             if (thread.branch) {
+diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
+index a2370d84e8f6faa00f669f5070f8f9a79569b657..b0af47cec46e284982285a7cd49d306633cee621 100644
+--- a/apps/web/src/components/chat/ChatComposer.tsx
++++ b/apps/web/src/components/chat/ChatComposer.tsx
+@@ -3714,14 +3714,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+     const target = resolveFolderTarget();
+     if (!pickFolder || target === "remote") return;
+     const draftKey = attachmentTargetKeyRef.current;
+-    // gitCwd is a path on the backend; it only names a folder here when no WSL conversion applies.
+-    const initialPath = target === "local" ? gitCwd : null;
+-    const path = await pickFolder(initialPath ? { initialPath } : undefined).catch(() => {
++    const options = {
++      ...(gitCwd ? { initialPath: gitCwd } : {}),
++      ...(target !== "local" ? { targetEnvironmentId: target.wslBackendId } : {}),
++    };
++    const path = await pickFolder(options).catch(() => {
+       toastManager.add({ type: "error", title: gt`Couldn't open the folder picker` });
+       return null;
+     });
+     if (path === null) return;
+-    addFolderPaths([{ name: path, path }], target, draftKey);
++    // A WSL-targeted picker already converted the selected folder. A different distro stays UNC.
++    addFolderPaths([{ name: path, path }], path.startsWith("/") ? "local" : target, draftKey);
+   };
+   const pickComposerFolderStable = useStableCallback(pickComposerFolder);
+ 
 diff --git a/apps/web/src/components/chat/MarkdownFileLink.tsx b/apps/web/src/components/chat/MarkdownFileLink.tsx
 index 3621ac39bfd176a7147855356890cd099e1127ed..3f8dabbfd0308cf92f39bc30bafa72bc4b1cd86b 100644
 --- a/apps/web/src/components/chat/MarkdownFileLink.tsx
@@ -2164,6 +2800,21 @@ index a43ccdd1d75b0ef5b9be41c9f23b2a0299f0bfa1..28bbc859baa92a54e0efb83c22e2f74e
    );
    // Each chat opens its own checkout, so it hears the chord in the window that shows it only.
    const view = useOwnerWindow();
+diff --git a/apps/web/src/components/files/FileBrowserPanel.tsx b/apps/web/src/components/files/FileBrowserPanel.tsx
+index 7f4aa23830d9f4e5cda86a2c741eb74fe18e9e64..277e6b56f706d0838db00ede671152a2acb483ca 100644
+--- a/apps/web/src/components/files/FileBrowserPanel.tsx
++++ b/apps/web/src/components/files/FileBrowserPanel.tsx
+@@ -308,7 +308,9 @@ export default function FileBrowserPanel({
+             ...(downloadFile && item.kind !== "directory"
+               ? [{ id: "download", label: gt({ context: "verb, saves a file" })`Download` }]
+               : []),
+-            { id: "copy-path", label: gt`Copy path` },
++            ...(fileMenuItems.some((item) => item.id === "copy-linux-path")
++              ? []
++              : [{ id: "copy-path", label: gt`Copy path` }]),
+             { id: "copy-mention", label: gt`Copy mention` },
+             { id: "add-to-chat", label: gt`Add to chat` },
+           ],
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
 index fe2a9c7ef2fb99104cf71609f82c2e4ee1c0decf..0ba0b6c739f9da1229902ccb43a3b5b996297683 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
@@ -2364,6 +3015,138 @@ index cf350d446c9c8b27ea2dea4b02044541e12479d7..97694b23b7b588882b8d083445269072
 +export function useDesktopHostedPreviewSessions(): void {
 +  useAtomValue(hostedSessionsAtom);
  }
+diff --git a/apps/web/src/components/threadActionMenu.logic.ts b/apps/web/src/components/threadActionMenu.logic.ts
+index cf9d0cbce05fc7635ca0e8a6aa0289f3c68333c8..dc525d42cda2aab7abcaa4a1399860dbfc702b10 100644
+--- a/apps/web/src/components/threadActionMenu.logic.ts
++++ b/apps/web/src/components/threadActionMenu.logic.ts
+@@ -31,6 +31,7 @@ export type ThreadActionMenuId =
+   | "continue-elsewhere"
+   | "copy"
+   | "copy-path"
++  | "copy-windows-path"
+   | "copy-branch"
+   | "copy-thread"
+   | "copy-thread-id"
+@@ -43,6 +44,7 @@ export type GroupMenuId = "groups" | "group" | `group:${string}` | "ungroup";
+ export type DraftActionMenuId =
+   | "copy"
+   | "copy-path"
++  | "copy-windows-path"
+   | "copy-branch"
+   | "project-settings"
+   | "discard";
+@@ -50,6 +52,7 @@ export type DraftActionMenuId =
+ export function buildDraftActionMenuItems(
+   options: {
+     readonly hasPath: boolean;
++    readonly wsl?: boolean;
+     readonly hasBranch: boolean;
+     readonly hasProject: boolean;
+   },
+@@ -62,15 +65,7 @@ export function buildDraftActionMenuItems(
+       icon: "copy",
+       disabled: !options.hasPath && !options.hasBranch,
+       children: [
+-        ...(options.hasPath
+-          ? [
+-              {
+-                id: "copy-path" as const,
+-                label: resolve(msg({ context: "copy the file path" })`Path`),
+-                icon: "folder",
+-              },
+-            ]
+-          : []),
++        ...(options.hasPath ? workspaceCopyItems(options.wsl, resolve) : []),
+         ...(options.hasBranch
+           ? [
+               {
+@@ -103,6 +98,7 @@ export function buildDraftActionMenuItems(
+ 
+ export interface ThreadActionMenuState {
+   readonly canOperate: boolean;
++  readonly wsl?: boolean;
+   /** Settle, snooze and their undo stay available until the host denies the operate scope. */
+   readonly canTriage?: boolean;
+   readonly canFind?: boolean;
+@@ -173,6 +169,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
+     "share-guest",
+     "copy",
+     "copy-path",
++    "copy-windows-path",
+     "copy-branch",
+     "copy-thread",
+     "copy-thread-id",
+@@ -285,9 +282,36 @@ function snoozeChildren(
+   ];
+ }
+ 
++function workspaceCopyItems(
++  wsl: boolean | undefined,
++  resolve: MessageResolver,
++  separatorBefore = false,
++) {
++  return [
++    {
++      id: "copy-path" as const,
++      label: wsl
++        ? resolve(msg("Copy Linux path"))
++        : resolve(msg({ context: "copy the file path" })`Path`),
++      icon: "folder" as const,
++      ...(separatorBefore ? { separatorBefore } : {}),
++    },
++    ...(wsl
++      ? [
++          {
++            id: "copy-windows-path" as const,
++            label: resolve(msg("Copy Windows path")),
++            icon: "folder" as const,
++          },
++        ]
++      : []),
++  ];
++}
++
+ /** Thread identifiers first, then workspace details. */
+ function copyChildren(
+   branch: string | null,
++  wsl: boolean | undefined,
+   resolve: MessageResolver,
+ ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
+   return [
+@@ -307,12 +331,7 @@ function copyChildren(
+           },
+         ]
+       : []),
+-    {
+-      id: "copy-path",
+-      label: resolve(msg({ context: "copy the file path" })`Path`),
+-      icon: "folder",
+-      separatorBefore: !branch,
+-    },
++    ...workspaceCopyItems(wsl, resolve, !branch),
+   ];
+ }
+ 
+@@ -509,7 +528,9 @@ export function buildSidebarThreadMenuItems(
+       {
+         id: "copy",
+         label: resolve(msg({ context: "submenu of things to copy" })`Copy`),
+-        children: copyChildren(state.branch, resolve).map(({ icon: _icon, ...child }) => child),
++        children: copyChildren(state.branch, state.wsl, resolve).map(
++          ({ icon: _icon, ...child }) => child,
++        ),
+       },
+     ],
+     [
+@@ -683,7 +704,7 @@ export function buildThreadActionMenuItems(
+       label: resolve(msg({ context: "submenu of things to copy" })`Copy`),
+       icon: "copy",
+       separatorBefore: true,
+-      children: copyChildren(state.branch, resolve),
++      children: copyChildren(state.branch, state.wsl, resolve),
+     },
+     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
+     {
 diff --git a/apps/web/src/components/workflows/WorkflowsPage.tsx b/apps/web/src/components/workflows/WorkflowsPage.tsx
 index bd8c201a3db18a0ec978698295062c57dcdb394b..feb9a3ba5eb1d733ebfc6f688f36206c8cb5054f 100644
 --- a/apps/web/src/components/workflows/WorkflowsPage.tsx
@@ -2405,6 +3188,53 @@ index eb46a09ab3ac689ae395537f40ebddca6dbc3204..b55a6482c0222cbc8c1f4e29604ea9e7
              entry.httpBaseUrl !== previous.httpBaseUrl ||
              entry.wsBaseUrl !== previous.wsBaseUrl ||
              entry.bootstrapToken !== previous.bootstrapToken
+diff --git a/apps/web/src/connection/desktopWslPaths.ts b/apps/web/src/connection/desktopWslPaths.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c4b2d8f1af6703304c0a96be46c8f63e06c3da9
+--- /dev/null
++++ b/apps/web/src/connection/desktopWslPaths.ts
+@@ -0,0 +1,41 @@
++import type { DesktopWslTarget, EnvironmentId } from "@t3tools/contracts";
++import { splitFilePathPosition } from "@t3tools/shared/fileLinks";
++import { msg } from "gt-react";
++
++import { m } from "../i18n/messages";
++import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
++import { toastManager } from "../components/ui/toast";
++import { appAtomRegistry } from "../rpc/atomRegistry";
++import { resolveWslProjectSelection, type WslProjectSelection } from "../wslPaths";
++import { environmentCatalog } from "./catalog";
++import { readDesktopWslTarget } from "./desktopWslTarget";
++
++export function readWslProjectSelection(path: string): WslProjectSelection<EnvironmentId> | null {
++  const ids = appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries.keys();
++  return resolveWslProjectSelection(
++    path,
++    Array.from(ids).flatMap((environmentId) => {
++      const wsl = readDesktopWslTarget(environmentId);
++      return wsl ? [{ ...wsl, environmentId }] : [];
++    }),
++  );
++}
++
++async function windowsPathForClipboard(target: DesktopWslTarget, input: string) {
++  const { path } = splitFilePathPosition(input);
++  const converted = await window.desktopBridge?.toWindowsPath(target, path);
++  if (!converted) throw new Error(m(msg("The file is unavailable on this computer.")));
++  return converted + input.slice(path.length);
++}
++
++export async function copyWslPath(target: DesktopWslTarget, path: string, windows: boolean) {
++  try {
++    await writeTextToClipboard(windows ? await windowsPathForClipboard(target, path) : path);
++  } catch (error) {
++    toastManager.add({
++      type: "error",
++      title: m(msg("Failed to copy path")),
++      description: error instanceof Error ? error.message : m(msg("An error occurred.")),
++    });
++  }
++}
 diff --git a/apps/web/src/connection/desktopWslTarget.ts b/apps/web/src/connection/desktopWslTarget.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..7e52af90b9ac98fbca86cfc15b51ff95c9086f31
@@ -2510,6 +3340,76 @@ index 75c6904731ee6318f7042a9f58c35e5a3d944652..63a09c3a93d79dcfd422692e34dd6569
 -export function useDesktopLocalBootstraps(): ReadonlyArray<DesktopEnvironmentBootstrap> {
 -  return useAtomValue(desktopLocalBootstrapsAtom);
 -}
+diff --git a/apps/web/src/desktopAppActivation.ts b/apps/web/src/desktopAppActivation.ts
+index dbb34dd7e270edf75cec6e76c555ed68f5dcf8db..b525e833adcdb2c75cdd62eed549dda40839a4fd 100644
+--- a/apps/web/src/desktopAppActivation.ts
++++ b/apps/web/src/desktopAppActivation.ts
+@@ -1,3 +1,4 @@
++import { isWindowsDrivePath, isWslSharePath } from "@t3tools/shared/path";
+ import type {
+   DesktopAppActivationFailure,
+   DesktopAppActivationRequest,
+@@ -21,7 +22,10 @@ export interface DesktopAppActivationTarget {
+ }
+ 
+ export interface DesktopAppActivationDependencies {
+-  readonly getTarget: () => DesktopAppActivationTarget | null;
++  readonly getTarget: (environmentId?: EnvironmentId) => DesktopAppActivationTarget | null;
++  readonly resolveWslWorkspace: (
++    workspaceRoot: string,
++  ) => Promise<{ environmentId: EnvironmentId; linuxPath: string } | null>;
+   readonly findProject: (
+     environmentId: EnvironmentId,
+     workspaceRoot: string,
+@@ -58,7 +62,26 @@ export async function handleDesktopAppActivationRequest(
+   request: DesktopAppActivationRequest,
+   dependencies: DesktopAppActivationDependencies,
+ ): Promise<DesktopAppActivationResponse> {
+-  const target = dependencies.getTarget();
++  let target = dependencies.getTarget();
++  let workspaceRoot = request.workspaceRoot;
++  let requestPlatform = desktopPlatformToEnvironmentOs(request.platform);
++  if (
++    requestPlatform === "windows" &&
++    (isWslSharePath(workspaceRoot) ||
++      (target?.platform === "linux" && isWindowsDrivePath(workspaceRoot)))
++  ) {
++    const selected = await dependencies.resolveWslWorkspace(workspaceRoot);
++    if (!selected) {
++      return failure(
++        request.requestId,
++        "environment-unavailable",
++        "Start the matching WSL backend, then choose the folder again.",
++      );
++    }
++    target = dependencies.getTarget(selected.environmentId);
++    workspaceRoot = selected.linuxPath;
++    requestPlatform = "linux";
++  }
+   if (target === null) {
+     return failure(
+       request.requestId,
+@@ -67,7 +90,6 @@ export async function handleDesktopAppActivationRequest(
+     );
+   }
+ 
+-  const requestPlatform = desktopPlatformToEnvironmentOs(request.platform);
+   if (requestPlatform !== target.platform) {
+     return failure(
+       request.requestId,
+@@ -76,10 +98,10 @@ export async function handleDesktopAppActivationRequest(
+     );
+   }
+ 
+-  let projectId = dependencies.findProject(target.environmentId, request.workspaceRoot)?.id ?? null;
++  let projectId = dependencies.findProject(target.environmentId, workspaceRoot)?.id ?? null;
+   if (projectId === null) {
+     try {
+-      projectId = await dependencies.createProject(target.environmentId, request.workspaceRoot);
++      projectId = await dependencies.createProject(target.environmentId, workspaceRoot);
+       await dependencies.waitForProject({ environmentId: target.environmentId, projectId });
+     } catch (error) {
+       return failure(
 diff --git a/apps/web/src/editorPreferences.ts b/apps/web/src/editorPreferences.ts
 index 55db9d23285d0baebb67ea40e00352300d423624..4ad79b1fabaa9167349888981fd62b25f39fde24 100644
 --- a/apps/web/src/editorPreferences.ts
@@ -2588,6 +3488,423 @@ index 55db9d23285d0baebb67ea40e00352300d423624..4ad79b1fabaa9167349888981fd62b25
      if (!editor) {
        return AsyncResult.failure(
          Cause.fail(
+diff --git a/apps/web/src/fileContextMenu.ts b/apps/web/src/fileContextMenu.ts
+index cbebbd40afcaf1d90a88f99f5d682e2d6fd49aba..8becec0f48d80fee403e7804710011cf970c94bc 100644
+--- a/apps/web/src/fileContextMenu.ts
++++ b/apps/web/src/fileContextMenu.ts
+@@ -8,6 +8,8 @@ import {
+   type ContextMenuSource,
+ } from "@t3tools/contracts";
+ 
++import { useDesktopWslTarget } from "./connection/desktopWslTarget";
++import { copyWslPath } from "./connection/desktopWslPaths";
+ import { contextMenuSourceOf } from "./contextMenuSource";
+ import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";
+ import {
+@@ -32,6 +34,8 @@ import { msg, useMessages } from "gt-react";
+ import type { MessageResolver } from "./i18n/messages";
+ 
+ export type FileContextMenuAction =
++  | "copy-linux-path"
++  | "copy-windows-path"
+   | "reveal-in-folder"
+   | "open"
+   /** Submenu parent; never the activated id. */
+@@ -66,19 +70,20 @@ const EDITOR_LABEL_BY_ID = new Map(EDITORS.map((editor) => [editor.id, editor.la
+ 
+ export interface FileContextMenuCapabilities {
+   readonly revealLabel: string | undefined;
+-  readonly canOpenDefault: boolean;
++  readonly canCopyWslPaths: boolean;
+   readonly editorIds: ReadonlyArray<EditorId>;
+ }
+ 
+ function buildFileContextMenuItems(input: {
+   readonly hasAbsolutePath: boolean;
++  readonly canOpenDefault: boolean;
+   readonly capabilities: FileContextMenuCapabilities;
+   readonly editorIcons: ReadonlyMap<EditorId, string>;
+   readonly resolve: MessageResolver;
+ }): readonly ContextMenuItem<FileContextMenuAction>[] {
+   if (!input.hasAbsolutePath) return [];
+   const items: ContextMenuItem<FileContextMenuAction>[] = [];
+-  if (input.capabilities.canOpenDefault) {
++  if (input.canOpenDefault) {
+     items.push({
+       id: "open",
+       label: input.resolve(msg({ context: "verb, opens a file" })`Open`),
+@@ -107,6 +112,12 @@ function buildFileContextMenuItems(input: {
+       }),
+     });
+   }
++  if (input.capabilities.canCopyWslPaths) {
++    items.push(
++      { id: "copy-linux-path", label: input.resolve(msg("Copy Linux path")) },
++      { id: "copy-windows-path", label: input.resolve(msg("Copy Windows path")) },
++    );
++  }
+   return items;
+ }
+ 
+@@ -115,6 +126,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
+   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+   const resolve = useMessages();
+ 
++  const wsl = useDesktopWslTarget(environmentId);
+   const remoteOpen = useRemoteOpenResolution(environmentId);
+   const remoteCapableEditors = useRemoteCapableEditors();
+   const mode = environmentId !== null && remoteOpen.isResolved ? remoteOpen.state.mode : null;
+@@ -129,6 +141,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
+       ? remoteCapableEditors
+       : [];
+   const capabilities: FileContextMenuCapabilities = {
++    canCopyWslPaths: isLocalExec && wsl !== null,
+     // WSL can reveal in Windows Explorer despite reporting Linux; use server wording.
+     revealLabel:
+       isLocalExec &&
+@@ -138,11 +151,23 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
+           ? revealInFileExplorerLabelForOs(serverConfig.environment.platform.os, resolve)
+           : revealInFileExplorerLabelForKind(serverConfig.shellRevealInFileManagerKind, resolve)
+         : undefined,
+-    canOpenDefault: isLocalExec && availableEditors.includes("file-manager"),
+     editorIds: availableEditors,
+   };
+   const editorIcons = useEditorMenuIcons(availableEditors);
+ 
++  const canOpenDefault = (target: FileContextMenuTarget) =>
++    isLocalExec &&
++    availableEditors.includes("file-manager") &&
++    (wsl === null || target.isDirectory === true);
++  const buildItems = (target: FileContextMenuTarget) =>
++    buildFileContextMenuItems({
++      hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
++      canOpenDefault: canOpenDefault(target),
++      capabilities,
++      editorIcons,
++      resolve,
++    });
++
+   const editorFailureTitle = (editor: EditorId) =>
+     resolve(msg`Could not open in ${{ editor: EDITOR_LABEL_BY_ID.get(editor) ?? editor }}`);
+ 
+@@ -153,12 +178,18 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
+     const absolutePath = resolveFileContextMenuAbsolutePath(target);
+     if (absolutePath === null || environmentId === null) return;
+ 
++    if (action === "copy-windows-path" || action === "copy-linux-path") {
++      if (wsl && capabilities.canCopyWslPaths && target.environmentId === environmentId) {
++        await copyWslPath(wsl, absolutePath, action === "copy-windows-path");
++      }
++      return;
++    }
+     const reveal = action === "reveal-in-folder";
+     const editor =
+       action === "open" || reveal
+         ? ("file-manager" as const)
+         : (action.slice("editor:".length) as EditorId);
+-    if (action === "open" && !capabilities.canOpenDefault) return;
++    if (action === "open" && !canOpenDefault(target)) return;
+     if (reveal && capabilities.revealLabel === undefined) return;
+     if (action !== "open" && !reveal && !capabilities.editorIds.includes(editor)) return;
+ 
+@@ -201,12 +232,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
+     source?: ContextMenuSource,
+   ): Promise<void> => {
+     const api = readLocalApi();
+-    const items = buildFileContextMenuItems({
+-      hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
+-      capabilities,
+-      editorIcons,
+-      resolve,
+-    });
++    const items = buildItems(target);
+     if (items.length === 0 || api === undefined) return;
+     const clicked = await api.contextMenu.show(items, position, source);
+     if (clicked === null) return;
+@@ -214,13 +240,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
+   };
+ 
+   return {
+-    buildItems: (target: FileContextMenuTarget) =>
+-      buildFileContextMenuItems({
+-        hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
+-        capabilities,
+-        editorIcons,
+-        resolve,
+-      }),
++    buildItems,
+     capabilities,
+     activate,
+     show,
+diff --git a/apps/web/src/hooks/useOpenLocalWorkspace.ts b/apps/web/src/hooks/useOpenLocalWorkspace.ts
+index da22dcc0b2a8b672cf696963eaf0bd0fd18009d8..9fd8d7d04a5ffbc8bcc11fa3bceebc37f979344d 100644
+--- a/apps/web/src/hooks/useOpenLocalWorkspace.ts
++++ b/apps/web/src/hooks/useOpenLocalWorkspace.ts
+@@ -4,22 +4,54 @@ import {
+   inferProjectTitleFromPath,
+ } from "@t3tools/client-runtime/state/projects";
+ import { useAtomValue } from "@effect/atom-react";
+-import type { DesktopAppActivationRequest } from "@t3tools/contracts";
++import type { DesktopAppActivationRequest, EnvironmentId } from "@t3tools/contracts";
+ import { msg } from "gt-react";
++import { isWslSharePath } from "@t3tools/shared/path";
+ 
++import { readDesktopWslTarget } from "../connection/desktopWslTarget";
++import { readWslProjectSelection } from "../connection/desktopWslPaths";
++import { appAtomRegistry } from "../rpc/atomRegistry";
+ import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
+ import { m } from "../i18n/messages";
+ import { newProjectId } from "../lib/utils";
+ import { readProjects, waitForProject } from "../state/entities";
+-import { useEnvironment } from "../state/environments";
++import { readEnvironment, useEnvironment } from "../state/environments";
+ import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
+ import { projectEnvironment } from "../state/projects";
+-import { useEnvironmentShellHasSnapshot } from "../state/shell";
++import { environmentShell, useEnvironmentShellHasSnapshot } from "../state/shell";
+ import { useAtomCommand } from "../state/use-atom-command";
+ import { useOrchestrationCommand } from "../state/use-orchestration-command";
+ import { reportProjectFailure } from "./useProjectGroupUpdate";
+ import { useNewThreadHandler } from "./useHandleNewThread";
+ 
++function readWorkspaceTarget(environmentId: EnvironmentId | undefined) {
++  const target = environmentId ? readEnvironment(environmentId) : null;
++  if (
++    target?.connection.phase !== "connected" ||
++    target.serverConfig === null ||
++    !appAtomRegistry.get(environmentShell.hasSnapshotAtom(target.environmentId))
++  ) {
++    return null;
++  }
++  return {
++    environmentId: target.environmentId,
++    platform: target.serverConfig.environment.platform.os,
++  };
++}
++
++async function resolveWslWorkspace(
++  environmentId: EnvironmentId | undefined,
++  workspaceRoot: string,
++) {
++  if (isWslSharePath(workspaceRoot)) return readWslProjectSelection(workspaceRoot);
++  const target = readDesktopWslTarget(environmentId);
++  if (!target || !environmentId) return null;
++  const linuxPath = await window.desktopBridge
++    ?.toLocalBackendPath(target.backendId, workspaceRoot)
++    .catch(() => null);
++  return linuxPath ? { environmentId, linuxPath } : null;
++}
++
+ /**
+  * Opens a folder on this computer as a project in this computer's environment: an
+  * existing project opens (and unarchives), a new one is added. Used by `t3 <dir>`
+@@ -41,18 +73,10 @@ export function useOpenLocalWorkspace() {
+ 
+   const open = (request: DesktopAppActivationRequest) =>
+     handleDesktopAppActivationRequest(request, {
+-      getTarget: () => {
+-        if (
+-          localEnvironment?.connection.phase !== "connected" ||
+-          localEnvironment.serverConfig === null
+-        ) {
+-          return null;
+-        }
+-        return {
+-          environmentId: localEnvironment.environmentId,
+-          platform: localEnvironment.serverConfig.environment.platform.os,
+-        };
+-      },
++      getTarget: (environmentId) =>
++        readWorkspaceTarget(environmentId ?? localEnvironment?.environmentId),
++      resolveWslWorkspace: (workspaceRoot) =>
++        resolveWslWorkspace(localEnvironment?.environmentId, workspaceRoot),
+       findProject: (environmentId, workspaceRoot) =>
+         findProjectByPath(
+           readProjects().filter((project) => project.environmentId === environmentId),
+diff --git a/apps/web/src/hooks/useThreadActionMenu.ts b/apps/web/src/hooks/useThreadActionMenu.ts
+index c7766b8ef6f039fc5dea1723d29fb563808f8bf1..b86ec5240109dcbb77b4a3ac4d26bb369f154dad 100644
+--- a/apps/web/src/hooks/useThreadActionMenu.ts
++++ b/apps/web/src/hooks/useThreadActionMenu.ts
+@@ -1,3 +1,5 @@
++import { readDesktopWslTarget } from "../connection/desktopWslTarget";
++import { copyWslPath } from "../connection/desktopWslPaths";
+ import {
+   joinableGroups,
+   openThreadGroupDialog,
+@@ -155,7 +157,9 @@ export function useThreadActionMenu(input: {
+     const groups = joinableGroups([thread]);
+     // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
+     const wasPoppedOut = isThreadPoppedOut(threadRef);
++    const wsl = readDesktopWslTarget(threadRef.environmentId);
+     const items = buildThreadActionMenuItems({
++      wsl: wsl !== null,
+       canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
+       canTriage: threadTriagePermitted(threadRef.environmentId),
+       canFind: onFind !== undefined,
+@@ -353,6 +357,7 @@ export function useThreadActionMenu(input: {
+           }
+           return;
+         }
++        case "copy-windows-path":
+         case "copy-path": {
+           const workspacePath = thread.worktreePath ?? projectCwd;
+           if (!workspacePath) {
+@@ -365,7 +370,11 @@ export function useThreadActionMenu(input: {
+             );
+             return;
+           }
+-          copyPathToClipboard(workspacePath, { path: workspacePath });
++          if (wsl && action === "copy-windows-path") {
++            await copyWslPath(wsl, workspacePath, true);
++          } else {
++            copyPathToClipboard(workspacePath, { path: workspacePath });
++          }
+           return;
+         }
+         case "copy-branch":
+diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
+index 8a6c0112f6b95a3d260e0ee1d8d68e5996586e54..3b3e1ae11b0d5343a2d21801280fa52a6f574fff 100644
+--- a/apps/web/src/i18n/translations/de.json
++++ b/apps/web/src/i18n/translations/de.json
+@@ -6941,6 +6941,8 @@
+   "de57709b5c104ab0": "Braucht ein Projekt und den Anbieter Replay (dev), den Dev-Server starten.",
+   "ee3d9f83f7b1f447": "Dateipfad kopieren",
+   "f0f10661820bdfea": "Kopiert",
++  "de2c358d80b82274": "Linux-Pfad kopieren",
++  "b104b71705cc7fc0": "Windows-Pfad kopieren",
+   "3ca50086601d8df1": "Pfad kopieren",
+   "9698567b5b6edd9d": [["path"], " ausklappen"],
+   "9bb84864bf7631b3": [["path"], " einklappen"],
+diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
+index 2899f2c879864fcb612a8c3585b45f3befe19325..83d41923d04bd5eb2b72749f3f144263cd5e8112 100644
+--- a/apps/web/src/i18n/translations/en.json
++++ b/apps/web/src/i18n/translations/en.json
+@@ -6732,6 +6732,8 @@
+   "de57709b5c104ab0": "Needs a project and the Replay (dev) provider, which dev servers start.",
+   "ee3d9f83f7b1f447": "Copy file path",
+   "f0f10661820bdfea": "Copied",
++  "de2c358d80b82274": "Copy Linux path",
++  "b104b71705cc7fc0": "Copy Windows path",
+   "3ca50086601d8df1": "Copy path",
+   "9698567b5b6edd9d": ["Expand ", ["path"]],
+   "9bb84864bf7631b3": ["Collapse ", ["path"]],
+diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
+index ffe251b83fa63ff0350197e3f62c0ee62f2954bf..4589c8a861e83310dc55312cdc5f91486ef29ff4 100644
+--- a/apps/web/src/i18n/translations/es.json
++++ b/apps/web/src/i18n/translations/es.json
+@@ -6866,6 +6866,8 @@
+   "de57709b5c104ab0": "Necesita un proyecto y el proveedor Replay (dev), que inician los servidores de desarrollo.",
+   "ee3d9f83f7b1f447": "Copiar ruta del archivo",
+   "f0f10661820bdfea": "Copiado",
++  "de2c358d80b82274": "Copiar ruta de Linux",
++  "b104b71705cc7fc0": "Copiar ruta de Windows",
+   "3ca50086601d8df1": "Copiar ruta",
+   "9698567b5b6edd9d": ["Expandir ", ["path"]],
+   "9bb84864bf7631b3": ["Contraer ", ["path"]],
+diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
+index fbddc33b1c1af4bb2f3710fd1ddb2e032b7634a4..2f58d7607ae28d57b514d665273c1596c48f13d1 100644
+--- a/apps/web/src/i18n/translations/fr.json
++++ b/apps/web/src/i18n/translations/fr.json
+@@ -6914,6 +6914,8 @@
+   "de57709b5c104ab0": "Nécessite un projet et le fournisseur Replay (dev), que les serveurs de dev démarrent.",
+   "ee3d9f83f7b1f447": "Copier le chemin du fichier",
+   "f0f10661820bdfea": "Copié",
++  "de2c358d80b82274": "Copier le chemin Linux",
++  "b104b71705cc7fc0": "Copier le chemin Windows",
+   "3ca50086601d8df1": "Copier le chemin",
+   "9698567b5b6edd9d": ["Développer ", ["path"]],
+   "9bb84864bf7631b3": ["Réduire ", ["path"]],
+diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
+index 11fa969ed52c200f205f2a9d3d6538760393b052..55493600cce7335d0e4b3916bd2e8a45e3b34c0e 100644
+--- a/apps/web/src/i18n/translations/ja.json
++++ b/apps/web/src/i18n/translations/ja.json
+@@ -6520,6 +6520,8 @@
+   "de57709b5c104ab0": "プロジェクトと、開発サーバーが起動する Replay (dev) プロバイダーが必要です。",
+   "ee3d9f83f7b1f447": "ファイルパスをコピー",
+   "f0f10661820bdfea": "コピーしました",
++  "de2c358d80b82274": "Linux パスをコピー",
++  "b104b71705cc7fc0": "Windows パスをコピー",
+   "3ca50086601d8df1": "パスをコピー",
+   "9698567b5b6edd9d": [["path"], " を展開"],
+   "9bb84864bf7631b3": [["path"], " を折りたたむ"],
+diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
+index 6e64ada9947fa272ef16ece459338e6cc9d1feeb..03ff651e109eafb01d7aa1cb017e4be9a32a8aaa 100644
+--- a/apps/web/src/i18n/translations/ko.json
++++ b/apps/web/src/i18n/translations/ko.json
+@@ -6407,6 +6407,8 @@
+   "de57709b5c104ab0": "프로젝트와 개발 서버가 시작하는 Replay (dev) 제공자가 필요합니다.",
+   "ee3d9f83f7b1f447": "파일 경로 복사",
+   "f0f10661820bdfea": "복사됨",
++  "de2c358d80b82274": "Linux 경로 복사",
++  "b104b71705cc7fc0": "Windows 경로 복사",
+   "3ca50086601d8df1": "경로 복사",
+   "9698567b5b6edd9d": [["path"], " 펼치기"],
+   "9bb84864bf7631b3": [["path"], " 접기"],
+diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
+index d91aa4b2340f1ce7b62975676b9d7701b7dda0ec..dbfae4790a6547c92b9a33f4cb84c9c6660bbde4 100644
+--- a/apps/web/src/i18n/translations/pl.json
++++ b/apps/web/src/i18n/translations/pl.json
+@@ -7609,6 +7609,8 @@
+   "de57709b5c104ab0": "Wymaga projektu i dostawcy Replay (dev), które uruchamiają serwery deweloperskie.",
+   "ee3d9f83f7b1f447": "Skopiuj ścieżkę pliku",
+   "f0f10661820bdfea": "Skopiowano",
++  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
++  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
+   "3ca50086601d8df1": "Skopiuj ścieżkę",
+   "9698567b5b6edd9d": ["Rozwiń ", ["path"]],
+   "9bb84864bf7631b3": ["Zwiń ", ["path"]],
+diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
+index bf49a9ddfe85e1dc07446243a02b822f46edff65..3ef1b526fcce497bace16d835282be5b9af8c0c0 100644
+--- a/apps/web/src/i18n/translations/pt-BR.json
++++ b/apps/web/src/i18n/translations/pt-BR.json
+@@ -6868,6 +6868,8 @@
+   "de57709b5c104ab0": "Precisa de um projeto e do provedor Replay (dev), que os servidores de desenvolvimento iniciam.",
+   "ee3d9f83f7b1f447": "Copiar caminho do arquivo",
+   "f0f10661820bdfea": "Copiado",
++  "de2c358d80b82274": "Copiar caminho do Linux",
++  "b104b71705cc7fc0": "Copiar caminho do Windows",
+   "3ca50086601d8df1": "Copiar caminho",
+   "9698567b5b6edd9d": ["Expandir ", ["path"]],
+   "9bb84864bf7631b3": ["Recolher ", ["path"]],
+diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
+index 3731ba93327ff76d961e69241df7263f55880885..1e3d64c0d7956963ac11922e48295bd1532477d0 100644
+--- a/apps/web/src/i18n/translations/ru.json
++++ b/apps/web/src/i18n/translations/ru.json
+@@ -7543,6 +7543,8 @@
+   "de57709b5c104ab0": "Нужен проект и провайдер Replay (dev), который запускают dev-серверы.",
+   "ee3d9f83f7b1f447": "Копировать путь к файлу",
+   "f0f10661820bdfea": "Скопировано",
++  "de2c358d80b82274": "Копировать путь Linux",
++  "b104b71705cc7fc0": "Копировать путь Windows",
+   "3ca50086601d8df1": "Копировать путь",
+   "9698567b5b6edd9d": ["Развернуть ", ["path"]],
+   "9bb84864bf7631b3": ["Свернуть ", ["path"]],
+diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
+index 9f4c279f423d4c669aab0546c81fd4a2073d8f9e..b0a74ec1f0aefaf3874542f26b3b48a21f886c0a 100644
+--- a/apps/web/src/i18n/translations/sv.json
++++ b/apps/web/src/i18n/translations/sv.json
+@@ -6805,6 +6805,8 @@
+   "de57709b5c104ab0": "Kräver ett projekt och leverantören Replay (dev), som utvecklingsservrar startar.",
+   "ee3d9f83f7b1f447": "Kopiera filsökväg",
+   "f0f10661820bdfea": "Kopierat",
++  "de2c358d80b82274": "Kopiera Linux-sökväg",
++  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
+   "3ca50086601d8df1": "Kopiera sökväg",
+   "9698567b5b6edd9d": ["Fäll ut ", ["path"]],
+   "9bb84864bf7631b3": ["Fäll ihop ", ["path"]],
+diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
+index 9098ea3418296c296b82a88102adc64d63eb41ef..b8be1c177ffba206ca49a77522c1043271e4ff05 100644
+--- a/apps/web/src/i18n/translations/zh.json
++++ b/apps/web/src/i18n/translations/zh.json
+@@ -6245,6 +6245,8 @@
+   "de57709b5c104ab0": "需要项目和 Replay (dev) 提供方，开发服务器会自动启动它们。",
+   "ee3d9f83f7b1f447": "复制文件路径",
+   "f0f10661820bdfea": "已复制",
++  "de2c358d80b82274": "复制 Linux 路径",
++  "b104b71705cc7fc0": "复制 Windows 路径",
+   "3ca50086601d8df1": "复制路径",
+   "9698567b5b6edd9d": ["展开 ", ["path"]],
+   "9bb84864bf7631b3": ["折叠 ", ["path"]],
 diff --git a/apps/web/src/remoteOpen.ts b/apps/web/src/remoteOpen.ts
 index da76b2b59560671ec9bde4fafb2b8a7446dcd5d7..1646de7a52dd56b7b4b85f5ae7f0bda04460fdd4 100644
 --- a/apps/web/src/remoteOpen.ts
@@ -2751,6 +4068,191 @@ index 1ba36a2a2f1be6a0e9078116dbd5af42d382cffd..6c66ac55b0949dc7f5697eaa908446ac
  export const environmentShell = createEnvironmentShellAtoms(connectionAtomRuntime);
  export const environmentSnapshotAtom = createEnvironmentSnapshotAtom(environmentShell.stateAtom);
  
+diff --git a/apps/web/src/useNativeFileDrag.ts b/apps/web/src/useNativeFileDrag.ts
+index 772ef43f694167704c31f03d0cd86ff98e92aade..7ba0a7dc729b2766ee3419aa1e46a1e6e7451e7c 100644
+--- a/apps/web/src/useNativeFileDrag.ts
++++ b/apps/web/src/useNativeFileDrag.ts
+@@ -6,6 +6,7 @@ import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/cont
+ import { msg } from "gt-react";
+ import type { DragEvent } from "react";
+ 
++import { useDesktopWslTarget } from "./connection/desktopWslTarget";
+ import { hostEnvironmentIdAtom } from "./state/primaryEnvironment";
+ import { useEnvironmentScope } from "./state/session";
+ import { toastManager } from "./components/ui/toast";
+@@ -15,13 +16,14 @@ export function useNativeFileDrag(
+   environmentId: EnvironmentId | null | undefined,
+   resolvePath: () => string | Promise<string>,
+ ) {
++  const wsl = useDesktopWslTarget(environmentId);
+   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
+   const canOperate = useEnvironmentScope(environmentId ?? null, AuthOrchestrationOperateScope);
+   const enabled =
+     typeof window.desktopBridge?.startFileDrag === "function" &&
+     (isMacPlatform(navigator.platform) || isWindowsPlatform(navigator.platform)) &&
+     environmentId != null &&
+-    environmentId === hostEnvironmentId &&
++    (environmentId === hostEnvironmentId || wsl !== null) &&
+     canOperate;
+   return {
+     draggable: enabled || undefined,
+@@ -35,7 +37,11 @@ export function useNativeFileDrag(
+       void (async () => {
+         const { path } = splitFilePathPosition(await resolvePath());
+         if (released) return;
+-        const started = await window.desktopBridge?.startFileDrag({ environmentId, path });
++        const started = await window.desktopBridge?.startFileDrag({
++          environmentId,
++          path,
++          ...(wsl ? { wsl } : {}),
++        });
+         if (!started) throw new Error(m(msg("The file is unavailable on this computer.")));
+       })().catch((error: unknown) => {
+         if (released) return;
+diff --git a/apps/web/src/wslPaths.ts b/apps/web/src/wslPaths.ts
+index d50fc8f4057c68c8253ccf1c3a90a88fa8f4e92b..eb9fe8023532cfb675395b6036067dd4b8368b20 100644
+--- a/apps/web/src/wslPaths.ts
++++ b/apps/web/src/wslPaths.ts
+@@ -9,16 +9,6 @@ export interface WslEnvironmentCandidate<TEnvironmentId extends string = string>
+   readonly runningDistro: string | null;
+ }
+ 
+-export interface WslEnvironmentConfiguration {
+-  readonly enabled: boolean;
+-  readonly wslOnly: boolean;
+-  readonly distro: string | null;
+-  readonly distros: ReadonlyArray<{
+-    readonly name: string;
+-    readonly isDefault: boolean;
+-  }>;
+-}
+-
+ export interface WslProjectSelection<TEnvironmentId extends string = string> extends WslUncPath {
+   readonly environmentId: TEnvironmentId;
+ }
+@@ -26,10 +16,12 @@ export interface WslProjectSelection<TEnvironmentId extends string = string> ext
+ const WSL_UNC_PREFIXES = ["\\\\wsl.localhost\\", "\\\\wsl$\\"] as const;
+ // Matches the desktop's parser (apps/desktop/src/wsl/wslPathParsing.ts): imported distros may contain spaces.
+ const WSL_DISTRO_NAME_PATTERN = /^(?!\.{1,2}$)[\w.-](?:[\w .-]*[\w.-])?$/;
+-const WSL_DEFAULT_BACKEND_ID = "wsl:default";
+ 
+ export function parseWslUncPath(input: string): WslUncPath | null {
+-  const normalized = input.trim().replaceAll("/", "\\");
++  const normalized = input
++    .trim()
++    .replaceAll("/", "\\")
++    .replace(/^\\\\[?.]\\UNC\\/i, "\\\\");
+   const prefix = WSL_UNC_PREFIXES.find((candidate) =>
+     normalized.toLowerCase().startsWith(candidate.toLowerCase()),
+   );
+@@ -59,102 +51,10 @@ export function resolveWslProjectSelection<TEnvironmentId extends string>(
+     return null;
+   }
+ 
+-  const exact = candidates.find((candidate) => {
+-    if (!candidate.backendId.startsWith("wsl:")) {
+-      return false;
+-    }
+-
+-    const backendDistro = candidate.backendId.slice("wsl:".length);
+-    const runningDistro =
+-      candidate.runningDistro ??
+-      (backendDistro.length > 0 && backendDistro.toLowerCase() !== "default"
+-        ? backendDistro
+-        : null);
+-    return runningDistro?.toLowerCase() === parsed.distro.toLowerCase();
+-  });
+-  return exact ? { ...parsed, environmentId: exact.environmentId } : null;
+-}
+-
+-interface ConfiguredWslBackend {
+-  readonly backendId: string;
+-  readonly runningDistro: string | null;
+-}
+-
+-function resolveConfiguredWslBackend(
+-  configuration: WslEnvironmentConfiguration | null,
+-): ConfiguredWslBackend | null {
+-  if (!configuration) {
+-    return null;
+-  }
+-
+-  if (configuration.distro === null) {
+-    return { backendId: WSL_DEFAULT_BACKEND_ID, runningDistro: null };
+-  }
+-
+-  const configuredDistro = configuration.distro.trim();
+-  if (configuredDistro.length === 0) {
+-    return null;
+-  }
+-
+-  const installedDistro = configuration.distros.find(
+-    (distro) => distro.name.toLowerCase() === configuredDistro.toLowerCase(),
++  const exact = candidates.find(
++    (candidate) =>
++      (candidate.backendId === "primary" || candidate.backendId.startsWith("wsl:")) &&
++      candidate.runningDistro?.toLowerCase() === parsed.distro.toLowerCase(),
+   );
+-  const resolvedDistro = installedDistro?.name ?? configuredDistro;
+-  return { backendId: `wsl:${resolvedDistro}`, runningDistro: resolvedDistro };
+-}
+-
+-export function resolveProjectPickerTarget<TEnvironmentId extends string>(input: {
+-  readonly browseEnvironmentId: TEnvironmentId | null;
+-  readonly primaryEnvironmentId: TEnvironmentId | null;
+-  readonly desktopInstanceId: string | null;
+-  readonly wslConfiguration: WslEnvironmentConfiguration | null;
+-}): string | null {
+-  if (input.desktopInstanceId !== null) {
+-    return input.desktopInstanceId;
+-  }
+-
+-  if (
+-    input.browseEnvironmentId === null ||
+-    input.browseEnvironmentId !== input.primaryEnvironmentId ||
+-    !input.wslConfiguration?.enabled ||
+-    !input.wslConfiguration.wslOnly
+-  ) {
+-    return null;
+-  }
+-
+-  return resolveConfiguredWslBackend(input.wslConfiguration)?.backendId ?? null;
+-}
+-
+-export function applyWslEnvironmentConfiguration<TEnvironmentId extends string>(
+-  candidates: ReadonlyArray<WslEnvironmentCandidate<TEnvironmentId>>,
+-  primaryEnvironmentId: TEnvironmentId | null,
+-  configuration: WslEnvironmentConfiguration | null,
+-  primaryRunningDistro: string | null = null,
+-): ReadonlyArray<WslEnvironmentCandidate<TEnvironmentId>> {
+-  if (!configuration) {
+-    return candidates;
+-  }
+-
+-  const configuredBackend = resolveConfiguredWslBackend(configuration);
+-  if (!configuredBackend) {
+-    return candidates;
+-  }
+-
+-  if (
+-    configuration.enabled &&
+-    configuration.wslOnly &&
+-    primaryEnvironmentId !== null &&
+-    !candidates.some((candidate) => candidate.environmentId === primaryEnvironmentId)
+-  ) {
+-    return [
+-      ...candidates,
+-      {
+-        environmentId: primaryEnvironmentId,
+-        ...configuredBackend,
+-        runningDistro: primaryRunningDistro ?? configuredBackend.runningDistro,
+-      },
+-    ];
+-  }
+-
+-  return candidates;
++  return exact ? { ...parsed, environmentId: exact.environmentId } : null;
+ }
 diff --git a/packages/client-runtime/src/state/shellCommands.ts b/packages/client-runtime/src/state/shellCommands.ts
 index f1f456ef1b6a2db7966e0b58766a16f57e0e85b4..6bf8b7db77400f95c12231c4c346b3df4412e8c8 100644
 --- a/packages/client-runtime/src/state/shellCommands.ts
