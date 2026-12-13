@@ -11018,7 +11018,7 @@ index 9d6bd34ea748828a06417fff63ecdbf0a9ceb91b..19910908423a830412e2f51fe6465196
    });
  });
 diff --git a/apps/server/src/cli/config.test.ts b/apps/server/src/cli/config.test.ts
-index db49736b2a487f49c6b60a7080937f8c707a0eb5..387fa4af881f556ad3c9fe58e7c653588e645ee5 100644
+index 1e784a9296a98d40fddca2e62aea9b4f03a32509..c5af8cdb46f7994d9707f5c4dbf278b8de116631 100644
 --- a/apps/server/src/cli/config.test.ts
 +++ b/apps/server/src/cli/config.test.ts
 @@ -197,7 +197,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
@@ -11031,7 +11031,7 @@ index db49736b2a487f49c6b60a7080937f8c707a0eb5..387fa4af881f556ad3c9fe58e7c65358
        expect(yield* fs.exists(cwd)).toBe(false);
      }),
 diff --git a/apps/server/src/cli/config.ts b/apps/server/src/cli/config.ts
-index a1c0e47df8fa20a014c1d02a8357c4ac3f38a67e..e300d7553ca662c1dd4612f11878de9d365cc9f9 100644
+index 48374dbfb20ab03e6710aaf840a47be88efb74ee..284bdfcbd82451f2d560612ff4566d65074efa2a 100644
 --- a/apps/server/src/cli/config.ts
 +++ b/apps/server/src/cli/config.ts
 @@ -46,7 +46,7 @@ const hostFlag = Flag.String("host").pipe(
@@ -11948,10 +11948,10 @@ index 829ca302d7652d3e48e2c20c64b8c464cf64c412..cd46eb01eb85d05234b63eb4b534efe8
  }
  
 diff --git a/apps/server/src/cli/server.ts b/apps/server/src/cli/server.ts
-index 4d91c36439a717e6cf7a2e9f03bed0283875d2e6..97d3395c58899edf26243c908d67bfbc82ce1a1a 100644
+index 5d40049b384478ce5bb95cc298d004ba67c4f688..1a392ff3c3f0cde71f3dda993e3d7dd10d2f8c24 100644
 --- a/apps/server/src/cli/server.ts
 +++ b/apps/server/src/cli/server.ts
-@@ -94,9 +94,9 @@ export const startCommand = Command.make("start", { ...sharedServerCommandFlags
+@@ -101,9 +101,9 @@ export const startCommand = Command.make("start", { ...sharedServerCommandFlags
  const { autoBootstrapProjectFromCwd: _, ...serveCommandFlags } = sharedServerCommandFlags;
  
  export const serveCommand = Command.make("serve", serveCommandFlags).pipe(
@@ -55082,7 +55082,7 @@ index 2355cf795fbf681e32c6bc5c63762a206cbb7036..da169be0e84550c5a880128ff98f6791
                      restarts.
                    </T>
 diff --git a/apps/web/src/components/settings/IntegrationsSettings.tsx b/apps/web/src/components/settings/IntegrationsSettings.tsx
-index 062323ae919d0eb39ec8cc701722c8b645a539f6..2db48ca47fc25477b2ecb683adcad1e6953859c1 100644
+index 580aaf3fada20a8a7227ba564303957f7eef7208..8e29aa6be31a70eb8d48ae8152d39a30b85c8e67 100644
 --- a/apps/web/src/components/settings/IntegrationsSettings.tsx
 +++ b/apps/web/src/components/settings/IntegrationsSettings.tsx
 @@ -691,7 +691,7 @@ function BrowserRecordingFrameRateSetting({ disabled }: { readonly disabled: boo
@@ -55349,10 +55349,10 @@ index 8eea37aa567fc1dceb147af1c4cea835c568cfa2..11bae6a79465337b2f089f4762726d6c
          ? gt`Checking shortcut…`
          : shortcutCheck.availability
 diff --git a/apps/web/src/components/settings/ThemeImportDialog.tsx b/apps/web/src/components/settings/ThemeImportDialog.tsx
-index 6b34ddfdac42364165489650267f6bfde8b4ca71..8396af24a589702463a93dc4dc8bf814a3c9d80a 100644
+index df0812eecd46689049fdf3bd1c86de1bd6bd13ee..36192e92aeb7ece344127fa313ffd73c94dbc3bc 100644
 --- a/apps/web/src/components/settings/ThemeImportDialog.tsx
 +++ b/apps/web/src/components/settings/ThemeImportDialog.tsx
-@@ -557,7 +557,7 @@ function ThemeImportBody({
+@@ -564,7 +564,7 @@ function ThemeImportBody({
                    <T>Theme file</T>
                  </p>
                  <p className="truncate text-xs text-muted-foreground">

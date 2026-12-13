@@ -3529,13 +3529,13 @@ index de322f5061ccd97deb44af23fd05bcff8e001687..7d8140bec6edf643fcd5ae859ab29e45
    return null;
  }
 diff --git a/apps/web/src/components/RightPanelTabs.browser.test.tsx b/apps/web/src/components/RightPanelTabs.browser.test.tsx
-index 4c5d99a0d6b5121a13847b0819cd13e2904dd927..0dd08835abc84b1e5389136dd5e92821cb1b0792 100644
+index ac1d293ac1cf842c8318b5d877c2b262ba7511ea..de1bab4ff1f89957b5cd344f7e7064274d4e5918 100644
 --- a/apps/web/src/components/RightPanelTabs.browser.test.tsx
 +++ b/apps/web/src/components/RightPanelTabs.browser.test.tsx
 @@ -1,13 +1,18 @@
  import "~/index.css";
  
- import { EnvironmentId } from "@t3tools/contracts";
+ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 -import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 +import {
 +  compileResolvedKeybindingsConfig,
@@ -3553,7 +3553,7 @@ index 4c5d99a0d6b5121a13847b0819cd13e2904dd927..0dd08835abc84b1e5389136dd5e92821
  import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
  import { subscribePreviewAction } from "./preview/previewActionBus";
  
-@@ -36,6 +41,7 @@ function panel(activeSurface: RightPanelSurface) {
+@@ -48,6 +53,7 @@ function panel(
        terminalOpen: false,
        previewFocus: false,
        previewOpen: true,
@@ -3561,7 +3561,7 @@ index 4c5d99a0d6b5121a13847b0819cd13e2904dd927..0dd08835abc84b1e5389136dd5e92821
        isWeb: true,
        isDesktop: false,
      }),
-@@ -135,6 +141,126 @@ async function pressModT() {
+@@ -147,6 +153,126 @@ async function pressModT() {
  }
  
  describe("add surface launcher", () => {
@@ -3688,7 +3688,7 @@ index 4c5d99a0d6b5121a13847b0819cd13e2904dd927..0dd08835abc84b1e5389136dd5e92821
    it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {
      using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
      const onAddFiles = vi.fn();
-@@ -170,6 +296,57 @@ describe("add surface launcher", () => {
+@@ -182,6 +308,57 @@ describe("add surface launcher", () => {
      });
      await expect.element(menu).not.toBeInTheDocument();
    });
@@ -3747,7 +3747,7 @@ index 4c5d99a0d6b5121a13847b0819cd13e2904dd927..0dd08835abc84b1e5389136dd5e92821
  
  describe("preview file tab context menu", () => {
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43a76c7c88 100644
+index 51c0a57ecded222870a4c07dd42d934d5976d460..4a95c386c7fe1b01fafe4043f098e9d9c5a94cc0 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
 @@ -1,3 +1,4 @@
@@ -4136,9 +4136,9 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
 -                          onClick={() => props.onAddBrowserInProfile(profile.id)}
 +                          onClick={opened(() => props.onAddBrowserInProfile(profile.id))}
                          >
-                           <span className="min-w-0 truncate">{profile.name}</span>
-                         </MenuItem>
-@@ -642,11 +736,15 @@ function RightPanelEmptyState(props: {
+                           <span className="min-w-0 truncate" dir={textDirection(profile.name)}>
+                             {profile.name}
+@@ -644,11 +738,15 @@ function RightPanelEmptyState(props: {
                    <div
                      tabIndex={0}
                      aria-disabled="true"
@@ -4156,7 +4156,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
                    </div>
                  }
                />
-@@ -658,7 +756,56 @@ function RightPanelEmptyState(props: {
+@@ -660,7 +758,56 @@ function RightPanelEmptyState(props: {
    );
  }
  
@@ -4214,7 +4214,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    surface: RightPanelSurface,
    sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
    terminalLabelsById: ReadonlyMap<string, string>,
-@@ -1012,6 +1159,7 @@ function SortableTabList(props: {
+@@ -1014,6 +1161,7 @@ function SortableTabList(props: {
    selectedIds: readonly string[];
    onClearSelection: () => void;
    onMove: RightPanelTabsProps["onMoveSurfaces"];
@@ -4222,7 +4222,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    children: ReactNode;
  }) {
    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-@@ -1029,6 +1177,13 @@ function SortableTabList(props: {
+@@ -1031,6 +1179,13 @@ function SortableTabList(props: {
      surfaceIds.findIndex((id) => id === selectedIds[0]),
      selectedIds.length,
    );
@@ -4236,7 +4236,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    const handleDragEnd = ({ active, over }: DragEndEvent) => {
      if (!mounted.current || !over) return;
      const activeId = String(active.id);
-@@ -1073,6 +1228,10 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
+@@ -1075,6 +1230,10 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
  function RightPanelTab(
    props: RightPanelTabHandlers & {
      surface: RightPanelSurface;
@@ -4247,7 +4247,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
      dragDisabled: boolean;
      active: boolean;
      selected: boolean;
-@@ -1089,7 +1248,7 @@ function RightPanelTab(
+@@ -1091,7 +1250,7 @@ function RightPanelTab(
      subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
      renaming: boolean;
      canRename: boolean;
@@ -4256,7 +4256,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    },
  ) {
    const gt = useGT();
-@@ -1106,13 +1265,29 @@ function RightPanelTab(
+@@ -1108,13 +1267,29 @@ function RightPanelTab(
      onStartRename,
      onFinishRename,
    } = props;
@@ -4288,7 +4288,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
    useLayoutEffect(() => {
      if (groupTranslation === undefined) return;
-@@ -1125,17 +1300,6 @@ function RightPanelTab(
+@@ -1127,17 +1302,6 @@ function RightPanelTab(
        strip.style.removeProperty("--selected-tab-drag-transform");
      };
    }, [groupTranslation, tabListRef]);
@@ -4306,7 +4306,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    const sideChatState = sideChatTabState(sideChatShell);
    const subagentsTabState =
      surface.kind !== "subagents" ||
-@@ -1225,6 +1389,7 @@ function RightPanelTab(
+@@ -1227,6 +1391,7 @@ function RightPanelTab(
                  }
                }}
                className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
@@ -4314,7 +4314,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
                aria-pressed={props.active || props.selected}
                aria-label={
                  tabActivityState === null
-@@ -1262,6 +1427,7 @@ function RightPanelTab(
+@@ -1266,6 +1431,7 @@ function RightPanelTab(
    );
    return (
      <div
@@ -4322,7 +4322,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
        data-active-tab={props.active}
        data-selected-tab={props.selected || undefined}
        onClick={(event) => {
-@@ -1273,10 +1439,10 @@ function RightPanelTab(
+@@ -1277,10 +1443,10 @@ function RightPanelTab(
        onContextMenu={(event) => onContextMenu(event, surface)}
        {...listeners}
        ref={setNodeRef}
@@ -4335,7 +4335,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
          props.active
            ? "bg-accent text-foreground"
            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-@@ -1285,7 +1451,8 @@ function RightPanelTab(
+@@ -1289,7 +1455,8 @@ function RightPanelTab(
          props.selected &&
            !isDragging &&
            "in-data-dragging-selection:relative in-data-dragging-selection:z-10 in-data-dragging-selection:transform-(--selected-tab-drag-transform)! in-data-dragging-selection:transition-none!",
@@ -4345,7 +4345,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
        )}
      >
        {content}
-@@ -1296,8 +1463,71 @@ function RightPanelTab(
+@@ -1300,8 +1467,71 @@ function RightPanelTab(
  export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    const gt = useGT();
    const messages = useMessages();
@@ -4417,7 +4417,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    const browserProfiles = useBrowserDefaults().profiles;
    const { resolvedTheme } = useTheme();
    const tabListRef = useRef<HTMLDivElement>(null);
-@@ -1333,6 +1563,29 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1337,6 +1567,29 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      : [];
    const selectedIds = selectedSurfaces.map((surface) => surface.id);
    const clearSelection = useStableCallback(() => setSelection(null));
@@ -4447,7 +4447,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    useImperativeHandle(ref, () => ({
      closeSelectedTabs: () => {
        if (!hasSelection) return false;
-@@ -1455,7 +1708,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1459,7 +1712,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
          ]
        : []),
    ] as const;
@@ -4459,7 +4459,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
  
    if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
  
-@@ -1469,11 +1725,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1473,11 +1729,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    const addSurfaceMenuBlocked = () =>
      !addSurfaceMenuOpen && view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
    const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -4481,7 +4481,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
        }) !== "rightPanel.new"
      )
        return;
-@@ -1488,7 +1752,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1492,7 +1756,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    // Forwarded from a focused browser page. Focusing the trigger here would let ChatView's
    // window-focus handler see a plain button and refocus the composer, closing the menu.
    const onMenuAction = useEffectEvent((action: string) => {
@@ -4495,7 +4495,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
    });
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
    useEffect(() => {
-@@ -1523,7 +1792,23 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1527,7 +1796,23 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      if (surfaceIndex < 0) return;
  
      const items: ContextMenuItem<TabContextMenuAction>[] = [];
@@ -4520,7 +4520,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
        items.push({ id: "open-in-main-view", label: gt`Open in main view` });
      }
      if (isPreviewFileSurface(surface) && props.onKeepFile) {
-@@ -1581,6 +1866,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1585,6 +1870,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
        contextMenuSourceOf(event),
      );
      switch (action) {
@@ -4536,7 +4536,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
        case "open-in-main-view":
          if (surface.kind === "thread" || surface.kind === "linked-thread") {
            props.onOpenInMainView?.(surface);
-@@ -1714,57 +2008,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1718,57 +2012,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      };
    };
  
@@ -4621,7 +4621,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
              data-drag-region-clipped-no-drag={
                ownsDesktopTitleBar && tabScrollState.hasOverflow ? "" : undefined
              }
-@@ -1776,13 +2059,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1780,13 +2063,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                clearSelection();
              }}
            >
@@ -4647,7 +4647,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
                >
                  {props.surfaces.map((surface) => {
                    const previewTabId = previewTabIdOf(surface, props.previewSessions);
-@@ -1795,6 +2089,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1799,6 +2093,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                      <RightPanelTab
                        key={surface.id}
                        surface={surface}
@@ -4661,7 +4661,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
                        dragDisabled={!props.onMoveSurfaces || renamingDevice === surface.id}
                        active={surface.id === props.activeSurfaceId}
                        selected={selectedIds.includes(surface.id)}
-@@ -1820,7 +2121,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1824,7 +2125,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                        subagentsStatus={props.subagentsStatus}
                        renaming={renamingDevice === surface.id}
                        canRename={props.onRenameDevice !== undefined}
@@ -4670,7 +4670,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
                        onActivate={onActivateTab}
                        onKeepFile={onKeepFileTab}
                        onClose={onCloseTab}
-@@ -1832,7 +2133,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1836,7 +2137,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                    );
                  })}
                </SortableTabList>
@@ -4691,7 +4691,7 @@ index 744e97ac72f8688abd8ef722cc3d0537bf0892ff..d656f18751323397f2c785460106ff43
                  <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
                    <SharedTooltipTrigger
                      render={
-@@ -1980,36 +2293,79 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1989,36 +2302,79 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
            />
          ) : null}
        </div>
@@ -6389,7 +6389,7 @@ index c30f4d7ba7fce372f08c606e702755b13768b004..aae6fc10dc3ebf2e73405efe92a2e16a
    );
  }
 diff --git a/apps/web/src/components/chat/useChatShortcuts.ts b/apps/web/src/components/chat/useChatShortcuts.ts
-index c4670490a135667cbb2bc7765ff9698395e563d4..716ffa920a783cbc6fc33e8b9e08c2abf84a7c72 100644
+index 98cd27fc813531128851ca8ca1faa873e64eff1b..a3288620cda6651312edfe79b3b2f95d0d50899c 100644
 --- a/apps/web/src/components/chat/useChatShortcuts.ts
 +++ b/apps/web/src/components/chat/useChatShortcuts.ts
 @@ -1,4 +1,8 @@
@@ -6402,7 +6402,7 @@ index c4670490a135667cbb2bc7765ff9698395e563d4..716ffa920a783cbc6fc33e8b9e08c2ab
  import { useEffect, useEffectEvent, useRef } from "react";
  import { isCommandPaletteOpen } from "../../commandPaletteBus";
  import {
-@@ -33,6 +37,7 @@ export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcu
+@@ -34,6 +38,7 @@ export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcu
  
  /** Window-level commands the main chat still runs while focus is in its side chat pane. */
  const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
@@ -7851,7 +7851,7 @@ index f1cc86c2b9562fa427e7bf505c338b7ab251bdb0..2230131656d1b407d6f9f95ece97de6c
  
      relinkWriteRef.current = relinkWriteRef.current.then(async () => {
 diff --git a/apps/web/src/components/search/ProjectContentSearchDialog.tsx b/apps/web/src/components/search/ProjectContentSearchDialog.tsx
-index eff85f6674d394e13b8bc72c98e5ad2578ed61af..befc45379a9b66e57e7535b83651f851a2c95e96 100644
+index ec73f998821ceb1008f6913a92c44d9c25da637a..4866e342dc19250a480b9c1fbf1a34aa23bb5b2e 100644
 --- a/apps/web/src/components/search/ProjectContentSearchDialog.tsx
 +++ b/apps/web/src/components/search/ProjectContentSearchDialog.tsx
 @@ -7,7 +7,9 @@ import { useState, type ReactNode } from "react";
@@ -7865,7 +7865,7 @@ index eff85f6674d394e13b8bc72c98e5ad2578ed61af..befc45379a9b66e57e7535b83651f851
  import { useProjectContentSearch } from "~/state/queries";
  import { readEnvironmentScope } from "~/state/session";
  
-@@ -166,7 +168,10 @@ function OpenContentSearchDialog(props: {
+@@ -168,7 +170,10 @@ function OpenContentSearchDialog(props: {
        return;
      }
      props.onOpenChange(false);
@@ -8766,11 +8766,11 @@ index 718164bcafb262454d067f47d7d6b461c5f38489..d409e1506b2f4c6a3ac7669cfc0bb657
     roles explicit prevents the thread toolbar from falling back to the default
     dark-mode whites while preserving the same theme file across clients. */
 diff --git a/apps/web/src/keybindings.test.ts b/apps/web/src/keybindings.test.ts
-index a4ed837e47e507dc3a44b345512f01a20d037a4f..fa8ff509b89558e0110b0d080428239e89b065b0 100644
+index 395311618baff7f07cf9719ce0c42c9e25d9fa97..e3c62ab4c5951b1d825b8d87ae1885c96ad04f27 100644
 --- a/apps/web/src/keybindings.test.ts
 +++ b/apps/web/src/keybindings.test.ts
-@@ -709,3 +709,30 @@ describe("composer and pull request shortcuts", () => {
-     assert.isAbove(reads, 0);
+@@ -723,3 +723,30 @@ describe("findStepFromShortcut", () => {
+     assert.isNull(findStepFromShortcut(event({ key: "g", metaKey: true }), "Win32"));
    });
  });
 +
