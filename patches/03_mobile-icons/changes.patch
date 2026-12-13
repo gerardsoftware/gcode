@@ -1580,7 +1580,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 277d687dc878a9d97e939057dee58efdef5470fb..56da4f410515bb65d8c0f1bc957ad862b5631aac 100644
+index 0ddae996f754b302372f796b4c5886e5673605c3..2df22b2850a1707ff8e7d207c98ef15e4a6a199b 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -279,6 +279,9 @@ catalogs:
@@ -1593,7 +1593,7 @@ index 277d687dc878a9d97e939057dee58efdef5470fb..56da4f410515bb65d8c0f1bc957ad862
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1234,6 +1237,12 @@ importers:
+@@ -1238,6 +1241,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -1606,7 +1606,7 @@ index 277d687dc878a9d97e939057dee58efdef5470fb..56da4f410515bb65d8c0f1bc957ad862
        saxes:
          specifier: 6.0.0
          version: 6.0.0
-@@ -1524,7 +1533,7 @@ importers:
+@@ -1528,7 +1537,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -1615,7 +1615,7 @@ index 277d687dc878a9d97e939057dee58efdef5470fb..56da4f410515bb65d8c0f1bc957ad862
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2440,6 +2449,9 @@ importers:
+@@ -2444,6 +2453,9 @@ importers:
        hast-util-sanitize:
          specifier: ^5.0.2
          version: 5.0.2
@@ -1626,7 +1626,7 @@ index 277d687dc878a9d97e939057dee58efdef5470fb..56da4f410515bb65d8c0f1bc957ad862
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 72bd220222f925661d49f33c937cb20f77a3a12b..7337c883945c7a26e2c3c389a2ab05af72d8eb91 100644
+index 46adc0cfb475c149187d46d5425eec3a8bb21b85..b850e1bfafb595a61f02b79690fb6bdbe4f0ffa6 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
 @@ -81,6 +81,7 @@ catalog:
