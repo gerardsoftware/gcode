@@ -34,6 +34,11 @@ export interface DesktopTabKey {
   readonly tabId: string;
 }
 
+export interface DesktopTabChange {
+  readonly key: DesktopTabKey;
+  readonly state: "attached" | "detached" | "declined";
+}
+
 const keyOf = ({ threadId, tabId }: DesktopTabKey) => `${threadId}\u0000${tabId}`;
 
 export class DesktopBrowserChannel extends Context.Service<
@@ -42,8 +47,7 @@ export class DesktopBrowserChannel extends Context.Service<
     readonly available: boolean;
     /** Subscribe before checking so concurrent attaches cannot be missed. */
     readonly awaitAttached: (key: DesktopTabKey, timeout: Duration.Input) => Effect.Effect<boolean>;
-    readonly detached: Stream.Stream<DesktopTabKey>;
-    readonly attached: Stream.Stream<DesktopTabKey>;
+    readonly tabChanges: Stream.Stream<DesktopTabChange>;
     readonly isAttached: (key: DesktopTabKey) => Effect.Effect<boolean>;
     /** Whether a desktop window draws the tab on screen, which no streamed viewer counts. */
     readonly isShown: (key: DesktopTabKey) => boolean;
@@ -69,7 +73,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const inputFd = config.desktopBrowserFd;
   const controlFd = config.desktopBrowserControlFd;
-  const changes = yield* PubSub.unbounded<{ key: DesktopTabKey; attached: boolean }>();
+  const changes = yield* PubSub.unbounded<DesktopTabChange>();
   const attachedTabs = new Set<string>();
   // Missing reports protect desktop tabs until the renderer explicitly marks them hidden.
   const shownTabs = new Map<string, boolean>();
@@ -84,8 +88,7 @@ const make = Effect.gen(function* () {
       awaitAttached: Effect.fn("DesktopBrowserChannel.awaitAttached")(function () {
         return Effect.succeed(false);
       }),
-      detached: Stream.empty,
-      attached: Stream.empty,
+      tabChanges: Stream.empty,
       isAttached: Effect.fn("DesktopBrowserChannel.isAttached")(function () {
         return Effect.succeed(false);
       }),
@@ -141,9 +144,11 @@ const make = Effect.gen(function* () {
           const queue = inbound.get(id);
           return queue ? Queue.offer(queue, event.message).pipe(Effect.asVoid) : Effect.void;
         }
+        case "declined":
+          return PubSub.publish(changes, { key, state: event.type } as const);
         case "attached":
           attachedTabs.add(id);
-          return PubSub.publish(changes, { key, attached: true });
+          return PubSub.publish(changes, { key, state: event.type } as const);
         case "loadFailed":
           loadFailures.set(id, {
             url: event.url.slice(0, 2048),
@@ -157,7 +162,7 @@ const make = Effect.gen(function* () {
           loadFailures.delete(id);
           const queue = inbound.get(id);
           return (queue ? Queue.shutdown(queue) : Effect.void).pipe(
-            Effect.andThen(PubSub.publish(changes, { key, attached: false })),
+            Effect.andThen(PubSub.publish(changes, { key, state: event.type } as const)),
           );
         }
         case "shown":
@@ -247,23 +252,18 @@ const make = Effect.gen(function* () {
           const subscription = yield* PubSub.subscribe(changes);
           if (attachedTabs.has(keyOf(key))) return true;
           return yield* Stream.fromSubscription(subscription).pipe(
-            Stream.filter((change) => change.attached && keyOf(change.key) === keyOf(key)),
+            Stream.filter(
+              (change) => change.state !== "detached" && keyOf(change.key) === keyOf(key),
+            ),
             Stream.runHead,
-            Effect.map(Option.isSome),
+            Effect.map((change) => Option.isSome(change) && change.value.state === "attached"),
             Effect.timeoutOption(timeout),
             Effect.map((result) => Option.getOrElse(result, () => false)),
           );
         }),
       );
     }),
-    detached: Stream.fromPubSub(changes).pipe(
-      Stream.filter((change) => !change.attached),
-      Stream.map((change) => change.key),
-    ),
-    attached: Stream.fromPubSub(changes).pipe(
-      Stream.filter((change) => change.attached),
-      Stream.map((change) => change.key),
-    ),
+    tabChanges: Stream.fromPubSub(changes),
     isAttached: Effect.fn("DesktopBrowserChannel.isAttached")(function (key) {
       return Effect.sync(() => attachedTabs.has(keyOf(key)));
     }),

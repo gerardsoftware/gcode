@@ -29,6 +29,11 @@ it.effect("protects unknown desktop visibility until an explicit hidden report a
       const send = (event: object) =>
         Queue.offer(input, new TextEncoder().encode(`${JSON.stringify(event)}\n`));
 
+      const declined = yield* channel
+        .awaitAttached(key, "5 seconds")
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* send({ type: "declined", ...key });
+      expect(yield* Fiber.join(declined)).toBe(false);
       expect(channel.isShown(key)).toBe(true);
       yield* send({ type: "attached", ...key });
       yield* channel.awaitAttached(key, "5 seconds");

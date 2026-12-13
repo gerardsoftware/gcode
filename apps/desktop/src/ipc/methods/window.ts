@@ -6,6 +6,7 @@ import {
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
   DesktopThemeSchema,
+  DesktopWslTarget,
   EDITORS,
   EditorId,
   PickedThemeFileSchema,
@@ -18,6 +19,7 @@ import {
 } from "@t3tools/contracts";
 import { PROJECT_FAVICON_EXTENSIONS } from "@t3tools/shared/projectFavicon";
 import { resolveEditorCommand } from "@t3tools/shared/editor";
+import { isWslSharePath } from "@t3tools/shared/path";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isRelayTracingEnabled } from "@t3tools/shared/otelEnvironment";
 import * as FileSystem from "effect/FileSystem";
@@ -39,7 +41,7 @@ import * as DesktopManagedPolicy from "../../app/DesktopManagedPolicy.ts";
 import * as DesktopPrimaryPaste from "../../app/DesktopPrimaryPaste.ts";
 import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
 import * as DesktopShellEnvironment from "../../shell/DesktopShellEnvironment.ts";
-import * as DesktopWslBackend from "../../wsl/DesktopWslBackend.ts";
+import { resolveWslPath, runningWslDistro } from "../../wsl/DesktopWslPaths.ts";
 import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
 import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as ElectronAudio from "../../electron/ElectronAudio.ts";
@@ -239,6 +241,7 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
         id: instance.id,
         label: runningDistro === null ? yield* instance.label : `WSL (${runningDistro})`,
         runningDistro,
+        ...(config.value.wslRequiresTunnel ? { wslRequiresTunnel: true } : {}),
         httpBaseUrl: httpBaseUrl.href,
         wsBaseUrl: toWebSocketBaseUrl(httpBaseUrl),
         // The renderer uses this token with httpBaseUrl once the backend has reported ready.
@@ -256,14 +259,6 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
   }),
 });
 
-function extractWslDistroFromEnvironmentId(envId: string): string | null {
-  if (!envId.startsWith(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX)) {
-    return null;
-  }
-  const suffix = envId.slice(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX.length);
-  return suffix === "default" || suffix.length === 0 ? null : suffix;
-}
-
 export const getLocalEnvironmentBearerToken = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL,
   payload: Schema.Void,
@@ -279,31 +274,9 @@ const windowsPathToWsl = Effect.fn("desktop.ipc.window.windowsPathToWsl")(functi
   distro: string | null,
   windowsPath: string,
 ) {
-  const linuxUncPath = wslUncPathToLinuxPath(windowsPath);
-  if (linuxUncPath !== null) return Option.some(linuxUncPath);
+  if (isWslSharePath(windowsPath)) return Option.fromNullishOr(wslUncPathToLinuxPath(windowsPath));
   const wslEnvironment = yield* DesktopWslEnvironment.DesktopWslEnvironment;
-  return yield* wslEnvironment.windowsToWslPath(
-    extractDistroFromUncPath(windowsPath) ?? distro,
-    windowsPath,
-  );
-});
-
-// WSL-only mode runs the WSL backend as the primary instance, so a wsl:* target may not be pooled.
-const targetRunningDistro = Effect.fn("desktop.ipc.window.targetRunningDistro")(function* (
-  targetId: string,
-  settings: DesktopAppSettings.DesktopSettings,
-) {
-  const pool = yield* DesktopBackendPool.DesktopBackendPool;
-  const pooled = yield* pool.get(DesktopBackendManager.BackendInstanceId(targetId));
-  const instance = Option.isSome(pooled)
-    ? pooled
-    : settings.wslOnly && settings.wslBackendEnabled
-      ? Option.some(yield* pool.primary)
-      : Option.none();
-  if (Option.isNone(instance)) return undefined;
-  const config = yield* instance.value.currentConfig;
-  if (Option.isNone(config) || Option.isSome(config.value.preflightFailure)) return undefined;
-  return config.value.runningDistro;
+  return yield* wslEnvironment.windowsToWslPath(distro, windowsPath);
 });
 
 export const pickFolder = DesktopIpc.makeIpcMethod({
@@ -322,16 +295,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
       return null;
     }
     const targetId = options?.targetEnvironmentId;
-    const wslDistroFromTarget =
-      targetId !== undefined && targetId.startsWith(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX)
-        ? extractWslDistroFromEnvironmentId(targetId)
-        : null;
-    const useWsl =
-      targetId !== undefined &&
-      targetId !== PRIMARY_LOCAL_ENVIRONMENT_ID &&
-      targetId.startsWith(DesktopWslBackend.WSL_INSTANCE_ID_PREFIX);
-    // Match the orchestrator's persisted distro fallback for wsl:default.
-    const wslDistro = useWsl ? (wslDistroFromTarget ?? settings.wslDistro) : null;
+    // Older renderers address a WSL-only primary by its synthetic wsl:* picker id.
+    const backendId =
+      settings.wslOnly && settings.wslBackendEnabled && targetId?.startsWith("wsl:")
+        ? PRIMARY_LOCAL_ENVIRONMENT_ID
+        : targetId;
+    const wslDistro = backendId ? yield* runningWslDistro(backendId) : null;
+    const useWsl = wslDistro !== null;
     const defaultPath = useWsl
       ? Option.fromNullishOr(
           resolveWslPickFolderDefaultPath(
@@ -341,7 +311,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
             Option.getOrNull(yield* wslEnvironment.getUserHome(wslDistro)),
           ),
         )
-      : environment.resolvePickFolderDefaultPath(options);
+      : targetId?.startsWith("wsl:")
+        ? Option.none<string>()
+        : environment.resolvePickFolderDefaultPath(options);
     const selectedPath = yield* dialog.pickFolder({
       owner: yield* electronWindow.focusedMainOrFirst,
       defaultPath,
@@ -349,15 +321,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
     if (Option.isNone(selectedPath)) {
       return null;
     }
-    if (!useWsl) {
-      return selectedPath.value;
-    }
+    if (!backendId || !useWsl) return selectedPath.value;
+    if ((yield* runningWslDistro(backendId)) !== wslDistro) return null;
     // Only the target backend's running distro can take a Linux path; any other UNC folder keeps its
     // distro so the renderer routes it, or asks for that distro's backend.
     const uncDistro = extractDistroFromUncPath(selectedPath.value);
-    if (uncDistro !== null) {
-      const runningDistro = yield* targetRunningDistro(targetId, settings);
-      if (runningDistro?.toLowerCase() !== uncDistro.toLowerCase()) return selectedPath.value;
+    if (uncDistro !== null && wslDistro.toLowerCase() !== uncDistro.toLowerCase()) {
+      return selectedPath.value;
     }
     const converted = yield* windowsPathToWsl(wslDistro, selectedPath.value);
     return Option.getOrElse(converted, () => selectedPath.value);
@@ -379,6 +349,15 @@ export const toLocalBackendPath = DesktopIpc.makeIpcMethod({
     const uncDistro = extractDistroFromUncPath(path);
     if (uncDistro !== null && uncDistro.toLowerCase() !== runningDistro.toLowerCase()) return null;
     return Option.getOrNull(yield* windowsPathToWsl(runningDistro, path));
+  }),
+});
+
+export const toWindowsPath = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.TO_WINDOWS_PATH_CHANNEL,
+  payload: Schema.Struct({ target: DesktopWslTarget, linuxPath: Schema.String }),
+  result: Schema.NullOr(Schema.String),
+  handler: Effect.fn("desktop.ipc.window.toWindowsPath")(function* ({ target, linuxPath }) {
+    return yield* resolveWslPath(target.backendId, target.runningDistro, linuxPath);
   }),
 });
 

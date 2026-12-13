@@ -6733,6 +6733,8 @@
   "de57709b5c104ab0": "Needs a project and the Replay (dev) provider, which dev servers start.",
   "ee3d9f83f7b1f447": "Copy file path",
   "f0f10661820bdfea": "Copied",
+  "de2c358d80b82274": "Copy Linux path",
+  "b104b71705cc7fc0": "Copy Windows path",
   "3ca50086601d8df1": "Copy path",
   "9698567b5b6edd9d": ["Expand ", ["path"]],
   "9bb84864bf7631b3": ["Collapse ", ["path"]],
