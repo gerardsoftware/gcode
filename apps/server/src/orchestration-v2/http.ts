@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { HttpApiSchemaError } from "effect/http-api/HttpApiError";
@@ -27,6 +28,10 @@ import { traceLocalHandlerWork } from "../cloud/traceRelayRequest.ts";
 import { matchesIfNoneMatch } from "../httpConditional.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
+import {
+  adaptProjectShellsForMobileClient,
+  isMobileAppUserAgent,
+} from "../project/MobileProjectIcon.ts";
 import {
   buildBoundedThreadProjection,
   decodeThreadHistoryCursor,
@@ -99,6 +104,7 @@ export const layer = HttpApiBuilder.group(
         readonly omitOlderSettled: boolean;
         readonly compactShell: boolean;
         readonly compactIds: boolean;
+        readonly adaptMobileProjectIcons: boolean;
       }) {
         const { snapshot } = yield* loadSubscriberShellSnapshot({
           sql,
@@ -112,7 +118,10 @@ export const layer = HttpApiBuilder.group(
           latestSequence: applicationEvents.latestApplicationSequence,
           options,
         });
-        const projects = yield* enrichProjectShells(snapshot.projects);
+        const enriched = yield* enrichProjectShells(snapshot.projects);
+        const projects = options.adaptMobileProjectIcons
+          ? yield* adaptProjectShellsForMobileClient(enriched)
+          : enriched;
         return {
           ...snapshot,
           projects,
@@ -124,13 +133,16 @@ export const layer = HttpApiBuilder.group(
     );
 
     // A client that holds rows names their cursor; a small answer tells it to keep them.
-    const answerShellSnapshot = Effect.fn("http.orchestration.answerShellSnapshot")((query: {
-      readonly omitIdleSubagents?: string;
-      readonly omitOlderSettled?: string;
-      readonly resumeFrom?: string;
-      readonly compactShell?: string;
-      readonly compactIds?: string;
-    }) => {
+    const answerShellSnapshot = Effect.fn("http.orchestration.answerShellSnapshot")((
+      query: {
+        readonly omitIdleSubagents?: string;
+        readonly omitOlderSettled?: string;
+        readonly resumeFrom?: string;
+        readonly compactShell?: string;
+        readonly compactIds?: string;
+      },
+      adaptMobileProjectIcons: boolean,
+    ) => {
       const resumeFrom = query.resumeFrom === undefined ? Number.NaN : Number(query.resumeFrom);
       return loadShellUnlessResumable({
         events: applicationEvents,
@@ -140,6 +152,7 @@ export const layer = HttpApiBuilder.group(
           omitOlderSettled: query.omitOlderSettled === "1",
           compactShell: query.compactShell === "1",
           compactIds: query.compactIds === "1",
+          adaptMobileProjectIcons,
         }),
       });
     });
@@ -214,7 +227,9 @@ export const layer = HttpApiBuilder.group(
         Effect.fn("environment.orchestration.shellSnapshot")(function* (args) {
           yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
-          return yield* answerShellSnapshot(args.query).pipe(
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const adaptMobileProjectIcons = isMobileAppUserAgent(request.headers["user-agent"]);
+          return yield* answerShellSnapshot(args.query, adaptMobileProjectIcons).pipe(
             traceLocalHandlerWork,
             Effect.catch((cause) =>
               failEnvironmentInternal("orchestration_snapshot_failed", cause),
