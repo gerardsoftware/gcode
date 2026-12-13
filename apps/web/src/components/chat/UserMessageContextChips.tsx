@@ -6,7 +6,8 @@ import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { usePanePlacement } from "~/lib/panePlacementContext";
+import { useRightPanelStore, withSurfacePlacement } from "~/rightPanelStore";
 import { readThreadShell } from "~/state/entities";
 import { COMPOSER_CONTEXT_KINDS } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
@@ -139,6 +140,7 @@ function UserMessageMentionChip(props: {
 }) {
   const gt = useGT();
   const ctx = use(TimelineRowCtx);
+  const panePlacement = usePanePlacement();
   const nativeDrag = useNativeFileDrag(ctx.activeThreadEnvironmentId, () =>
     resolvePathLinkTarget(props.record.path, ctx.workspaceRoot ?? ""),
   );
@@ -153,7 +155,9 @@ function UserMessageMentionChip(props: {
           data-markdown-copy={props.copyMarkdown}
           onClick={() => {
             if (ctx.threadRef)
-              useRightPanelStore.getState().openFile(ctx.threadRef, props.record.path);
+              withSurfacePlacement(panePlacement, () =>
+                useRightPanelStore.getState().openFile(ctx.threadRef!, props.record.path),
+              );
           }}
         >
           <WorkspaceEntryIcon
@@ -184,13 +188,14 @@ function UserMessageSkillChip(props: {
   copyMarkdown: string;
 }) {
   const { skills, threadRef } = use(TimelineRowCtx);
+  const panePlacement = usePanePlacement();
   const skill = skills.find((candidate) => candidate.name === props.record.name);
   return (
     <SkillChipPopover
       label={props.record.label || props.record.name}
       description={skill ? skillPopoverDescription(skill) : null}
       copyMarkdown={props.copyMarkdown}
-      onViewInstructions={skillInstructionsOpener(threadRef, skill)}
+      onViewInstructions={skillInstructionsOpener(threadRef, skill, panePlacement)}
     />
   );
 }

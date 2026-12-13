@@ -7,6 +7,7 @@ import type {
 } from "@t3tools/contracts";
 
 import { rendersServerTabNatively } from "~/browser/previewRuntime";
+import type { SurfacePlacement } from "~/rightPanelStore";
 import { useClosedViewStore } from "~/closedViewStore";
 import {
   beginPreviewSessionClose,
@@ -24,6 +25,7 @@ interface ClosePreviewSessionInput<E> {
   readonly snapshot: PreviewSessionSnapshot | null;
   readonly tabId: string;
   readonly threadRef: ScopedThreadRef;
+  readonly placement?: SurfacePlacement;
 }
 
 export async function closePreviewSession<E>(
@@ -52,6 +54,7 @@ export async function closePreviewSession<E>(
       kind: "browser",
       threadRef: input.threadRef,
       snapshot: input.snapshot,
+      ...(input.placement && input.placement !== "sidebar" ? { placement: input.placement } : {}),
     });
   }
   return result;
