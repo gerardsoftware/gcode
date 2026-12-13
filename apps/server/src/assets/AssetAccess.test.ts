@@ -8,6 +8,7 @@ import {
   AssetCreateUrlInput,
   AssetCreateUrlResult,
   AssetPreviewTypeValidationError,
+  type ProjectLucideIcon,
   SOURCE_CONTROL_MEDIA_ASSET,
   ThreadId,
   TurnItemId,
@@ -1460,6 +1461,44 @@ describe("AssetAccess", () => {
       ).toEqual({ kind: "file", path: attachmentPath });
     }).pipe(Effect.provide(layerTest)),
   );
+  it.effect("serves a signed Lucide PNG for project-favicon when projectLucideIcon is set", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-asset-lucide-favicon-",
+      });
+      const icon = { kind: "lucide", name: "alarm-check", color: "blue" } as const;
+      const issue = (selected: ProjectLucideIcon) =>
+        issueAssetUrl({
+          resource: {
+            _tag: "project-favicon",
+            cwd: root,
+            path: `lucide/${selected.name}/${selected.color}.png`,
+          },
+          projectLucideIcon: selected,
+        });
+      const blue = yield* issue(icon);
+      const red = yield* issue({ ...icon, color: "red" });
+      const [token, fileName] = blue.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/");
+      expect(fileName).toMatch(/^lucide-[0-9a-f]{64}\.png$/);
+      expect(red.relativeUrl.split("/").at(-1)).not.toBe(fileName);
+      expect(yield* resolveAsset(token!, "other.png")).toBeNull();
+
+      const asset = yield* resolveAsset(token!, fileName!);
+      expect(asset).toMatchObject({ kind: "bytes", mimeType: "image/png" });
+      const png = asset?.kind === "bytes" ? Buffer.from(asset.bytes) : Buffer.alloc(0);
+      expect(png.subarray(0, 8)).toEqual(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      );
+      expect(png.readUInt32BE(16)).toBe(96);
+      expect(png.readUInt32BE(20)).toBe(96);
+      expect(png.byteLength).toBeLessThan(32 * 1024);
+
+      const unknown = yield* issue({ ...icon, name: "create-lucide-icon" });
+      expect(unknown.relativeUrl).toContain(PROJECT_FAVICON_FALLBACK_MARKER);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("issues project favicon capabilities with a signed fallback", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
