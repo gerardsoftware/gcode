@@ -1207,10 +1207,10 @@ index 0000000000000000000000000000000000000000..5cea7ef467000f2cac761791b01a47f5
 +  return png;
 +}
 diff --git a/apps/server/src/ws.test.ts b/apps/server/src/ws.test.ts
-index 56696034ed8e9a1352c430f1e87df14db7a89bcc..8b4f4ce396cc3f7413bba3cb3de65b9ece61f219 100644
+index 683ac34025000788461eb868088f2a25630934fc..ef05e405c27ab1f70796594386fc3a107ecb5c15 100644
 --- a/apps/server/src/ws.test.ts
 +++ b/apps/server/src/ws.test.ts
-@@ -4482,6 +4482,81 @@ it.effect.each([
+@@ -4483,6 +4483,81 @@ it.effect.each([
      }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
  );
  
@@ -1293,10 +1293,10 @@ index 56696034ed8e9a1352c430f1e87df14db7a89bcc..8b4f4ce396cc3f7413bba3cb3de65b9e
  const acpInstanceId = ProviderInstanceId.make("acpRegistry_test");
  const acpProjectId = ProjectId.make("project:acp");
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d4a557e8e 100644
+index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c585505b59d 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -223,6 +223,11 @@ import {
+@@ -224,6 +224,11 @@ import {
  } from "./orchestration-v2/WireProjection.ts";
  import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
  import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
@@ -1308,7 +1308,7 @@ index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d
  import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
  import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
  import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
-@@ -1697,6 +1702,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1696,6 +1701,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      readonly compactShell?: boolean;
      readonly compactIds?: boolean;
      readonly acceptShellDeltas?: boolean;
@@ -1316,7 +1316,7 @@ index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d
    }) {
      const sql = yield* SqlClient.SqlClient;
      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
-@@ -1704,6 +1710,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1703,6 +1709,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      const projects = yield* ProjectStore.ProjectStoreV2;
      const projectService = yield* ProjectService.ProjectService;
      const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
@@ -1331,7 +1331,7 @@ index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d
      let subagentThreadIds = new Set<string>();
      const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
        shouldPublishShellApplicationEvent(stored, subagentThreadIds);
-@@ -1712,11 +1726,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1711,11 +1725,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
        function* (snapshotSequence: number) {
          const enriched = yield* enrichProjectShells(yield* projects.listShells());
@@ -1345,7 +1345,7 @@ index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d
              threads: [],
              archivedThreads: [],
            } as OrchestrationV2ShellSnapshot,
-@@ -1742,10 +1757,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1741,10 +1756,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
        });
        subagentThreadIds = forSubscriber.subagentThreadIds;
        const enriched = yield* enrichProjectShells(forSubscriber.snapshot.projects);
@@ -1358,7 +1358,7 @@ index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d
          } as OrchestrationV2ShellSnapshot,
          resolvedRepositoryIdentityRoots: enriched.resolvedRepositoryIdentityRoots,
        };
-@@ -1761,18 +1777,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1760,18 +1776,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
          };
        }
        const project = yield* projectService.getShell(stored.aggregateId);
@@ -1386,7 +1386,7 @@ index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d
      });
  
      const projectShellItems = Effect.fn("ws.orchestrationV2.projectShellItems")(function* (
-@@ -1845,12 +1861,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1844,12 +1860,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
              ]),
            );
            const snapshotSequence = yield* applicationEvents.latestApplicationSequence;
@@ -1407,7 +1407,7 @@ index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d
            return shellStreamItemFromEnrichmentRefresh({
              snapshot: {
                schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
-@@ -2089,6 +2107,7 @@ export const layerWsRpc = (
+@@ -2088,6 +2106,7 @@ export const layerWsRpc = (
        const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
        const analytics = yield* AnalyticsService.AnalyticsService;
        const originProps = clientAnalyticsProps;
@@ -1415,7 +1415,7 @@ index fb4106220066d45bae6d559a1c64088bb6844c0a..3ce36a2c8da5b7937bb0a55b55b6610d
        const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
          const usage = commandFeatureUsage(command);
          return Effect.all(
-@@ -2646,10 +2665,13 @@ export const layerWsRpc = (
+@@ -2645,10 +2664,13 @@ export const layerWsRpc = (
              latestSequence: applicationEvents.latestApplicationSequence,
            });
            const enriched = yield* enrichProjectShells(projects);
