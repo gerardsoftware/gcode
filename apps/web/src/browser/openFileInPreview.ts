@@ -27,7 +27,9 @@ import {
 import {
   rightPanelHostRef,
   selectSelectedRightPanelSurface,
+  type SurfacePlacement,
   useRightPanelStore,
+  withSurfacePlacement,
 } from "~/rightPanelStore";
 
 import { resolveBrowserDefaults } from "./browserDefaults";
@@ -63,6 +65,7 @@ export async function openUrlInPreview<E>(input: {
   readonly openPreview: OpenPreviewMutation<E>;
   readonly profileId?: PreviewOpenInput["profileId"];
   readonly background?: boolean;
+  readonly placement?: SurfacePlacement;
 }): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
   // Read before any await: a side chat pane that unmounts meanwhile drops its host mapping.
   const threadRef = rightPanelHostRef(input.threadRef);
@@ -106,7 +109,9 @@ export async function openUrlInPreview<E>(input: {
       return;
     }
     applyPreviewServerSnapshot(threadRef, snapshot);
-    useRightPanelStore.getState().openBrowser(threadRef, snapshot.tabId);
+    const openBrowser = () => useRightPanelStore.getState().openBrowser(threadRef, snapshot.tabId);
+    if (input.placement) withSurfacePlacement(input.placement, openBrowser);
+    else openBrowser();
   });
 }
 
@@ -120,6 +125,7 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
     readonly input: { readonly resource: AssetResource };
   }) => Promise<AtomCommandResult<AssetCreateUrlResult, AssetError>>;
   readonly openPreview: OpenPreviewMutation<PreviewError>;
+  readonly placement?: SurfacePlacement;
 }): Promise<
   AtomCommandResult<
     void,
@@ -161,5 +167,6 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
     threadRef: hostRef,
     url: assetUrl,
     openPreview: input.openPreview,
+    ...(input.placement === undefined ? {} : { placement: input.placement }),
   });
 }
