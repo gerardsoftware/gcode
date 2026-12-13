@@ -1,7 +1,8 @@
 diff --git a/.github/workflows/gcode-build.yml b/.github/workflows/gcode-build.yml
+index e9d7c4fd4cba2dadb8f87966a00696d187da6ab1..f978ad296644645a2e8777524ff90b08bc660291 100644
 --- a/.github/workflows/gcode-build.yml
 +++ b/.github/workflows/gcode-build.yml
-@@ -400,3 +400,25 @@
+@@ -400,3 +400,25 @@ jobs:
            PREVIOUS_TAG: ${{ needs.preflight.outputs.previous_tag }}
            NOTES: .gcode-release/notes.md
          run: bash scripts/gcode-publish.sh
