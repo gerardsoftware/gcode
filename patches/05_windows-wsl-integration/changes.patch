@@ -19,7 +19,7 @@ index 396889e8b25ffbcb72acb1e89fe4720317d7d2b2..f87f636a6f888c35784d5c292ad676a9
              isBrowserPartition: () => {
                throw new Error("unexpected browser partition lookup");
 diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
-index 51d1e5ea94036860e563a564e24ed27041441ed7..13c595a63ae1d35b0b8546745b57ca0344a944aa 100644
+index 3063257797f70c32d868d4985a725efc84c0bd09..ae6cc9c799d2f5e0c27dcf28feea7287162dd16b 100644
 --- a/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
 +++ b/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
 @@ -16,7 +16,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -210,10 +210,10 @@ index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea6
      ],
      preflightFailure: Option.none(),
 diff --git a/apps/desktop/src/backend/DesktopBackendManager.test.ts b/apps/desktop/src/backend/DesktopBackendManager.test.ts
-index 569615e2fa243c93dea304f0707dc277eb9facf5..0a0eab63cf18a4c63c7c20c7da970e20f0b77ce2 100644
+index a1820a4987cf3f87258cd9635c6b4126597cb805..060fabb6e0066096943e686161084d8e5ecedabe 100644
 --- a/apps/desktop/src/backend/DesktopBackendManager.test.ts
 +++ b/apps/desktop/src/backend/DesktopBackendManager.test.ts
-@@ -81,7 +81,7 @@ const readyLine = encodeDesktopTelemetryControl({ version: 1, type: "serverReady
+@@ -82,7 +82,7 @@ const readyLine = encodeDesktopTelemetryControl({ version: 1, type: "serverReady
  const readyControlChannel: ChildProcessSpawner.ChildProcessHandle["getOutputFd"] = (fd) =>
    fd === 5 ? Stream.encodeText(Stream.make(`${readyLine}\n`)) : Stream.empty;
  
@@ -222,7 +222,7 @@ index 569615e2fa243c93dea304f0707dc277eb9facf5..0a0eab63cf18a4c63c7c20c7da970e20
  const { desktopTelemetryControlFd: _controlFd, ...pollingBootstrap } = baseConfig.bootstrap;
  const pollingConfig: DesktopBackendManager.DesktopBackendStartConfig = {
    ...baseConfig,
-@@ -397,6 +397,43 @@ describe("DesktopBackendManager", () => {
+@@ -398,6 +398,43 @@ describe("DesktopBackendManager", () => {
      }),
    );
  
@@ -266,7 +266,7 @@ index 569615e2fa243c93dea304f0707dc277eb9facf5..0a0eab63cf18a4c63c7c20c7da970e20
    it.effect("reports child exit before waiting for trailing output to drain", () =>
      Effect.gen(function* () {
        const exitObserved = yield* Deferred.make<void>();
-@@ -525,10 +562,14 @@ describe("DesktopBackendManager", () => {
+@@ -526,10 +563,14 @@ describe("DesktopBackendManager", () => {
          httpClientLayer,
        );
        yield* Effect.gen(function* () {
@@ -281,7 +281,7 @@ index 569615e2fa243c93dea304f0707dc277eb9facf5..0a0eab63cf18a4c63c7c20c7da970e20
            readinessProbe: Effect.succeed({
              path: "/launch-proof",
              accept: (body) => Effect.succeed(body === "current launch"),
-@@ -538,6 +579,7 @@ describe("DesktopBackendManager", () => {
+@@ -539,6 +580,7 @@ describe("DesktopBackendManager", () => {
          }).pipe(Effect.scoped, Effect.forkChild);
          yield* Deferred.await(firstLoopbackProbe);
          yield* TestClock.adjust(Duration.seconds(11));
@@ -290,10 +290,10 @@ index 569615e2fa243c93dea304f0707dc277eb9facf5..0a0eab63cf18a4c63c7c20c7da970e20
          yield* Ref.set(forwarding, true);
          yield* TestClock.adjust(Duration.seconds(1));
 diff --git a/apps/desktop/src/backend/DesktopBackendManager.ts b/apps/desktop/src/backend/DesktopBackendManager.ts
-index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d5d24a79f 100644
+index 7b72dcc6b9500a1d30e8755170068e994aa7a5b0..819b0f6cef292cfdec6e23765714f07ffbd25e88 100644
 --- a/apps/desktop/src/backend/DesktopBackendManager.ts
 +++ b/apps/desktop/src/backend/DesktopBackendManager.ts
-@@ -104,6 +104,7 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
+@@ -107,6 +107,7 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
      readonly tailscaleServePort: number;
    };
    readonly runningDistro?: string;
@@ -301,7 +301,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
    readonly wslRuntimeId?: string;
    readonly wslT3Home?: string | null;
  }
-@@ -231,7 +232,7 @@ interface RunBackendProcessOptions extends DesktopBackendStartConfig {
+@@ -234,7 +235,7 @@ interface RunBackendProcessOptions extends DesktopBackendStartConfig {
    readonly trackProcess?: TrackBackendProcess;
    readonly onStarted?: (pid: number) => Effect.Effect<void>;
    readonly onExitObserved?: () => Effect.Effect<void>;
@@ -310,7 +310,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
    readonly onReadinessFailure?: (error: BackendReadinessTimeoutError) => Effect.Effect<void>;
    readonly onOutput?: (
      streamName: BackendProcessOutputStream,
-@@ -484,6 +485,9 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -486,6 +487,9 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
    );
    const onOutput = options.onOutput ?? (() => Effect.void);
    const bootstrapStream = Stream.encodeText(Stream.make(`${bootstrapJson}\n`));
@@ -320,7 +320,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
    const additionalFds: Record<`fd${number}`, ChildProcess.AdditionalFdConfig> = {};
    if (options.bootstrapDelivery === "fd3") {
      additionalFds.fd3 = {
-@@ -518,12 +522,16 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -520,12 +524,16 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
      cwd: options.cwd,
      env: options.env,
      extendEnv: options.extendEnv,
@@ -340,7 +340,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
      ...(options.bootstrapDelivery === "fd3" ? { additionalFds } : {}),
    });
  
-@@ -591,16 +599,14 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -593,16 +601,14 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
    ) {
      const browserFd = options.bootstrap.desktopBrowserControlFd;
      const handleCommand = options.onDesktopBrowserCommand;
@@ -361,7 +361,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
        ),
        Effect.forkScoped,
      );
-@@ -614,14 +620,19 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -616,14 +622,19 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
        pid: Number(handle.pid),
      };
      const onOutputFailure = options.onOutputFailure ?? (() => Effect.void);
@@ -388,7 +388,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
        yield* drainBackendOutput(
          outputContext,
          "stderr",
-@@ -663,10 +674,25 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -665,10 +676,25 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
                ),
            }),
          );
@@ -415,7 +415,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
        Effect.as(true),
        Effect.catchTags({
          BackendReadinessTimeoutError: (error) =>
-@@ -683,22 +709,15 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -685,22 +711,15 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
      hostServe === undefined || hostServeScope === undefined
        ? Effect.void
        : Effect.gen(function* () {
@@ -441,7 +441,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
              }),
            );
            yield* manageTailscaleServe({
-@@ -1068,12 +1087,19 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
+@@ -1081,12 +1100,19 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
              );
            });
  
@@ -463,7 +463,7 @@ index 3a5bb094bb9045551c041e457a198d29ce03be5d..f14bcd442160569d6aa99705e547281d
              onDesktopTelemetryControl: (message) =>
                desktopTelemetryPublisher.handleControlForSource(spec.id, message),
              onStarted: Effect.fn("desktop.backendInstance.onStarted")(function* (pid) {
-@@ -1094,40 +1120,45 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
+@@ -1107,40 +1133,45 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                  ...run,
                  exitObserved: true,
                })),
@@ -914,7 +914,7 @@ index c0cb20000d9ede06620b06180a4e1ee83bc7f666..43015a8e3562e06f4c872fd2e1c58185
          yield* convert("primary", "\\\\wsl$\\Debian\\home\\me\\repo"),
          "\\\\wsl$\\Debian\\home\\me\\repo",
 diff --git a/apps/desktop/src/ipc/methods/window.ts b/apps/desktop/src/ipc/methods/window.ts
-index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866cb69b3670 100644
+index d21311ce05998fb0731cb7ef73b71604c32febe9..71407f7b297dbcd3cbbcf3f5fc53bf8fd0260ada 100644
 --- a/apps/desktop/src/ipc/methods/window.ts
 +++ b/apps/desktop/src/ipc/methods/window.ts
 @@ -6,6 +6,7 @@ import {
@@ -942,7 +942,7 @@ index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866c
  import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
  import * as ElectronApp from "../../electron/ElectronApp.ts";
  import * as ElectronAudio from "../../electron/ElectronAudio.ts";
-@@ -237,6 +239,7 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
+@@ -239,6 +241,7 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
          id: instance.id,
          label: runningDistro === null ? yield* instance.label : `WSL (${runningDistro})`,
          runningDistro,
@@ -950,7 +950,7 @@ index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866c
          httpBaseUrl: httpBaseUrl.href,
          wsBaseUrl: toWebSocketBaseUrl(httpBaseUrl),
          // The renderer uses this token with httpBaseUrl once the backend has reported ready.
-@@ -254,14 +257,6 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
+@@ -256,14 +259,6 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
    }),
  });
  
@@ -965,7 +965,7 @@ index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866c
  export const getLocalEnvironmentBearerToken = DesktopIpc.makeIpcMethod({
    channel: IpcChannels.GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL,
    payload: Schema.Void,
-@@ -277,31 +272,9 @@ const windowsPathToWsl = Effect.fn("desktop.ipc.window.windowsPathToWsl")(functi
+@@ -279,31 +274,9 @@ const windowsPathToWsl = Effect.fn("desktop.ipc.window.windowsPathToWsl")(functi
    distro: string | null,
    windowsPath: string,
  ) {
@@ -999,7 +999,7 @@ index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866c
  });
  
  export const pickFolder = DesktopIpc.makeIpcMethod({
-@@ -320,16 +293,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+@@ -322,16 +295,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
        return null;
      }
      const targetId = options?.targetEnvironmentId;
@@ -1023,7 +1023,7 @@ index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866c
      const defaultPath = useWsl
        ? Option.fromNullishOr(
            resolveWslPickFolderDefaultPath(
-@@ -339,7 +309,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+@@ -341,7 +311,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
              Option.getOrNull(yield* wslEnvironment.getUserHome(wslDistro)),
            ),
          )
@@ -1034,7 +1034,7 @@ index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866c
      const selectedPath = yield* dialog.pickFolder({
        owner: yield* electronWindow.focusedMainOrFirst,
        defaultPath,
-@@ -347,15 +319,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+@@ -349,15 +321,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
      if (Option.isNone(selectedPath)) {
        return null;
      }
@@ -1054,7 +1054,7 @@ index 4e7207b6ddf5705cc6f1c0c5783ddd2398c7ff85..a750959d15f6396b1b629ccaee0a866c
      }
      const converted = yield* windowsPathToWsl(wslDistro, selectedPath.value);
      return Option.getOrElse(converted, () => selectedPath.value);
-@@ -380,6 +350,15 @@ export const toLocalBackendPath = DesktopIpc.makeIpcMethod({
+@@ -382,6 +352,15 @@ export const toLocalBackendPath = DesktopIpc.makeIpcMethod({
    }),
  });
  
@@ -1727,7 +1727,7 @@ index 1c6222f15bf7a1e5286f69c0f01f01679b8220e0..ce75e1cb42ee2977a9e71a54b650beb6
      },
    );
 diff --git a/apps/desktop/src/wsl/DesktopWslBackend.ts b/apps/desktop/src/wsl/DesktopWslBackend.ts
-index e77d896be2469986114ef0d02e9343f26ac3a506..0686356b648a2462b9652fdaa0f7952b7b0daa5b 100644
+index 4ca0021e15822d61f028261e4280af36179974fe..a94c812ce3a7ebde4a694762385116342f55496e 100644
 --- a/apps/desktop/src/wsl/DesktopWslBackend.ts
 +++ b/apps/desktop/src/wsl/DesktopWslBackend.ts
 @@ -15,7 +15,7 @@ import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
@@ -1756,7 +1756,7 @@ index e77d896be2469986114ef0d02e9343f26ac3a506..0686356b648a2462b9652fdaa0f7952b
        return port;
      }
    }
-@@ -93,7 +94,8 @@ export const layer = Layer.effect(
+@@ -91,7 +92,8 @@ export const layer = Layer.effect(
        readonly distro: string | null;
      }) {
        const primaryConfig = yield* serverExposure.backendConfig;
@@ -2108,16 +2108,16 @@ index 0000000000000000000000000000000000000000..80692b2cdd680a240a818f16c2474275
 +  return true;
 +});
 diff --git a/apps/desktop/src/wsl/wslPathParsing.ts b/apps/desktop/src/wsl/wslPathParsing.ts
-index 1df64f91dac0e4b6e2458fbd696baf4802cbd6e3..e2043337f4f7db83b4e1e4c96d326908c79aab3d 100644
+index c528a8ce4b5416e1650942a6331cff8c1c6f8072..003507e2c99d08f1f5b521e726f0e48e3e850086 100644
 --- a/apps/desktop/src/wsl/wslPathParsing.ts
 +++ b/apps/desktop/src/wsl/wslPathParsing.ts
-@@ -38,25 +38,40 @@ export function parseWslDistroList(stdout: Buffer): readonly WslDistro[] {
+@@ -38,28 +38,41 @@ export function parseWslDistroList(stdout: Buffer): readonly WslDistro[] {
    return distros;
  }
  
 +function parseWslUncPath(windowsPath: string) {
 +  const normalized = windowsPath
-+    .trim()
++    .trimStart()
 +    .replaceAll("/", "\\")
 +    .replace(/^\\\\[?.]\\UNC\\/i, "\\\\");
 +  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(normalized);
@@ -2137,8 +2137,11 @@ index 1df64f91dac0e4b6e2458fbd696baf4802cbd6e3..e2043337f4f7db83b4e1e4c96d326908
 +  return parseWslUncPath(windowsPath)?.distro ?? null;
  }
  
+ // Trailing whitespace belongs to the picked folder's name; trimming it would name a sibling.
  export function wslUncPathToLinuxPath(windowsPath: string): string | null {
--  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(windowsPath.trim());
+-  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(
+-    windowsPath.trimStart(),
+-  );
 -  if (!match) return null;
 -
 -  const distro = match[1]!;
@@ -3053,10 +3056,10 @@ index e4c8b59974bf0b518ddabe734c471f436ab7847e..9c15580c06a20b5fb0880a3ff7b16b23
      enabled: showOpenInPicker && !backgroundThread,
      environmentId: openInEnvironmentId,
 diff --git a/apps/web/src/components/CommandPalette.composition.browser.test.tsx b/apps/web/src/components/CommandPalette.composition.browser.test.tsx
-index 96e050cc363f652c45c94b9aed1a996c6aeafc95..00848b12672c5bf04d38ad05f555d561ad609f6b 100644
+index 4490f93a2973010c2b5d3522a9064945f2e327e5..772f43ba8246fc96fa51413133e8cfd37fd9f1e4 100644
 --- a/apps/web/src/components/CommandPalette.composition.browser.test.tsx
 +++ b/apps/web/src/components/CommandPalette.composition.browser.test.tsx
-@@ -83,7 +83,10 @@ vi.mock("../hooks/useHandleNewThread", () => ({
+@@ -89,7 +89,10 @@ vi.mock("../hooks/useHandleNewThread", () => ({
    useNewThreadHandler: () => async () => undefined,
  }));
  vi.mock("../hooks/useOpenPanelPullRequestUrl", () => ({ useOpenPanelPullRequestUrl: () => null }));
@@ -3069,7 +3072,7 @@ index 96e050cc363f652c45c94b9aed1a996c6aeafc95..00848b12672c5bf04d38ad05f555d561
    // The add-project destination step starts a clone and follows its project id.
    useAtomCommand: (command: unknown) =>
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a60f0f73e 100644
+index be9af843ee73cac75bcd059a1874f3ca32c8ca8b..f61046e3ddfc9b38d31d6dbb26660bc34d9e8050 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -50,11 +50,9 @@ import {
@@ -3103,7 +3106,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
  import { useHandleNewThread } from "../hooks/useHandleNewThread";
  import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
  import { copyActiveReference } from "../lib/copyThreadReference";
-@@ -184,7 +183,7 @@ import {
+@@ -185,7 +184,7 @@ import {
    isUnsupportedWindowsProjectPath,
    resolveProjectPathForDispatch,
  } from "@t3tools/client-runtime/state/projects";
@@ -3112,7 +3115,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
  import {
    dispatchCommandPalette,
    getCommandPaletteReturnFocus,
-@@ -214,12 +213,6 @@ import {
+@@ -215,12 +214,6 @@ import {
    newProjectId,
  } from "../lib/utils";
  import { buildThreadRouteParams } from "../threadRoutes";
@@ -3125,7 +3128,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
  import {
    resolveCommandPaletteProject,
    ADDON_ICON_CLASS,
-@@ -567,7 +560,6 @@ function OpenCommandPaletteDialog(props: {
+@@ -568,7 +561,6 @@ function OpenCommandPaletteDialog(props: {
    const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
      reportFailure: false,
    });
@@ -3133,7 +3136,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
    const primaryEnvironmentId = usePrimaryEnvironmentId();
    const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
    const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
-@@ -861,21 +853,7 @@ function OpenCommandPaletteDialog(props: {
+@@ -862,21 +854,7 @@ function OpenCommandPaletteDialog(props: {
    const canCreateProject = useEnvironmentScope(browseEnvironmentId, AuthOrchestrationOperateScope);
    const browseEnvironment =
      environments.find((environment) => environment.environmentId === browseEnvironmentId) ?? null;
@@ -3156,7 +3159,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
    const sourceControlDiscovery = useEnvironmentQuery(
      browseEnvironmentId === null
        ? null
-@@ -887,6 +865,11 @@ function OpenCommandPaletteDialog(props: {
+@@ -888,6 +866,11 @@ function OpenCommandPaletteDialog(props: {
    const browseEnvironmentPlatform = getEnvironmentBrowsePlatform(
      browseEnvironment?.serverConfig?.environment.platform.os,
    );
@@ -3168,7 +3171,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
    const isRemoteProjectCloneFlow = addProjectCloneFlow !== null;
    const isRemoteProjectRepositoryStep = addProjectCloneFlow?.step === "repository";
    const pinnedCloneDirectoryName =
-@@ -1212,6 +1195,73 @@ function OpenCommandPaletteDialog(props: {
+@@ -1213,6 +1196,73 @@ function OpenCommandPaletteDialog(props: {
      setHighlightedItemValue(null);
    });
  
@@ -3242,7 +3245,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
    function handleQueryChange(nextQuery: string, source: EventTarget | null): void {
      browseNavigation.invalidate();
      clearTypedHighlight();
-@@ -3164,20 +3214,8 @@ function OpenCommandPaletteDialog(props: {
+@@ -3187,20 +3237,8 @@ function OpenCommandPaletteDialog(props: {
      canCreateProjectInEnvironment(browseEnvironment?.connection.phase) &&
      !isRemoteProjectPending;
    const fileManagerName = getLocalFileManagerName(navigator.platform, messages);
@@ -3264,7 +3267,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
    const fileManagerInitialPath = (() => {
      if (!canOpenProjectFromFileManager) {
        return undefined;
-@@ -3443,20 +3481,8 @@ function OpenCommandPaletteDialog(props: {
+@@ -3466,20 +3504,8 @@ function OpenCommandPaletteDialog(props: {
  
      setIsPickingProjectFolder(true);
      let pickedPath: string | null = null;
@@ -3286,7 +3289,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
        const pickerOptions = {
          ...(fileManagerInitialPath ? { initialPath: fileManagerInitialPath } : {}),
          ...(pickerTargetEnvironmentId ? { targetEnvironmentId: pickerTargetEnvironmentId } : {}),
-@@ -3474,72 +3500,14 @@ function OpenCommandPaletteDialog(props: {
+@@ -3497,72 +3523,14 @@ function OpenCommandPaletteDialog(props: {
      if (!pickedPath || folderSelectionIsStale()) {
        return;
      }
@@ -3363,7 +3366,7 @@ index e9480840566a31cb37d84e687013a86fed1dcfed..b741dcd45735a96d4fbd703117a3517a
          await submitAddProjectCloneFlow(
            getCloneDestinationForPickedFolder({
              pickedPath: selection.linuxPath,
-@@ -3709,6 +3677,7 @@ function OpenCommandPaletteDialog(props: {
+@@ -3733,6 +3701,7 @@ function OpenCommandPaletteDialog(props: {
              ? { startAddon: workspaceFolder === null ? <FolderPlusIcon /> : <FolderIcon /> }
              : {}),
          onKeyDown: handleKeyDown,
@@ -4014,10 +4017,10 @@ index bd8c201a3db18a0ec978698295062c57dcdb394b..feb9a3ba5eb1d733ebfc6f688f36206c
          if (picked === null) return;
          if (picked === COPY_PATH) {
 diff --git a/apps/web/src/connection/desktopLocal.ts b/apps/web/src/connection/desktopLocal.ts
-index eb46a09ab3ac689ae395537f40ebddca6dbc3204..b55a6482c0222cbc8c1f4e29604ea9e743f0e658 100644
+index cce23d24ba1e9298a0564ecbd2f48f8cd1c67dc6..6164c742cd419e427c525e4474923e5826783062 100644
 --- a/apps/web/src/connection/desktopLocal.ts
 +++ b/apps/web/src/connection/desktopLocal.ts
-@@ -66,6 +66,7 @@ export function createDesktopSecondaryBootstrapsReader(
+@@ -58,6 +58,7 @@ export function createDesktopBootstrapsReader(
              entry.id !== previous.id ||
              entry.label !== previous.label ||
              entry.runningDistro !== previous.runningDistro ||
@@ -4700,10 +4703,10 @@ index c7766b8ef6f039fc5dea1723d29fb563808f8bf1..b86ec5240109dcbb77b4a3ac4d26bb36
          }
          case "copy-branch":
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 5c69403900b70239d875c4050bd674aa8f5fa48c..bcb0211c4dc8e4c4bb5ec716cec130bda380ad6a 100644
+index 8c66d6384d688d473576ba9ee58ab891c0dea011..fabec9e4377c71b91afbb603394efc9d029de411 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -6941,6 +6941,8 @@
+@@ -6942,6 +6942,8 @@
    "de57709b5c104ab0": "Braucht ein Projekt und den Anbieter Replay (dev), den Dev-Server starten.",
    "ee3d9f83f7b1f447": "Dateipfad kopieren",
    "f0f10661820bdfea": "Kopiert",
@@ -4713,10 +4716,10 @@ index 5c69403900b70239d875c4050bd674aa8f5fa48c..bcb0211c4dc8e4c4bb5ec716cec130bd
    "9698567b5b6edd9d": [["path"], " ausklappen"],
    "9bb84864bf7631b3": [["path"], " einklappen"],
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 2853553ce9f9ddbdd4e0135e82807cba598810d3..b801d32331364ab154a68d119c040e1ad9f10044 100644
+index eb0bad908fc61d1756ef2cc10766de2746f1100a..7f2d6cc28caa0068f25fba067f8c604e4437cc4d 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -6732,6 +6732,8 @@
+@@ -6733,6 +6733,8 @@
    "de57709b5c104ab0": "Needs a project and the Replay (dev) provider, which dev servers start.",
    "ee3d9f83f7b1f447": "Copy file path",
    "f0f10661820bdfea": "Copied",
@@ -4726,10 +4729,10 @@ index 2853553ce9f9ddbdd4e0135e82807cba598810d3..b801d32331364ab154a68d119c040e1a
    "9698567b5b6edd9d": ["Expand ", ["path"]],
    "9bb84864bf7631b3": ["Collapse ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index f3556e6f835e61f37424f7f45a4cf9205d2574c4..d84701159f774cce19e2d7b8238c8fc0c78c044b 100644
+index 549e42d0f5b7ebab85daa6479f346a4e07709581..1090ba5b7c9b769cde2867c4f5ce5b53db75788a 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -6866,6 +6866,8 @@
+@@ -6867,6 +6867,8 @@
    "de57709b5c104ab0": "Necesita un proyecto y el proveedor Replay (dev), que inician los servidores de desarrollo.",
    "ee3d9f83f7b1f447": "Copiar ruta del archivo",
    "f0f10661820bdfea": "Copiado",
@@ -4739,10 +4742,10 @@ index f3556e6f835e61f37424f7f45a4cf9205d2574c4..d84701159f774cce19e2d7b8238c8fc0
    "9698567b5b6edd9d": ["Expandir ", ["path"]],
    "9bb84864bf7631b3": ["Contraer ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 03e4b79c4866605de2f217367a8e7adc2212a327..ce0cc9019b1ff49e7c215a8f23a1c13e98d492ae 100644
+index 162f0e7e09ef227377f7f4cc370d02f1b4f8a369..54dff85df1c022f182c591d8662940a03a973a29 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -6914,6 +6914,8 @@
+@@ -6915,6 +6915,8 @@
    "de57709b5c104ab0": "Nécessite un projet et le fournisseur Replay (dev), que les serveurs de dev démarrent.",
    "ee3d9f83f7b1f447": "Copier le chemin du fichier",
    "f0f10661820bdfea": "Copié",
@@ -4752,10 +4755,10 @@ index 03e4b79c4866605de2f217367a8e7adc2212a327..ce0cc9019b1ff49e7c215a8f23a1c13e
    "9698567b5b6edd9d": ["Développer ", ["path"]],
    "9bb84864bf7631b3": ["Réduire ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 973a6bcac0dcb6c688c1a440affb511275bb696d..e2fb096c2490a72a64b1dbf103bded2a09f737fa 100644
+index c619a76f787440254bdac3e8282039c352bad346..249fc319f1acbe4d3b07dac4ff9b93aa65a82d36 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -6520,6 +6520,8 @@
+@@ -6521,6 +6521,8 @@
    "de57709b5c104ab0": "プロジェクトと、開発サーバーが起動する Replay (dev) プロバイダーが必要です。",
    "ee3d9f83f7b1f447": "ファイルパスをコピー",
    "f0f10661820bdfea": "コピーしました",
@@ -4765,10 +4768,10 @@ index 973a6bcac0dcb6c688c1a440affb511275bb696d..e2fb096c2490a72a64b1dbf103bded2a
    "9698567b5b6edd9d": [["path"], " を展開"],
    "9bb84864bf7631b3": [["path"], " を折りたたむ"],
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 5a8b63735a8fbf88f8bd2b3f0dd5fde8f6c3aceb..80dc42327cb50612343dc6c7f29391671994f676 100644
+index c6d6b466a79724ee86121d8349da3b44b3df5672..62d92a2617cbde718276a842abcc8132209aa505 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -6407,6 +6407,8 @@
+@@ -6408,6 +6408,8 @@
    "de57709b5c104ab0": "프로젝트와 개발 서버가 시작하는 Replay (dev) 제공자가 필요합니다.",
    "ee3d9f83f7b1f447": "파일 경로 복사",
    "f0f10661820bdfea": "복사됨",
@@ -4778,10 +4781,10 @@ index 5a8b63735a8fbf88f8bd2b3f0dd5fde8f6c3aceb..80dc42327cb50612343dc6c7f2939167
    "9698567b5b6edd9d": [["path"], " 펼치기"],
    "9bb84864bf7631b3": [["path"], " 접기"],
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 641481c8f93fb0d7761717dbadc577f7a9efc689..7a9bf84a45202cde6be3b44d64b7c9f1d38e9276 100644
+index e5c34cc7b0a6df93875d7e88e8f9f5d0a15668da..3e7496037c829eca7452023f6cf6120183caa19e 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -7609,6 +7609,8 @@
+@@ -7610,6 +7610,8 @@
    "de57709b5c104ab0": "Wymaga projektu i dostawcy Replay (dev), które uruchamiają serwery deweloperskie.",
    "ee3d9f83f7b1f447": "Skopiuj ścieżkę pliku",
    "f0f10661820bdfea": "Skopiowano",
@@ -4791,10 +4794,10 @@ index 641481c8f93fb0d7761717dbadc577f7a9efc689..7a9bf84a45202cde6be3b44d64b7c9f1
    "9698567b5b6edd9d": ["Rozwiń ", ["path"]],
    "9bb84864bf7631b3": ["Zwiń ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 261663c3c7c4c85da0fd81b590aaf6638de8616d..14096681c76c0ad46807bea20fdb606365c421bf 100644
+index d40dd90cf2c5c07412e34bf68b0fa194eb484407..61b8a4e0d60ac84c32d59ac4c63b27b3eebf3f0a 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -6868,6 +6868,8 @@
+@@ -6869,6 +6869,8 @@
    "de57709b5c104ab0": "Precisa de um projeto e do provedor Replay (dev), que os servidores de desenvolvimento iniciam.",
    "ee3d9f83f7b1f447": "Copiar caminho do arquivo",
    "f0f10661820bdfea": "Copiado",
@@ -4804,10 +4807,10 @@ index 261663c3c7c4c85da0fd81b590aaf6638de8616d..14096681c76c0ad46807bea20fdb6063
    "9698567b5b6edd9d": ["Expandir ", ["path"]],
    "9bb84864bf7631b3": ["Recolher ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index ad6027b3adff767ff9650c4bad49af58c91eaf90..7e53dd7947ab687db145e021b4769f344de20913 100644
+index 1e722ce0fcd623ecb3b69a116e983280a2449025..406b8b72546053e27b44ee4b3e43d8588e9a8411 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -7543,6 +7543,8 @@
+@@ -7544,6 +7544,8 @@
    "de57709b5c104ab0": "Нужен проект и провайдер Replay (dev), который запускают dev-серверы.",
    "ee3d9f83f7b1f447": "Копировать путь к файлу",
    "f0f10661820bdfea": "Скопировано",
@@ -4817,10 +4820,10 @@ index ad6027b3adff767ff9650c4bad49af58c91eaf90..7e53dd7947ab687db145e021b4769f34
    "9698567b5b6edd9d": ["Развернуть ", ["path"]],
    "9bb84864bf7631b3": ["Свернуть ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index c8d94eb84b6748bc649ba8ba43d6e59da1ea0b6a..f334dd0eb685d709a4d67f2c014a4246a69665cb 100644
+index 639b64fcd89fc262940f812a9b4612b63df8b24e..11bed27bd0f488fa2d08470b6c4219879d0631e9 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -6805,6 +6805,8 @@
+@@ -6806,6 +6806,8 @@
    "de57709b5c104ab0": "Kräver ett projekt och leverantören Replay (dev), som utvecklingsservrar startar.",
    "ee3d9f83f7b1f447": "Kopiera filsökväg",
    "f0f10661820bdfea": "Kopierat",
@@ -4830,10 +4833,10 @@ index c8d94eb84b6748bc649ba8ba43d6e59da1ea0b6a..f334dd0eb685d709a4d67f2c014a4246
    "9698567b5b6edd9d": ["Fäll ut ", ["path"]],
    "9bb84864bf7631b3": ["Fäll ihop ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 6c172dcf0c445524d8fd5fc971a5c57fcb2b5224..ea07eb43bf4edd18c3a283a0523b1b468e31b7a7 100644
+index 5322208954d6154112a4af431cd231e82b3d1328..5e0041f5800844eb6d877428eb16c18ad9d2a9f0 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -6245,6 +6245,8 @@
+@@ -6246,6 +6246,8 @@
    "de57709b5c104ab0": "需要项目和 Replay (dev) 提供方，开发服务器会自动启动它们。",
    "ee3d9f83f7b1f447": "复制文件路径",
    "f0f10661820bdfea": "已复制",
@@ -5131,7 +5134,7 @@ index 772ef43f694167704c31f03d0cd86ff98e92aade..7ba0a7dc729b2766ee3419aa1e46a1e6
        })().catch((error: unknown) => {
          if (released) return;
 diff --git a/apps/web/src/wslPaths.test.ts b/apps/web/src/wslPaths.test.ts
-index 9e17ff7405f50a751db10e74169ce4905bb844ae..874ed59c60e7262877207806c9c6e520424ba8f3 100644
+index 1dc309dcf5421fa701b5859818896df0da42519c..7847c463aebd5f85f332e119c4819427fdab06c3 100644
 --- a/apps/web/src/wslPaths.test.ts
 +++ b/apps/web/src/wslPaths.test.ts
 @@ -1,11 +1,6 @@
@@ -5147,7 +5150,7 @@ index 9e17ff7405f50a751db10e74169ce4905bb844ae..874ed59c60e7262877207806c9c6e520
  
  describe("parseWslUncPath", () => {
    it("parses wsl.localhost UNC paths into distro and POSIX path", () => {
-@@ -24,8 +19,8 @@ describe("resolveWslProjectSelection", () => {
+@@ -30,8 +25,8 @@ describe("resolveWslProjectSelection", () => {
    it("routes a UNC path to the matching WSL backend", () => {
      expect(
        resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", [
@@ -5158,7 +5161,7 @@ index 9e17ff7405f50a751db10e74169ce4905bb844ae..874ed59c60e7262877207806c9c6e520
        ]),
      ).toEqual({
        distro: "Ubuntu",
-@@ -50,84 +45,18 @@ describe("resolveWslProjectSelection", () => {
+@@ -56,84 +51,18 @@ describe("resolveWslProjectSelection", () => {
        resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", candidates),
      ).toBeNull();
    });
@@ -5186,11 +5189,16 @@ index 9e17ff7405f50a751db10e74169ce4905bb844ae..874ed59c60e7262877207806c9c6e520
 -      },
 -      "Ubuntu",
 -    );
--
+ 
 -    expect(candidates).toEqual([
 -      { environmentId: "env-primary", backendId: "wsl:default", runningDistro: "Ubuntu" },
 -    ]);
--    expect(
++  it("only routes to a running local distro, including a WSL-only primary", () => {
++    const unc = "\\\\wsl.localhost\\Ubuntu\\home\\me\\repo";
++    const inactive = { environmentId: "stopped", backendId: "wsl:Ubuntu", runningDistro: null };
++    const remote = { environmentId: "remote", backendId: "ssh:Ubuntu", runningDistro: "Ubuntu" };
++    expect(resolveWslProjectSelection(unc, [inactive, remote])).toBeNull();
+     expect(
 -      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", candidates),
 -    ).toEqual({
 -      distro: "Ubuntu",
@@ -5224,13 +5232,8 @@ index 9e17ff7405f50a751db10e74169ce4905bb844ae..874ed59c60e7262877207806c9c6e520
 -
 -  it("preserves combo-mode routing for primary and WSL backends", () => {
 -    const comboConfiguration = { ...ubuntuConfiguration, wslOnly: false };
- 
-+  it("only routes to a running local distro, including a WSL-only primary", () => {
-+    const unc = "\\\\wsl.localhost\\Ubuntu\\home\\me\\repo";
-+    const inactive = { environmentId: "stopped", backendId: "wsl:Ubuntu", runningDistro: null };
-+    const remote = { environmentId: "remote", backendId: "ssh:Ubuntu", runningDistro: "Ubuntu" };
-+    expect(resolveWslProjectSelection(unc, [inactive, remote])).toBeNull();
-     expect(
+-
+-    expect(
 -      resolveProjectPickerTarget({
 -        browseEnvironmentId: "env-primary",
 -        primaryEnvironmentId: "env-primary",
@@ -5255,7 +5258,7 @@ index 9e17ff7405f50a751db10e74169ce4905bb844ae..874ed59c60e7262877207806c9c6e520
    });
  });
 diff --git a/apps/web/src/wslPaths.ts b/apps/web/src/wslPaths.ts
-index d50fc8f4057c68c8253ccf1c3a90a88fa8f4e92b..eb9fe8023532cfb675395b6036067dd4b8368b20 100644
+index 7b23d4ca20e8609efec0d412864194b93bad626a..ac878e4dfedcac3e4fc67c7c728552b8e3420c50 100644
 --- a/apps/web/src/wslPaths.ts
 +++ b/apps/web/src/wslPaths.ts
 @@ -9,16 +9,6 @@ export interface WslEnvironmentCandidate<TEnvironmentId extends string = string>
@@ -5275,22 +5278,23 @@ index d50fc8f4057c68c8253ccf1c3a90a88fa8f4e92b..eb9fe8023532cfb675395b6036067dd4
  export interface WslProjectSelection<TEnvironmentId extends string = string> extends WslUncPath {
    readonly environmentId: TEnvironmentId;
  }
-@@ -26,10 +16,12 @@ export interface WslProjectSelection<TEnvironmentId extends string = string> ext
+@@ -26,11 +16,13 @@ export interface WslProjectSelection<TEnvironmentId extends string = string> ext
  const WSL_UNC_PREFIXES = ["\\\\wsl.localhost\\", "\\\\wsl$\\"] as const;
  // Matches the desktop's parser (apps/desktop/src/wsl/wslPathParsing.ts): imported distros may contain spaces.
  const WSL_DISTRO_NAME_PATTERN = /^(?!\.{1,2}$)[\w.-](?:[\w .-]*[\w.-])?$/;
 -const WSL_DEFAULT_BACKEND_ID = "wsl:default";
  
+ // Trailing whitespace belongs to the picked folder's name; trimming it would name a sibling.
  export function parseWslUncPath(input: string): WslUncPath | null {
--  const normalized = input.trim().replaceAll("/", "\\");
+-  const normalized = input.trimStart().replaceAll("/", "\\");
 +  const normalized = input
-+    .trim()
++    .trimStart()
 +    .replaceAll("/", "\\")
 +    .replace(/^\\\\[?.]\\UNC\\/i, "\\\\");
    const prefix = WSL_UNC_PREFIXES.find((candidate) =>
      normalized.toLowerCase().startsWith(candidate.toLowerCase()),
    );
-@@ -59,102 +51,10 @@ export function resolveWslProjectSelection<TEnvironmentId extends string>(
+@@ -60,102 +52,10 @@ export function resolveWslProjectSelection<TEnvironmentId extends string>(
      return null;
    }
  
