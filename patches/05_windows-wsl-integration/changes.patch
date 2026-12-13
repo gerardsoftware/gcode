@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/app/DesktopApp.test.ts b/apps/desktop/src/app/DesktopApp.test.ts
-index 5027e7a8ef2092e8a1a55d7ed0ec109cdb6aacc2..3b36cdf7f004aedf790f297c81519eaa24246bf3 100644
+index 396889e8b25ffbcb72acb1e89fe4720317d7d2b2..f87f636a6f888c35784d5c292ad676a9cd99035f 100644
 --- a/apps/desktop/src/app/DesktopApp.test.ts
 +++ b/apps/desktop/src/app/DesktopApp.test.ts
 @@ -78,6 +78,7 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
@@ -3013,7 +3013,7 @@ index 02bc619cefbf84d69f8b14aa82855b62f08805a7..21201b33dabba1e8d009f504df9efc81
    const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
    const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index a88fee1d34b75fd1f319f497911c0e1b7358bd49..42416d36cbd17b9a22c79cec3a3bf1b9c84f6cea 100644
+index e4c8b59974bf0b518ddabe734c471f436ab7847e..9c15580c06a20b5fb0880a3ff7b16b2351bd14b9 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -323,7 +323,6 @@ import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
@@ -3462,10 +3462,10 @@ index 669b3dd11efce954fbfdd119bf58cec993e64d4f..94c154962645cdca1d4ec6b131c2ab10
            case "copy-branch":
              if (thread.branch) {
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index a2370d84e8f6faa00f669f5070f8f9a79569b657..b0af47cec46e284982285a7cd49d306633cee621 100644
+index bd1604f338477ce10b03433b209740e425a6ae62..5f39ec9d0d3255c449a9b1bf32a97c219a74cab9 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -3714,14 +3714,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -3721,14 +3721,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      const target = resolveFolderTarget();
      if (!pickFolder || target === "remote") return;
      const draftKey = attachmentTargetKeyRef.current;
@@ -4700,7 +4700,7 @@ index c7766b8ef6f039fc5dea1723d29fb563808f8bf1..b86ec5240109dcbb77b4a3ac4d26bb36
          }
          case "copy-branch":
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 8a6c0112f6b95a3d260e0ee1d8d68e5996586e54..3b3e1ae11b0d5343a2d21801280fa52a6f574fff 100644
+index 5c69403900b70239d875c4050bd674aa8f5fa48c..bcb0211c4dc8e4c4bb5ec716cec130bda380ad6a 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
 @@ -6941,6 +6941,8 @@
@@ -4713,7 +4713,7 @@ index 8a6c0112f6b95a3d260e0ee1d8d68e5996586e54..3b3e1ae11b0d5343a2d21801280fa52a
    "9698567b5b6edd9d": [["path"], " ausklappen"],
    "9bb84864bf7631b3": [["path"], " einklappen"],
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 2899f2c879864fcb612a8c3585b45f3befe19325..83d41923d04bd5eb2b72749f3f144263cd5e8112 100644
+index 2853553ce9f9ddbdd4e0135e82807cba598810d3..b801d32331364ab154a68d119c040e1ad9f10044 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
 @@ -6732,6 +6732,8 @@
@@ -4726,7 +4726,7 @@ index 2899f2c879864fcb612a8c3585b45f3befe19325..83d41923d04bd5eb2b72749f3f144263
    "9698567b5b6edd9d": ["Expand ", ["path"]],
    "9bb84864bf7631b3": ["Collapse ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index ffe251b83fa63ff0350197e3f62c0ee62f2954bf..4589c8a861e83310dc55312cdc5f91486ef29ff4 100644
+index f3556e6f835e61f37424f7f45a4cf9205d2574c4..d84701159f774cce19e2d7b8238c8fc0c78c044b 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
 @@ -6866,6 +6866,8 @@
@@ -4739,7 +4739,7 @@ index ffe251b83fa63ff0350197e3f62c0ee62f2954bf..4589c8a861e83310dc55312cdc5f9148
    "9698567b5b6edd9d": ["Expandir ", ["path"]],
    "9bb84864bf7631b3": ["Contraer ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index fbddc33b1c1af4bb2f3710fd1ddb2e032b7634a4..2f58d7607ae28d57b514d665273c1596c48f13d1 100644
+index 03e4b79c4866605de2f217367a8e7adc2212a327..ce0cc9019b1ff49e7c215a8f23a1c13e98d492ae 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
 @@ -6914,6 +6914,8 @@
@@ -4752,7 +4752,7 @@ index fbddc33b1c1af4bb2f3710fd1ddb2e032b7634a4..2f58d7607ae28d57b514d665273c1596
    "9698567b5b6edd9d": ["Développer ", ["path"]],
    "9bb84864bf7631b3": ["Réduire ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 11fa969ed52c200f205f2a9d3d6538760393b052..55493600cce7335d0e4b3916bd2e8a45e3b34c0e 100644
+index 973a6bcac0dcb6c688c1a440affb511275bb696d..e2fb096c2490a72a64b1dbf103bded2a09f737fa 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
 @@ -6520,6 +6520,8 @@
@@ -4765,7 +4765,7 @@ index 11fa969ed52c200f205f2a9d3d6538760393b052..55493600cce7335d0e4b3916bd2e8a45
    "9698567b5b6edd9d": [["path"], " を展開"],
    "9bb84864bf7631b3": [["path"], " を折りたたむ"],
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 6e64ada9947fa272ef16ece459338e6cc9d1feeb..03ff651e109eafb01d7aa1cb017e4be9a32a8aaa 100644
+index 5a8b63735a8fbf88f8bd2b3f0dd5fde8f6c3aceb..80dc42327cb50612343dc6c7f29391671994f676 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
 @@ -6407,6 +6407,8 @@
@@ -4778,7 +4778,7 @@ index 6e64ada9947fa272ef16ece459338e6cc9d1feeb..03ff651e109eafb01d7aa1cb017e4be9
    "9698567b5b6edd9d": [["path"], " 펼치기"],
    "9bb84864bf7631b3": [["path"], " 접기"],
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index d91aa4b2340f1ce7b62975676b9d7701b7dda0ec..dbfae4790a6547c92b9a33f4cb84c9c6660bbde4 100644
+index 641481c8f93fb0d7761717dbadc577f7a9efc689..7a9bf84a45202cde6be3b44d64b7c9f1d38e9276 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
 @@ -7609,6 +7609,8 @@
@@ -4791,7 +4791,7 @@ index d91aa4b2340f1ce7b62975676b9d7701b7dda0ec..dbfae4790a6547c92b9a33f4cb84c9c6
    "9698567b5b6edd9d": ["Rozwiń ", ["path"]],
    "9bb84864bf7631b3": ["Zwiń ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index bf49a9ddfe85e1dc07446243a02b822f46edff65..3ef1b526fcce497bace16d835282be5b9af8c0c0 100644
+index 261663c3c7c4c85da0fd81b590aaf6638de8616d..14096681c76c0ad46807bea20fdb606365c421bf 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
 @@ -6868,6 +6868,8 @@
@@ -4804,7 +4804,7 @@ index bf49a9ddfe85e1dc07446243a02b822f46edff65..3ef1b526fcce497bace16d835282be5b
    "9698567b5b6edd9d": ["Expandir ", ["path"]],
    "9bb84864bf7631b3": ["Recolher ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 3731ba93327ff76d961e69241df7263f55880885..1e3d64c0d7956963ac11922e48295bd1532477d0 100644
+index ad6027b3adff767ff9650c4bad49af58c91eaf90..7e53dd7947ab687db145e021b4769f344de20913 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
 @@ -7543,6 +7543,8 @@
@@ -4817,7 +4817,7 @@ index 3731ba93327ff76d961e69241df7263f55880885..1e3d64c0d7956963ac11922e48295bd1
    "9698567b5b6edd9d": ["Развернуть ", ["path"]],
    "9bb84864bf7631b3": ["Свернуть ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 9f4c279f423d4c669aab0546c81fd4a2073d8f9e..b0a74ec1f0aefaf3874542f26b3b48a21f886c0a 100644
+index c8d94eb84b6748bc649ba8ba43d6e59da1ea0b6a..f334dd0eb685d709a4d67f2c014a4246a69665cb 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
 @@ -6805,6 +6805,8 @@
@@ -4830,7 +4830,7 @@ index 9f4c279f423d4c669aab0546c81fd4a2073d8f9e..b0a74ec1f0aefaf3874542f26b3b48a2
    "9698567b5b6edd9d": ["Fäll ut ", ["path"]],
    "9bb84864bf7631b3": ["Fäll ihop ", ["path"]],
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 9098ea3418296c296b82a88102adc64d63eb41ef..b8be1c177ffba206ca49a77522c1043271e4ff05 100644
+index 6c172dcf0c445524d8fd5fc971a5c57fcb2b5224..ea07eb43bf4edd18c3a283a0523b1b468e31b7a7 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
 @@ -6245,6 +6245,8 @@
