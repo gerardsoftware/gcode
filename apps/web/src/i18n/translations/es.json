@@ -6867,6 +6867,8 @@
   "de57709b5c104ab0": "Necesita un proyecto y el proveedor Replay (dev), que inician los servidores de desarrollo.",
   "ee3d9f83f7b1f447": "Copiar ruta del archivo",
   "f0f10661820bdfea": "Copiado",
+  "de2c358d80b82274": "Copiar ruta de Linux",
+  "b104b71705cc7fc0": "Copiar ruta de Windows",
   "3ca50086601d8df1": "Copiar ruta",
   "9698567b5b6edd9d": ["Expandir ", ["path"]],
   "9bb84864bf7631b3": ["Contraer ", ["path"]],

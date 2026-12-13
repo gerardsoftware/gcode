@@ -26,6 +26,10 @@ vi.mock(import("./state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: () => true,
 }));
+vi.mock(import("./connection/desktopWslTarget"), async (original) => ({
+  ...(await original()),
+  useDesktopWslTarget: () => null,
+}));
 vi.mock("./editorMenuIcons", () => ({ useEditorMenuIcons: () => new Map() }));
 vi.mock("./state/use-atom-command", () => ({ useAtomCommand: () => state.openInEditor }));
 vi.mock(import("./remoteOpen"), async (original) => ({

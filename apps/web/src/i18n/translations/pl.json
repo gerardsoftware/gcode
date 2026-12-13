@@ -7610,6 +7610,8 @@
   "de57709b5c104ab0": "Wymaga projektu i dostawcy Replay (dev), które uruchamiają serwery deweloperskie.",
   "ee3d9f83f7b1f447": "Skopiuj ścieżkę pliku",
   "f0f10661820bdfea": "Skopiowano",
+  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
+  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
   "3ca50086601d8df1": "Skopiuj ścieżkę",
   "9698567b5b6edd9d": ["Rozwiń ", ["path"]],
   "9bb84864bf7631b3": ["Zwiń ", ["path"]],
