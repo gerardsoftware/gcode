@@ -15259,7 +15259,7 @@ index b1076c28c2ce8be6082c7b65d73311b36efb9f4b..813e7fdfdafc0d7580be8f449baffc82
  
    const start = Effect.gen(function* () {
 diff --git a/apps/server/src/serviceLauncher.test.ts b/apps/server/src/serviceLauncher.test.ts
-index 7add8f3d0cae7c6c040d6d101f049ba7df58dea1..a2890c00a5ad7169576b893069a28a721267c438 100644
+index 7add8f3d0cae7c6c040d6d101f049ba7df58dea1..5e673ba9f56f2234f8b14c29498b53b144baf037 100644
 --- a/apps/server/src/serviceLauncher.test.ts
 +++ b/apps/server/src/serviceLauncher.test.ts
 @@ -80,10 +80,10 @@ it("orders exact semantic versions without treating build metadata as precedence
@@ -15608,6 +15608,26 @@ index 7add8f3d0cae7c6c040d6d101f049ba7df58dea1..a2890c00a5ad7169576b893069a28a72
        const replyPath = path.join(root, "rejection.txt");
        const trialMarker = path.join(root, "trial-started");
 @@ -1370,7 +1372,7 @@ if (context.update?.status === "pending") {
+         yield* writeFakeRuntime(
+           fs,
+           path,
+-          path.join(root, "runtime", "versions", version),
++          path.join(root, "gcode", "versions", version),
+           childSource,
+         );
+       }
+@@ -1420,8 +1422,8 @@ if (context.update?.status === "pending") {
+       const fs = yield* FileSystem.FileSystem;
+       const path = yield* Path.Path;
+       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-deferred-" });
+-      const statePath = path.join(root, "runtime", "service-state.json");
+-      const restartPending = path.join(root, "runtime", ".restart-pending");
++      const statePath = path.join(root, "gcode", "service-state.json");
++      const restartPending = path.join(root, "gcode", ".restart-pending");
+       const databasePath = path.join(root, "userdata", "state.sqlite");
+       const replyPath = path.join(root, "reply.txt");
+       yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
+@@ -1449,7 +1451,7 @@ setInterval(() => {}, 1_000);
          yield* writeFakeRuntime(
            fs,
            path,
