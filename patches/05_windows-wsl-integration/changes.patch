@@ -2946,7 +2946,7 @@ index 6787738c4765b3bf55123072636e24d475513e30..aa500bae66d9e84e3b470704b74de6c9
    ).pipe(
      Atom.swr({
 diff --git a/apps/web/src/components/BranchToolbar.tsx b/apps/web/src/components/BranchToolbar.tsx
-index 3e82f9d53c27cc2fa2c2159e3b27e695ed549ac6..fd22381953dff4ac2e02eb14442b7da139b8ce75 100644
+index c9a1c5533bc51116b1ff4c99f50b7b2ac0b21247..5d09f904bb8f5baf1470912d4331c387d02f1c95 100644
 --- a/apps/web/src/components/BranchToolbar.tsx
 +++ b/apps/web/src/components/BranchToolbar.tsx
 @@ -1,3 +1,5 @@
@@ -2955,7 +2955,7 @@ index 3e82f9d53c27cc2fa2c2159e3b27e695ed549ac6..fd22381953dff4ac2e02eb14442b7da1
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { contextMenuSourceOf } from "../contextMenuSource";
  import {
-@@ -133,18 +135,44 @@ interface BranchToolbarProps {
+@@ -137,18 +139,44 @@ interface BranchToolbarProps {
    onEnvironmentChange?: (environmentId: EnvironmentId) => void;
  }
  
@@ -3002,7 +3002,7 @@ index 3e82f9d53c27cc2fa2c2159e3b27e695ed549ac6..fd22381953dff4ac2e02eb14442b7da1
        if (action !== "copy-path") return;
        const clipboardPath = formatFilePathForClipboard(workspacePath);
        void writeTextToClipboard(clipboardPath, {
-@@ -262,7 +290,7 @@ const RunContextSelector = memo(function RunContextSelector({
+@@ -268,7 +296,7 @@ const RunContextSelector = memo(function RunContextSelector({
        : (activeWorktreePath ?? workspaceRoot);
    const handleContextMenu = (event: ReactMouseEvent) => {
      if (isPanel && workspacePath) {
@@ -3012,10 +3012,10 @@ index 3e82f9d53c27cc2fa2c2159e3b27e695ed549ac6..fd22381953dff4ac2e02eb14442b7da1
    };
    const workspaceIcon = (
 diff --git a/apps/web/src/components/ChatMarkdown.tsx b/apps/web/src/components/ChatMarkdown.tsx
-index f8f85b88c7794fa76fd4c6fbdb5f92253c148a74..e514d5b996ec37219e13cd511d6fc72924d3cd3c 100644
+index 2a49026169d7a513b2403c9fe738056774889626..91e85ff7323c365be34bf7100b1b44a81a04596a 100644
 --- a/apps/web/src/components/ChatMarkdown.tsx
 +++ b/apps/web/src/components/ChatMarkdown.tsx
-@@ -787,7 +787,7 @@ function useChatMarkdownState(
+@@ -792,7 +792,7 @@ function useChatMarkdownState(
          ? issueTrackerEnvironment.connections({ environmentId, input: {} })
          : null,
      ).data ?? undefined;
@@ -3025,7 +3025,7 @@ index f8f85b88c7794fa76fd4c6fbdb5f92253c148a74..e514d5b996ec37219e13cd511d6fc729
    const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
    const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index b37d98e9e98b12c75523a02c48364c18e77e7267..17ad7d398b685cc161fdfbce0d9be036d6255a40 100644
+index e13902b8f3f2e9d7a78099f83f35f2373bde6389..172948334ab1ae7f143a60dfe7b671b8d74d459f 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -323,7 +323,6 @@ import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
@@ -3046,7 +3046,7 @@ index b37d98e9e98b12c75523a02c48364c18e77e7267..17ad7d398b685cc161fdfbce0d9be036
  import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
  import {
    PanelLayoutControls,
-@@ -2119,15 +2117,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2118,15 +2116,8 @@ export default function ChatView(props: ChatViewProps) {
    const openInEnvironmentId = activeThread?.environmentId ?? environmentId;
    const availableEditors =
      useAtomValue(serverEnvironment.configValueAtom(openInEnvironmentId))?.availableEditors ?? [];
@@ -3384,7 +3384,7 @@ index 3b65d12ad2fd385d9f9d96b75e1447b7ab60bdc9..143363ec8aadfa9667cb5fa77412fdbe
        mode="none"
        items={resultRows.itemValues}
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4d4cab2e5 100644
+index 161c9cff682cc1de16360d0e8c4ab75377a817f3..679fbb7a2764ffdd576058f7a6ba3d4bf36a7f49 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -1,3 +1,5 @@
@@ -3393,7 +3393,7 @@ index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { msg, T, useGT, useMessages, plural, part } from "gt-react";
  import { m } from "../i18n/messages";
-@@ -1341,11 +1343,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1343,11 +1345,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        const api = readLocalApi();
        if (!api) return;
        void (async () => {
@@ -3408,7 +3408,7 @@ index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4
                ...(canPinProject(group)
                  ? [
                      group.pinned
-@@ -1364,6 +1368,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1366,6 +1370,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            case "new-thread":
              startThreadInProjectFolder(group);
              return;
@@ -3418,7 +3418,7 @@ index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4
            case "copy-path":
              copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
              return;
-@@ -3150,9 +3157,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3153,9 +3160,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          const workspacePath =
            session.worktreePath ??
            projectByKey.get(`${session.environmentId}:${session.projectId}`)?.workspaceRoot;
@@ -3430,7 +3430,7 @@ index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4
                hasPath: Boolean(workspacePath),
                hasBranch: Boolean(session.branch),
                hasProject: projectGroup != null,
-@@ -3170,6 +3179,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3173,6 +3182,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                  projectId: session.projectId,
                });
              return;
@@ -3440,7 +3440,7 @@ index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4
            case "copy-path":
              if (workspacePath) copyPathToClipboard(workspacePath, { path: workspacePath });
              return;
-@@ -3229,9 +3241,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3232,9 +3244,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          );
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
@@ -3452,7 +3452,7 @@ index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4
                canOperate: readEnvironmentScope(
                  threadRef.environmentId,
                  AuthOrchestrationOperateScope,
-@@ -3367,6 +3381,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3370,6 +3384,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            case "mark-unread":
              markThreadUnread(threadRef);
              return;
@@ -3460,7 +3460,7 @@ index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4
            case "copy-path":
              if (!threadWorkspacePath) {
                toastManager.add(
-@@ -3378,7 +3393,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3381,7 +3396,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                );
                return;
              }
@@ -3474,10 +3474,10 @@ index 9931e53c931420891cd0e748bc3d1b9c7ec0653f..cae68704960a30c6f18048695ba3c0f4
            case "copy-branch":
              if (thread.branch) {
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index dbc5b40aca9344da0ed179ee5165c603386e9c29..3eb78a830a0760bb12308f59dfcc9bf2895957e7 100644
+index 61eaf5c66f83c0e411d1ed0afd894e5eaae4ab93..7887bc273f3a1a9e7c9adb6c4c3064808cc30be7 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -3756,14 +3756,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -3753,14 +3753,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      const target = resolveFolderTarget();
      if (!pickFolder || target === "remote") return;
      const draftKey = attachmentTargetKeyRef.current;
@@ -4712,12 +4712,12 @@ index c7766b8ef6f039fc5dea1723d29fb563808f8bf1..b86ec5240109dcbb77b4a3ac4d26bb36
          }
          case "copy-branch":
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 7919f47746e7e00a678ebdbdbfcd2e09252cbbae..220b168b9d16f6bf419819b9b51888a276cff049 100644
+index 81efdb7f9cadab2f33f4ac2f1e430d319214ad8e..7f2a2243920c394ffe50f9158b69dbd9b5708857 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23290,6 +23290,8 @@
-   "c38ec1ad5100c82e": "Manuelles Update erforderlich",
-   "bfd4ecb7c3b3287e": "Downloads öffnen",
+@@ -23325,6 +23325,8 @@
+   "99787fcc8906b220": "Emoji",
+   "9f218771174cc38d": "Monogramm",
    "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
 +  "de2c358d80b82274": "Linux-Pfad kopieren",
 +  "b104b71705cc7fc0": "Windows-Pfad kopieren",
@@ -4725,12 +4725,12 @@ index 7919f47746e7e00a678ebdbdbfcd2e09252cbbae..220b168b9d16f6bf419819b9b51888a2
      "G Code kann den Relay-Client unter ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 13d8d64eddb8499b6c8ba746500f8891fb91d3a2..0e4f306e13cc100f54f77cf4910f04334eac5a5d 100644
+index b0f7d3e5641782c8c2c0333f710620d1ca7d0f0f..94d610f5e54c3ff19cbe9d2bd8d3a031f8f42d63 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -22916,6 +22916,8 @@
-   "c38ec1ad5100c82e": "Manual update required",
-   "bfd4ecb7c3b3287e": "Open downloads",
+@@ -22951,6 +22951,8 @@
+   "99787fcc8906b220": "Emoji",
+   "9f218771174cc38d": "Monogram",
    "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
 +  "de2c358d80b82274": "Copy Linux path",
 +  "b104b71705cc7fc0": "Copy Windows path",
@@ -4738,10 +4738,10 @@ index 13d8d64eddb8499b6c8ba746500f8891fb91d3a2..0e4f306e13cc100f54f77cf4910f0433
      "G Code cannot install the relay client automatically on ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index ba6fdb8b1df05385e418bb9b59460b2397521e35..7e99d987bfe0d802a8df19e6574d9d49956fa830 100644
+index d039ee3a8e4904ac34b1b105d148c94d313f3b29..4802b1ce30965e9d908adc7f8ab313536e19a81e 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23224,6 +23224,8 @@
+@@ -23259,6 +23259,8 @@
      ["version"],
      " manualmente en este equipo."
    ],
@@ -4751,10 +4751,10 @@ index ba6fdb8b1df05385e418bb9b59460b2397521e35..7e99d987bfe0d802a8df19e6574d9d49
      "G Code no puede instalar automáticamente el cliente del relay en ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 05b90f099b931ddc5f28b887fa0bf863b042def3..3819059e12e3dd5d1d6422116f261de23685a601 100644
+index 6bd21d4e631678da406188a80f098ecf60bf97f3..8e1d8fc8b5038609eeb65e852f268319d728c1e5 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23327,6 +23327,8 @@
+@@ -23362,6 +23362,8 @@
      ["version"],
      "."
    ],
@@ -4764,12 +4764,12 @@ index 05b90f099b931ddc5f28b887fa0bf863b042def3..3819059e12e3dd5d1d6422116f261de2
      "G Code ne peut pas installer automatiquement le client relais sur ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index d7946e1f858ed7cc9ab65c1d9046d5987931dec6..fb4895b38366d6ff83973f8bc25aa18fcd8f89ab 100644
+index c654dc7eda21bae2c48ffdc7f3711621f6feacc2..69566a46ddd79aa1f73f1bb13837d77a19547e74 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22181,6 +22181,8 @@
-   "c38ec1ad5100c82e": "手動更新が必要です",
-   "bfd4ecb7c3b3287e": "ダウンロードページを開く",
+@@ -22223,6 +22223,8 @@
+   "99787fcc8906b220": "絵文字",
+   "9f218771174cc38d": "モノグラム",
    "90c955fe97fc870f": ["このマシンで G Code を手動で ", ["version"], " に更新してください。"],
 +  "de2c358d80b82274": "Linux パスをコピー",
 +  "b104b71705cc7fc0": "Windows パスをコピー",
@@ -4777,12 +4777,12 @@ index d7946e1f858ed7cc9ab65c1d9046d5987931dec6..fb4895b38366d6ff83973f8bc25aa18f
      "G Code は ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index e36aab8c7cd18531c2bf743b8643d795af845615..94ac98ff5e0a2417184ab226f351c560a1590ef5 100644
+index eba82263fadec873180eb6d86dd21cf7f2e3e216..0bed47bb874c44689a4fca476576126dbc61f809 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22007,6 +22007,8 @@
-   "c38ec1ad5100c82e": "수동 업데이트 필요",
-   "bfd4ecb7c3b3287e": "다운로드 페이지 열기",
+@@ -22049,6 +22049,8 @@
+   "99787fcc8906b220": "이모지",
+   "9f218771174cc38d": "모노그램",
    "90c955fe97fc870f": ["이 컴퓨터에서 G Code를 ", ["version"], " 버전으로 수동 업데이트하세요."],
 +  "de2c358d80b82274": "Linux 경로 복사",
 +  "b104b71705cc7fc0": "Windows 경로 복사",
@@ -4790,12 +4790,12 @@ index e36aab8c7cd18531c2bf743b8643d795af845615..94ac98ff5e0a2417184ab226f351c560
      "G Code는 ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 24af2d95d39cd5e60b3e41d3409334af9407f218..939c1c32447547ecc9a6fe1b6987c871180063cf 100644
+index 9eac7100b7a8399f61199365646bfcc618ea8748..06563f82712a5b6433aa2c869bd6b04ca870e1b4 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -24898,6 +24898,8 @@
-   "c38ec1ad5100c82e": "Wymagana ręczna aktualizacja",
-   "bfd4ecb7c3b3287e": "Otwórz stronę pobierania",
+@@ -24931,6 +24931,8 @@
+   "99787fcc8906b220": "Emoji",
+   "9f218771174cc38d": "Monogram",
    "90c955fe97fc870f": ["Zaktualizuj ręcznie G Code do wersji ", ["version"], " na tym komputerze."],
 +  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
 +  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
@@ -4803,10 +4803,10 @@ index 24af2d95d39cd5e60b3e41d3409334af9407f218..939c1c32447547ecc9a6fe1b6987c871
      "G Code nie może automatycznie zainstalować klienta relay na ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 25d29d21972dc843a01c8f3a8d83083d5fda7624..3f64498d0e44cb07afed78fd33a1d518deefa72c 100644
+index 53648d37e12991b29769a311cdb19e8531fce05c..056dc5d753e9b1747885d62d5e929ab9e751eb5d 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23224,6 +23224,8 @@
+@@ -23259,6 +23259,8 @@
      ["version"],
      " nesta máquina."
    ],
@@ -4816,12 +4816,12 @@ index 25d29d21972dc843a01c8f3a8d83083d5fda7624..3f64498d0e44cb07afed78fd33a1d518
      "O G Code não consegue instalar o cliente do relay automaticamente em ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 5bcb6f20d2102661627a1ddd3dd31e9703332ec8..efcb89994671f1e7ab1cd7d35152982af9d8ada3 100644
+index db72e9169e868aeb088e44d14248b9334df1d12b..ba62f509c0e840b8c3311d263d856905bca644be 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -24739,6 +24739,8 @@
-   "c38ec1ad5100c82e": "Требуется обновление вручную",
-   "bfd4ecb7c3b3287e": "Открыть страницу загрузки",
+@@ -24772,6 +24772,8 @@
+   "99787fcc8906b220": "Эмодзи",
+   "9f218771174cc38d": "Монограмма",
    "90c955fe97fc870f": ["Обновите G Code до версии ", ["version"], " на этом компьютере вручную."],
 +  "de2c358d80b82274": "Копировать путь Linux",
 +  "b104b71705cc7fc0": "Копировать путь Windows",
@@ -4829,12 +4829,12 @@ index 5bcb6f20d2102661627a1ddd3dd31e9703332ec8..efcb89994671f1e7ab1cd7d35152982a
      "G Code не может автоматически установить клиент relay на ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 9d938ab4efad8f425331ff8dfc33e9ee539a1933..c53b34dd911f5083f9a7c192394b950c765e40a8 100644
+index 13e11fff61236d07d28aceff1968ef944e17b4b5..4337b9abad9aa4ed1e96d61a7c8c06a2a32d9984 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23062,6 +23062,8 @@
-   "c38ec1ad5100c82e": "Manuell uppdatering krävs",
-   "bfd4ecb7c3b3287e": "Öppna nedladdningssidan",
+@@ -23097,6 +23097,8 @@
+   "99787fcc8906b220": "Emoji",
+   "9f218771174cc38d": "Monogram",
    "90c955fe97fc870f": ["Uppdatera G Code till ", ["version"], " manuellt på den här datorn."],
 +  "de2c358d80b82274": "Kopiera Linux-sökväg",
 +  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
@@ -4842,12 +4842,12 @@ index 9d938ab4efad8f425331ff8dfc33e9ee539a1933..c53b34dd911f5083f9a7c192394b950c
      "G Code kan inte installera reläklienten automatiskt på ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 5e4ad2754498c1f38aa5447eec74b9441bcff69a..488cd91f420c9511675b8691c9e68810eaad397a 100644
+index b4484d1ac8e3ed809f54c91921e1b7c3a41efaa6..c902fdf1e4c15e620ccb7e0413e9d6506455dbfe 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21632,6 +21632,8 @@
-   "c38ec1ad5100c82e": "需要手动更新",
-   "bfd4ecb7c3b3287e": "打开下载页面",
+@@ -21676,6 +21676,8 @@
+   "99787fcc8906b220": "表情",
+   "9f218771174cc38d": "字母图标",
    "90c955fe97fc870f": ["请在这台设备上手动将 G Code 更新到 ", ["version"], " 版本。"],
 +  "de2c358d80b82274": "复制 Linux 路径",
 +  "b104b71705cc7fc0": "复制 Windows 路径",
