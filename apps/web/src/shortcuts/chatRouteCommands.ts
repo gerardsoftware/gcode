@@ -7,6 +7,7 @@ import { isPreviewAvailableFor } from "../browser/previewRuntime";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { dispatchPreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
+import { readPullRequestListPreferences } from "../components/pullRequest/pullRequestListPreferences";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
 import {
@@ -33,7 +34,7 @@ import {
 } from "../sidebarProjectGrouping";
 import { readProjects, readThreadShell } from "../state/entities";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
-import { environmentPresentations } from "../state/presentation";
+import { environmentPresentations, environmentSummaries } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { readEnvironmentScope } from "../state/session";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -144,6 +145,12 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
   return registerCommands(
     {
       "chat.newLocal": startNewLocal,
+      "pullRequests.open": (event) => {
+        if (!appAtomRegistry.get(environmentSummaries.pullRequestsSupportedAtom)) return false;
+        claim(event);
+        if (!event.repeat)
+          void router.navigate({ to: "/pull-requests", search: readPullRequestListPreferences() });
+      },
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();
         const environmentId = scratch.scratchEnvironmentId(

@@ -12,7 +12,9 @@ vi.mock("../rightPanelStore", () => ({
   ISSUES_PANEL_REF: { environmentId: "issues", threadId: "issues" },
   PULL_REQUESTS_PANEL_REF: { environmentId: "pulls", threadId: "pulls" },
   useRightPanelStore: { getState: () => ({ openIssue: state.openIssue }) },
+  withSurfacePlacement: (_placement: unknown, open: () => void) => open(),
 }));
+vi.mock("./panePlacementContext", () => ({ usePanePlacement: () => undefined }));
 vi.mock("../state/entities", () => ({
   useProjects: () => [
     {
