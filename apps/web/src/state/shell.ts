@@ -15,15 +15,33 @@ import {
 } from "@t3tools/client-runtime/state/connections";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
+import { desktopWslTargetAtom } from "../connection/desktopWslTarget";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { isHostedStaticApp } from "../hostedPairing";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 
-export const shellEnvironment = createShellEnvironmentAtoms(connectionAtomRuntime);
+export const shellEnvironment = createShellEnvironmentAtoms(
+  connectionAtomRuntime,
+  (input, registry, id) => {
+    if (
+      input.editor !== "vscode" &&
+      input.editor !== "vscode-insiders" &&
+      input.editor !== "file-manager"
+    ) {
+      return Effect.succeed(false);
+    }
+    const target = registry.get(desktopWslTargetAtom(id));
+    const open = target && window.desktopBridge?.openWslEditor;
+    return target && open
+      ? Effect.promise(() => open({ environmentId: id, target, input }).catch(() => false))
+      : Effect.succeed(false);
+  },
+);
 export const environmentShell = createEnvironmentShellAtoms(connectionAtomRuntime);
 export const environmentSnapshotAtom = createEnvironmentSnapshotAtom(environmentShell.stateAtom);
 

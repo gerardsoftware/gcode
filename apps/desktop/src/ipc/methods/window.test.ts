@@ -33,6 +33,7 @@ import * as ElectronDialog from "../../electron/ElectronDialog.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as IpcChannels from "../channels.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
+import { wslCodeArgs } from "./wslEditor.ts";
 import {
   getLocalEnvironmentBootstraps,
   installRelayTelemetryEnabled,
@@ -41,6 +42,7 @@ import {
   readMedia,
   syncHtmlFullscreen,
   toLocalBackendPath,
+  toWindowsPath,
 } from "./window.ts";
 
 const readyWslConfig: DesktopBackendManager.DesktopBackendStartConfig = {
@@ -94,6 +96,23 @@ const backendConfigurationLayer = Layer.succeed(
 
 const bootstrapsLayer = (instances: ReadonlyArray<DesktopBackendManager.DesktopBackendInstance>) =>
   Layer.merge(DesktopBackendPool.layerTest([...instances]), backendConfigurationLayer);
+
+it("opens VS Code in the running distro for dotted folders, drive mounts and positioned files", () => {
+  assert.deepEqual(wslCodeArgs("Dev Ubuntu", "/home/user/app.dev", {}, true), [
+    "--remote",
+    "wsl+Dev Ubuntu",
+    "--new-window",
+    "/home/user/app.dev/",
+  ]);
+  assert.deepEqual(
+    wslCodeArgs("Ubuntu", "/mnt/d/my project/Makefile", { line: 9, column: 3 }, false),
+    ["--remote", "wsl+Ubuntu", "--goto", "/mnt/d/my project/Makefile:9:3"],
+  );
+  assert.deepEqual(wslCodeArgs("Ubuntu", "/home/user/report:12", {}, false), [
+    "--file-uri",
+    "vscode-remote://wsl+Ubuntu/home/user/report%3A12",
+  ]);
+});
 
 describe("getLocalEnvironmentBootstraps", () => {
   it.effect("hands out the current window's token to a backend launched with the secret", () =>
@@ -186,6 +205,8 @@ describe("pickFolder", () => {
           // Debian became the Windows default after wsl:default started on Ubuntu.
           DesktopWslEnvironment.layerTest({
             isAvailable: true,
+            windowsToWslPath: (distro) =>
+              Option.some(distro === "Ubuntu" ? "/drives/c/repo" : "/mnt/c/repo"),
             distros: [
               { name: "Ubuntu", isDefault: false, version: 2 },
               { name: "Debian", isDefault: true, version: 2 },
@@ -199,6 +220,7 @@ describe("pickFolder", () => {
     Effect.gen(function* () {
       const debian = "\\\\wsl$\\Debian\\tmp\\demo";
       const spaced = "\\\\wsl$\\Debian Dev\\tmp\\demo";
+      assert.strictEqual(yield* pick("wsl:default", "C:\\repo"), "/drives/c/repo");
       assert.strictEqual(yield* pick("wsl:default", debian), debian);
       assert.strictEqual(yield* pick("wsl:default", spaced), spaced);
       assert.strictEqual(
@@ -223,6 +245,37 @@ describe("pickFolder", () => {
   );
 });
 
+it.effect(
+  "only exports absolute paths from the running distro to its own share or a Windows drive",
+  () =>
+    Effect.gen(function* () {
+      const convert = (linuxPath: string, runningDistro = "Ubuntu") =>
+        toWindowsPath.handler({
+          target: { backendId: "wsl:default", runningDistro },
+          linuxPath,
+        });
+      assert.strictEqual(yield* convert("/home/a b"), "\\\\wsl.localhost\\Ubuntu\\home\\a b");
+      assert.strictEqual(yield* convert("/drives/c/src"), "C:\\src");
+      assert.strictEqual(yield* convert("/home/me", "Debian"), null);
+      assert.strictEqual(yield* convert("/other"), null);
+      assert.strictEqual(yield* convert("/../Debian/home/me"), null);
+      assert.strictEqual(yield* convert("/\\server\\share"), null);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          DesktopBackendPool.layerTest([defaultWslInstance]),
+          DesktopWslEnvironment.layerTest({
+            wslToWindowsPath: (_, path) => {
+              if (path === "/drives/c/src") return Option.some("C:\\src");
+              if (path === "/other") return Option.some("\\\\wsl$\\Debian\\home");
+              return Option.none();
+            },
+          }),
+        ),
+      ),
+    ),
+);
+
 describe("toLocalBackendPath", () => {
   const { runningDistro: _, ...windowsConfig } = readyWslConfig;
   it.effect("converts paths through wslpath only for backends running in WSL", () =>
@@ -237,6 +290,8 @@ describe("toLocalBackendPath", () => {
         "/home/me/repo",
       );
       assert.strictEqual(yield* convert("wsl:default", "\\\\wsl$\\Debian\\home\\me\\repo"), null);
+      assert.strictEqual(yield* convert("wsl:default", "//?/UNC/wsl.localhost/Debian/home"), null);
+      assert.strictEqual(yield* convert("wsl:default", "//wsl$/../home"), null);
       assert.strictEqual(
         yield* convert("primary", "\\\\wsl$\\Debian\\home\\me\\repo"),
         "\\\\wsl$\\Debian\\home\\me\\repo",

@@ -107,6 +107,7 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
     readonly tailscaleServePort: number;
   };
   readonly runningDistro?: string;
+  readonly wslRequiresTunnel?: boolean;
   readonly wslRuntimeId?: string;
   readonly wslT3Home?: string | null;
 }
@@ -234,7 +235,7 @@ interface RunBackendProcessOptions extends DesktopBackendStartConfig {
   readonly trackProcess?: TrackBackendProcess;
   readonly onStarted?: (pid: number) => Effect.Effect<void>;
   readonly onExitObserved?: () => Effect.Effect<void>;
-  readonly onReady?: (pid: number) => Effect.Effect<void>;
+  readonly onReady?: (pid: number, wslRequiresTunnel: boolean) => Effect.Effect<void>;
   readonly onReadinessFailure?: (error: BackendReadinessTimeoutError) => Effect.Effect<void>;
   readonly onOutput?: (
     streamName: BackendProcessOutputStream,
@@ -486,6 +487,9 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
   );
   const onOutput = options.onOutput ?? (() => Effect.void);
   const bootstrapStream = Stream.encodeText(Stream.make(`${bootstrapJson}\n`));
+  const browserViaStdio =
+    options.bootstrapDelivery === "stdin" &&
+    options.bootstrap.desktopBrowserControlFd !== undefined;
   const additionalFds: Record<`fd${number}`, ChildProcess.AdditionalFdConfig> = {};
   if (options.bootstrapDelivery === "fd3") {
     additionalFds.fd3 = {
@@ -520,12 +524,16 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
     cwd: options.cwd,
     env: options.env,
     extendEnv: options.extendEnv,
-    stdin: options.bootstrapDelivery === "stdin" ? bootstrapStream : "ignore",
-    stdout: options.captureOutput ? "pipe" : "inherit",
+    stdin:
+      browserViaStdio && options.desktopBrowserStream
+        ? Stream.concat(bootstrapStream, options.desktopBrowserStream)
+        : options.bootstrapDelivery === "stdin"
+          ? bootstrapStream
+          : "ignore",
+    stdout: browserViaStdio || options.captureOutput ? "pipe" : "inherit",
     stderr: options.captureOutput ? "pipe" : "inherit",
     killSignal: "SIGTERM",
     forceKillAfter: DEFAULT_BACKEND_TERMINATE_GRACE,
-    // wsl.exe drops extra file descriptors; deliver its bootstrap via stdin.
     ...(options.bootstrapDelivery === "fd3" ? { additionalFds } : {}),
   });
 
@@ -593,16 +601,14 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
   ) {
     const browserFd = options.bootstrap.desktopBrowserControlFd;
     const handleCommand = options.onDesktopBrowserCommand;
-    yield* handle.getOutputFd(browserFd).pipe(
+    const commands = browserViaStdio ? handle.stdout : handle.getOutputFd(browserFd);
+    yield* commands.pipe(
       Stream.decodeText(),
       Stream.splitLines,
       Stream.filter((line) => line.length > 0),
       Stream.runForEach(handleCommand),
-      Effect.catchCause((cause) =>
-        logBackendProcessWarning("desktop browser command stream stopped", {
-          fd: browserFd,
-          cause: Cause.pretty(cause),
-        }),
+      Effect.catchCause(() =>
+        logBackendProcessWarning("desktop browser command stream stopped", { fd: browserFd }),
       ),
       Effect.forkScoped,
     );
@@ -616,14 +622,19 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
       pid: Number(handle.pid),
     };
     const onOutputFailure = options.onOutputFailure ?? (() => Effect.void);
+    // The WSL command pipe contains page data and must never enter logs or the startup error tail.
+    if (!browserViaStdio) {
+      outputFibers.push(
+        yield* drainBackendOutput(
+          outputContext,
+          "stdout",
+          handle.stdout,
+          onOutput,
+          onOutputFailure,
+        ).pipe(Effect.forkScoped),
+      );
+    }
     outputFibers.push(
-      yield* drainBackendOutput(
-        outputContext,
-        "stdout",
-        handle.stdout,
-        onOutput,
-        onOutputFailure,
-      ).pipe(Effect.forkScoped),
       yield* drainBackendOutput(
         outputContext,
         "stderr",
@@ -665,10 +676,25 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
               ),
           }),
         );
+  // A listener on the Windows port could be a different service. Only trust NAT forwarding
+  // if the same backend answers our launch challenge on both the distro IP and loopback.
+  const loopbackReady = (timeout: Duration.Duration) =>
+    waitForHttpReady({
+      ...readinessContext,
+      ...(options.readinessProbe === undefined ? {} : { readinessProbe: options.readinessProbe }),
+      httpBaseUrl: new URL(`http://127.0.0.1:${options.bootstrap.port}`),
+      timeout,
+    });
+  const requiresTunnel =
+    options.runningDistro && !LOOPBACK_HOSTNAMES.has(options.httpBaseUrl.hostname)
+      ? loopbackReady(Duration.millis(600)).pipe(Effect.isFailure)
+      : Effect.succeed(false);
+
   // Cold WSL boots across /mnt/c can exceed one probe budget; retry while the backend is alive.
   const probeReadiness = Effect.fn("desktop.backendProcess.probeReadiness")(() =>
     awaitReady.pipe(
-      Effect.flatMap(() => options.onReady?.(handle.pid) ?? Effect.void),
+      Effect.andThen(requiresTunnel),
+      Effect.flatMap((tunnel) => options.onReady?.(handle.pid, tunnel) ?? Effect.void),
       Effect.as(true),
       Effect.catchTags({
         BackendReadinessTimeoutError: (error) =>
@@ -685,22 +711,15 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
     hostServe === undefined || hostServeScope === undefined
       ? Effect.void
       : Effect.gen(function* () {
-          const loopbackReady = waitForHttpReady({
-            ...readinessContext,
-            ...(options.readinessProbe === undefined
-              ? {}
-              : { readinessProbe: options.readinessProbe }),
-            httpBaseUrl: new URL(`http://127.0.0.1:${options.bootstrap.port}`),
-            timeout: Duration.seconds(10),
-          });
+          const forwarded = loopbackReady(Duration.seconds(10));
           // Tailscale Serve proxies to Windows loopback, which WSL can forward after the distro IP is ready.
-          yield* loopbackReady.pipe(
+          yield* forwarded.pipe(
             Effect.catchTags({
               BackendReadinessTimeoutError: () =>
                 logBackendProcessWarning(
                   "WSL localhost forwarding is not yet reachable; waiting before enabling Tailscale HTTPS",
                   { localPort: options.bootstrap.port, servePort: hostServe.tailscaleServePort },
-                ).pipe(Effect.andThen(loopbackReady.pipe(Effect.retry({ while: () => true })))),
+                ).pipe(Effect.andThen(forwarded.pipe(Effect.retry({ while: () => true })))),
             }),
           );
           yield* manageTailscaleServe({
@@ -1081,12 +1100,19 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
             );
           });
 
+          const browser =
+            config.value.runningDistro === undefined
+              ? desktopBrowserHost
+              : desktopBrowserHost.forWsl({
+                  backendId: spec.id,
+                  runningDistro: config.value.runningDistro,
+                });
           const program = runBackendProcess({
             ...config.value,
             ...(spec.trackProcess === undefined ? {} : { trackProcess: spec.trackProcess }),
             desktopTelemetryStream: desktopTelemetryPublisher.encoded,
-            desktopBrowserStream: desktopBrowserHost.events,
-            onDesktopBrowserCommand: desktopBrowserHost.handleCommandLine,
+            desktopBrowserStream: browser.events,
+            onDesktopBrowserCommand: browser.handleCommandLine,
             onDesktopTelemetryControl: (message) =>
               desktopTelemetryPublisher.handleControlForSource(spec.id, message),
             onStarted: Effect.fn("desktop.backendInstance.onStarted")(function* (pid) {
@@ -1107,40 +1133,45 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                 ...run,
                 exitObserved: true,
               })),
-            onReady: Effect.fn("desktop.backendInstance.onReady")(function* (pid) {
-              const isCurrentRun = yield* SubscriptionRef.modify(state, (latest) => {
-                const activeRun = Option.getOrUndefined(latest.active);
-                if (activeRun?.id !== runId) {
-                  return [false, latest] as const;
+            onReady: Effect.fn("desktop.backendInstance.onReady")(
+              function* (pid, wslRequiresTunnel) {
+                const isCurrentRun = yield* SubscriptionRef.modify(state, (latest) => {
+                  const activeRun = Option.getOrUndefined(latest.active);
+                  if (activeRun?.id !== runId) {
+                    return [false, latest] as const;
+                  }
+
+                  return [
+                    true,
+                    {
+                      ...latest,
+                      restartAttempt: 0,
+                      ready: true,
+                      config: wslRequiresTunnel
+                        ? Option.some({ ...config.value, wslRequiresTunnel })
+                        : config,
+                    },
+                  ] as const;
+                });
+                if (!isCurrentRun) {
+                  return;
                 }
 
-                return [
-                  true,
-                  {
-                    ...latest,
-                    restartAttempt: 0,
-                    ready: true,
-                  },
-                ] as const;
-              });
-              if (!isCurrentRun) {
-                return;
-              }
-
-              yield* Ref.set(migrationProgress, null);
-              yield* spec.onMigrationProgress?.(null) ?? Effect.void;
-              yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
-              if (
-                config.value.runningDistro !== undefined &&
-                config.value.wslRuntimeId !== undefined
-              ) {
-                yield* wslEnvironment.pruneRuntimes(
-                  config.value.runningDistro,
-                  config.value.wslRuntimeId,
-                  config.value.wslT3Home ?? null,
-                );
-              }
-            }),
+                yield* Ref.set(migrationProgress, null);
+                yield* spec.onMigrationProgress?.(null) ?? Effect.void;
+                yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
+                if (
+                  config.value.runningDistro !== undefined &&
+                  config.value.wslRuntimeId !== undefined
+                ) {
+                  yield* wslEnvironment.pruneRuntimes(
+                    config.value.runningDistro,
+                    config.value.wslRuntimeId,
+                    config.value.wslT3Home ?? null,
+                  );
+                }
+              },
+            ),
             onReadinessFailure: Effect.fn("desktop.backendInstance.onReadinessFailure")(
               function* (error) {
                 if (

@@ -23431,6 +23431,8 @@
     ["version"],
     "."
   ],
+  "de2c358d80b82274": "Copier le chemin Linux",
+  "b104b71705cc7fc0": "Copier le chemin Windows",
   "beb80f02dc0a80b9": [
     "G Code ne peut pas installer automatiquement le client relais sur ",
     ["platform"],
