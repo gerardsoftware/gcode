@@ -12,18 +12,18 @@ index eb12a302db2aa549898289b88add3f907c5cbb1f..7ddc4aedefb6fe05fafc318f2ad319e6
      "smol-toml": "1.9.1",
      "speech-rule-engine": "4.1.5",
 diff --git a/apps/server/src/assets/AssetAccess.test.ts b/apps/server/src/assets/AssetAccess.test.ts
-index fc415be943feff7d1fe7cc3d84f23888dd918e36..9400840ba6a30f57d0e0f4c57cf3f48b1f3ae3d7 100644
+index be17c84a65dce4b436ad2ad9f7e54ad938477588..bf873629da3c6733443dc41fa0612b320660ea72 100644
 --- a/apps/server/src/assets/AssetAccess.test.ts
 +++ b/apps/server/src/assets/AssetAccess.test.ts
-@@ -8,6 +8,7 @@ import {
-   AssetCreateUrlInput,
-   AssetCreateUrlResult,
-   AssetPreviewTypeValidationError,
+@@ -11,6 +11,7 @@ import {
+   ProjectId,
+   ProviderDriverKind,
+   ProviderInstanceId,
 +  type ProjectLucideIcon,
    SOURCE_CONTROL_MEDIA_ASSET,
    ThreadId,
    TurnItemId,
-@@ -1460,6 +1461,44 @@ describe("AssetAccess", () => {
+@@ -1516,6 +1517,44 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
        ).toEqual({ kind: "file", path: attachmentPath });
      }).pipe(Effect.provide(layerTest)),
    );
@@ -69,7 +69,7 @@ index fc415be943feff7d1fe7cc3d84f23888dd918e36..9400840ba6a30f57d0e0f4c57cf3f48b
      Effect.gen(function* () {
        const fileSystem = yield* FileSystem.FileSystem;
 diff --git a/apps/server/src/assets/AssetAccess.ts b/apps/server/src/assets/AssetAccess.ts
-index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724c03efae5 100644
+index d76a22ebc86cf74c9f5382b0ed9d75e0eda03d99..debb605b5e5abaa137a35c570c7f81c06f02db64 100644
 --- a/apps/server/src/assets/AssetAccess.ts
 +++ b/apps/server/src/assets/AssetAccess.ts
 @@ -18,6 +18,7 @@ import {
@@ -80,7 +80,7 @@ index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724
  } from "@t3tools/contracts";
  import {
    hostPreviewMimeTypeFromExtension,
-@@ -181,6 +182,13 @@ const AssetClaimsSchema = Schema.Union([
+@@ -179,6 +180,13 @@ const AssetClaimsSchema = Schema.Union([
      filePath: Schema.String,
      expiresAt: Schema.Number,
    }),
@@ -94,7 +94,7 @@ index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724
    Schema.Struct({
      version: Schema.Literal(1),
      kind: Schema.Literal("native-app-icon"),
-@@ -287,6 +295,19 @@ const readToolOutputImage = Effect.fn("AssetAccess.readToolOutputImage")(functio
+@@ -285,6 +293,19 @@ const readToolOutputImage = Effect.fn("AssetAccess.readToolOutputImage")(functio
      : { mimeType: image.mimeType, bytes: Buffer.from(image.data, "base64") };
  });
  
@@ -114,7 +114,7 @@ index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724
  // Browsers cannot draw .icns; serve its embedded PNG.
  const projectFaviconAsset = Effect.fn("AssetAccess.projectFaviconAsset")(function* (
    filePath: string,
-@@ -647,6 +668,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
+@@ -627,6 +648,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
    readonly resource: AssetResource;
    readonly workspaceRoot?: string;
    readonly projectFaviconPath?: string;
@@ -122,7 +122,7 @@ index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724
    /** Where a cloned project's checkout stands, while the clone tracker still knows it. */
    readonly projectCheckout?: "pending" | "cloned";
  }) {
-@@ -810,6 +832,28 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
+@@ -790,6 +812,28 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
        break;
      }
      case "project-favicon": {
@@ -151,7 +151,7 @@ index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724
        const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(input.resource.cwd).pipe(
          Effect.mapError(
            (cause) =>
-@@ -986,7 +1030,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
+@@ -966,7 +1010,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
      }
    }
  
@@ -164,7 +164,7 @@ index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724
      const issuedAt = yield* Clock.currentTimeMillis;
      expiresAt =
        (Math.floor(issuedAt / PROJECT_FAVICON_TOKEN_BUCKET_MS) + 2) *
-@@ -1141,6 +1189,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
+@@ -1121,6 +1169,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
      return file ? ({ kind: "file", path: background.path, file } satisfies ResolvedAsset) : null;
    }
  
@@ -184,7 +184,7 @@ index 98538108fb359c2be35600d770e91bf5a1216341..13b272af71210241e126d2503f847724
      const nativeAppIconResolver = yield* NativeAppIconResolver.NativeAppIconResolver;
      const iconPath = yield* nativeAppIconResolver.resolve(claims.app);
 diff --git a/apps/server/src/orchestration-v2/http.ts b/apps/server/src/orchestration-v2/http.ts
-index a4d1fa685223d654ff690fb2ce3183d7ad2a1181..bd5b4b82c1d452a0a4beef803af551bf9dc8880a 100644
+index ed0f5101a0b1829ad3e8245da042c2b63efe1b7a..d74136b1e7c883df5bedf808fc8a9ad6ac562a3a 100644
 --- a/apps/server/src/orchestration-v2/http.ts
 +++ b/apps/server/src/orchestration-v2/http.ts
 @@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
@@ -258,7 +258,7 @@ index a4d1fa685223d654ff690fb2ce3183d7ad2a1181..bd5b4b82c1d452a0a4beef803af551bf
          }),
        });
      });
-@@ -214,7 +227,9 @@ export const layer = HttpApiBuilder.group(
+@@ -216,7 +229,9 @@ export const layer = HttpApiBuilder.group(
          Effect.fn("environment.orchestration.shellSnapshot")(function* (args) {
            yield* annotateEnvironmentRequest(args.endpoint.identifier);
            yield* requireEnvironmentScope(AuthOrchestrationReadScope);
@@ -1207,12 +1207,12 @@ index 0000000000000000000000000000000000000000..5cea7ef467000f2cac761791b01a47f5
 +  return png;
 +}
 diff --git a/apps/server/src/ws.test.ts b/apps/server/src/ws.test.ts
-index 683ac34025000788461eb868088f2a25630934fc..ef05e405c27ab1f70796594386fc3a107ecb5c15 100644
+index 83f7b0aceddadc5e6fdf1ff05caa351f00d03a47..51b153699c07c20e5d7910c28a51a8d116a9a384 100644
 --- a/apps/server/src/ws.test.ts
 +++ b/apps/server/src/ws.test.ts
-@@ -4483,6 +4483,81 @@ it.effect.each([
-     }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
- );
+@@ -638,6 +638,81 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
+     );
+   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer));
  
 +it.effect(
 +  "subscribeOrchestrationV2Shell adapts Lucide project icons only for mobile subscribers",
@@ -1289,14 +1289,14 @@ index 683ac34025000788461eb868088f2a25630934fc..ef05e405c27ab1f70796594386fc3a10
 +    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 +);
 +
- const acpDriver = ProviderDriverKind.make("acpRegistry");
- const acpInstanceId = ProviderInstanceId.make("acpRegistry_test");
- const acpProjectId = ProjectId.make("project:acp");
+ it.effect("thread resume skips unknown types, synchronizes, and receives the live tail", () =>
+   resumeSkipsUnknownTypes("thread"),
+ );
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c585505b59d 100644
+index 002c0c6e82b0237cb01604c38adc57b958a7ce18..ec40bbaae30d88e7594b176506947cea324cde8f 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -224,6 +224,11 @@ import {
+@@ -226,6 +226,11 @@ import {
  } from "./orchestration-v2/WireProjection.ts";
  import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
  import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
@@ -1308,7 +1308,7 @@ index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c58
  import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
  import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
  import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
-@@ -1696,6 +1701,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1813,6 +1818,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      readonly compactShell?: boolean;
      readonly compactIds?: boolean;
      readonly acceptShellDeltas?: boolean;
@@ -1316,7 +1316,7 @@ index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c58
    }) {
      const sql = yield* SqlClient.SqlClient;
      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
-@@ -1703,6 +1709,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1820,6 +1826,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      const projects = yield* ProjectStore.ProjectStoreV2;
      const projectService = yield* ProjectService.ProjectService;
      const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
@@ -1331,7 +1331,7 @@ index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c58
      let subagentThreadIds = new Set<string>();
      const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
        shouldPublishShellApplicationEvent(stored, subagentThreadIds);
-@@ -1711,11 +1725,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1828,11 +1842,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
        function* (snapshotSequence: number) {
          const enriched = yield* enrichProjectShells(yield* projects.listShells());
@@ -1345,7 +1345,7 @@ index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c58
              threads: [],
              archivedThreads: [],
            } as OrchestrationV2ShellSnapshot,
-@@ -1741,10 +1756,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1858,10 +1873,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
        });
        subagentThreadIds = forSubscriber.subagentThreadIds;
        const enriched = yield* enrichProjectShells(forSubscriber.snapshot.projects);
@@ -1358,7 +1358,7 @@ index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c58
          } as OrchestrationV2ShellSnapshot,
          resolvedRepositoryIdentityRoots: enriched.resolvedRepositoryIdentityRoots,
        };
-@@ -1760,18 +1776,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1877,18 +1893,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
          };
        }
        const project = yield* projectService.getShell(stored.aggregateId);
@@ -1386,7 +1386,7 @@ index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c58
      });
  
      const projectShellItems = Effect.fn("ws.orchestrationV2.projectShellItems")(function* (
-@@ -1844,12 +1860,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1975,12 +1991,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
              ]),
            );
            const snapshotSequence = yield* applicationEvents.latestApplicationSequence;
@@ -1407,60 +1407,390 @@ index 01c3a7098a0e65d3c9efe536d43b95f5657fa7ae..97fbc4783b5c16e9ccf5a226e9380c58
            return shellStreamItemFromEnrichmentRefresh({
              snapshot: {
                schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
-@@ -2088,6 +2106,7 @@ export const layerWsRpc = (
-       const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
-       const analytics = yield* AnalyticsService.AnalyticsService;
-       const originProps = clientAnalyticsProps;
-+      const isMobileClient = clientAnalyticsProps.surface === "mobile";
-       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
-         const usage = commandFeatureUsage(command);
-         return Effect.all(
-@@ -2645,10 +2664,13 @@ export const layerWsRpc = (
-             latestSequence: applicationEvents.latestApplicationSequence,
-           });
-           const enriched = yield* enrichProjectShells(projects);
-+          const shownProjects = isMobileClient
-+            ? yield* adaptProjectShellsForMobileClient(enriched.projects)
-+            : enriched.projects;
-           return {
-             schemaVersion: threads.schemaVersion,
-             snapshotSequence,
--            projects: enriched.projects,
-+            projects: shownProjects,
-             threads: threads.archivedThreads,
-             ...(input.compactShell === true ? { compactShell: true as const } : {}),
-             ...(input.compactIds === true ? { idTable: true as const } : {}),
-@@ -3195,7 +3217,12 @@ export const layerWsRpc = (
-             ),
-           ),
-         [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (input) =>
--          Stream.unwrap(subscribeOrchestrationV2Shell(input)),
-+          Stream.unwrap(
-+            subscribeOrchestrationV2Shell({
-+              ...input,
-+              ...(isMobileClient ? { adaptMobileProjectIcons: true } : {}),
-+            }),
+@@ -2986,170 +3004,180 @@ export const layerAuthAccessWsRpc = (currentSessionId: AuthSessionId) =>
+     }),
+   );
+ 
+-export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
+-  Effect.gen(function* () {
+-    const sql = yield* SqlClient.SqlClient;
+-    const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+-    const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
+-    const threadViewers = yield* ThreadViewers.ThreadViewers;
+-    const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
+-    // Rows the shell can omit, read with the same snapshot sequence the shell uses.
+-    const readOmittableShellRows = Effect.fn("ws.orchestrationV2.readOmittableShellRows")(
+-      function* (
+-        options: { readonly location: "active"; readonly familyOf: ThreadId },
+-        message: string,
+-      ) {
+-        const { threads, snapshotSequence } = yield* loadShellSnapshotParts({
+-          sql,
+-          readThreads: threadManagement.readShellSnapshot(options),
+-          listProjects: Effect.succeed([]),
+-          latestSequence: applicationEvents.latestApplicationSequence,
+-        }).pipe(
+-          Effect.mapError((cause) => new OrchestrationV2GetShellSnapshotError({ message, cause })),
+-        );
+-        return { snapshotSequence, threads: [...threads.threads, ...threads.archivedThreads] };
+-      },
+-    );
+-    return OrchestrationReadWsRpcGroup.of({
+-      [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: (input) =>
+-        readOmittableShellRows(
+-          { location: "active", familyOf: input.threadId },
+-          "Failed to load the thread family",
+-        ).pipe(
+-          Effect.map((family) => ({
+-            ...family,
+-            ...(input.compactShell === true ? { compactShell: true as const } : {}),
+-            ...(input.compactIds === true ? { idTable: true as const } : {}),
+-          })),
+-        ),
+-      [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (input) => {
+-        const pruneOffWindowMessages = input.acceptPrunedOffWindowMessages === true;
+-        const omitCheckpointFiles = input.omitCheckpointFiles === true;
+-        const sliceProjection = (
+-          records: Pick<OrchestrationV2ThreadProjection, "thread"> &
+-            Partial<OrchestrationV2ThreadProjection>,
+-        ): OrchestrationV2ThreadProjection => {
+-          const requested = new Set(input.fields);
+-          const rawSubagents = requested.has("subagents") ? (records.subagents ?? []) : [];
+-          return {
+-            thread: records.thread,
+-            runs: requested.has("runs") ? (records.runs ?? []) : [],
+-            attempts: requested.has("attempts") ? (records.attempts ?? []) : [],
+-            nodes: requested.has("nodes") ? (records.nodes ?? []) : [],
+-            subagents:
+-              input.subagentId === undefined
+-                ? rawSubagents
+-                : rawSubagents.filter((subagent) => subagent.id === input.subagentId),
+-            providerSessions: requested.has("providerSessions")
+-              ? (records.providerSessions ?? [])
+-              : [],
+-            providerThreads: requested.has("providerThreads")
+-              ? (records.providerThreads ?? [])
+-              : [],
+-            providerTurns: requested.has("providerTurns") ? (records.providerTurns ?? []) : [],
+-            runtimeRequests: requested.has("runtimeRequests")
+-              ? (records.runtimeRequests ?? [])
+-              : [],
+-            messages: requested.has("messages") ? (records.messages ?? []) : [],
+-            plans: requested.has("plans") ? (records.plans ?? []) : [],
+-            turnItems: requested.has("turnItems") ? (records.turnItems ?? []) : [],
+-            checkpointScopes: requested.has("checkpointScopes")
+-              ? (records.checkpointScopes ?? [])
+-              : [],
+-            checkpoints: requested.has("checkpoints") ? (records.checkpoints ?? []) : [],
+-            contextHandoffs: requested.has("contextHandoffs")
+-              ? (records.contextHandoffs ?? [])
+-              : [],
+-            contextTransfers: requested.has("contextTransfers")
+-              ? (records.contextTransfers ?? [])
+-              : [],
+-            visibleTurnItems: [],
+-            updatedAt: records.thread.updatedAt,
++const makeOrchestrationReadWsRpc = (isMobileClient: boolean) =>
++  OrchestrationReadWsRpcGroup.toLayer(
++    Effect.gen(function* () {
++      const sql = yield* SqlClient.SqlClient;
++      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
++      const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
++      const threadViewers = yield* ThreadViewers.ThreadViewers;
++      const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
++      // Rows the shell can omit, read with the same snapshot sequence the shell uses.
++      const readOmittableShellRows = Effect.fn("ws.orchestrationV2.readOmittableShellRows")(
++        function* (
++          options: { readonly location: "active"; readonly familyOf: ThreadId },
++          message: string,
++        ) {
++          const { threads, snapshotSequence } = yield* loadShellSnapshotParts({
++            sql,
++            readThreads: threadManagement.readShellSnapshot(options),
++            listProjects: Effect.succeed([]),
++            latestSequence: applicationEvents.latestApplicationSequence,
++          }).pipe(
++            Effect.mapError(
++              (cause) => new OrchestrationV2GetShellSnapshotError({ message, cause }),
++            ),
++          );
++          return { snapshotSequence, threads: [...threads.threads, ...threads.archivedThreads] };
++        },
++      );
++      return OrchestrationReadWsRpcGroup.of({
++        [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: (input) =>
++          readOmittableShellRows(
++            { location: "active", familyOf: input.threadId },
++            "Failed to load the thread family",
++          ).pipe(
++            Effect.map((family) => ({
++              ...family,
++              ...(input.compactShell === true ? { compactShell: true as const } : {}),
++              ...(input.compactIds === true ? { idTable: true as const } : {}),
++            })),
 +          ),
-         [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
-           Stream.unwrap(
-             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-@@ -4214,10 +4241,14 @@ export const layerWsRpc = (
++        [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (input) => {
++          const pruneOffWindowMessages = input.acceptPrunedOffWindowMessages === true;
++          const omitCheckpointFiles = input.omitCheckpointFiles === true;
++          const sliceProjection = (
++            records: Pick<OrchestrationV2ThreadProjection, "thread"> &
++              Partial<OrchestrationV2ThreadProjection>,
++          ): OrchestrationV2ThreadProjection => {
++            const requested = new Set(input.fields);
++            const rawSubagents = requested.has("subagents") ? (records.subagents ?? []) : [];
++            return {
++              thread: records.thread,
++              runs: requested.has("runs") ? (records.runs ?? []) : [],
++              attempts: requested.has("attempts") ? (records.attempts ?? []) : [],
++              nodes: requested.has("nodes") ? (records.nodes ?? []) : [],
++              subagents:
++                input.subagentId === undefined
++                  ? rawSubagents
++                  : rawSubagents.filter((subagent) => subagent.id === input.subagentId),
++              providerSessions: requested.has("providerSessions")
++                ? (records.providerSessions ?? [])
++                : [],
++              providerThreads: requested.has("providerThreads")
++                ? (records.providerThreads ?? [])
++                : [],
++              providerTurns: requested.has("providerTurns") ? (records.providerTurns ?? []) : [],
++              runtimeRequests: requested.has("runtimeRequests")
++                ? (records.runtimeRequests ?? [])
++                : [],
++              messages: requested.has("messages") ? (records.messages ?? []) : [],
++              plans: requested.has("plans") ? (records.plans ?? []) : [],
++              turnItems: requested.has("turnItems") ? (records.turnItems ?? []) : [],
++              checkpointScopes: requested.has("checkpointScopes")
++                ? (records.checkpointScopes ?? [])
++                : [],
++              checkpoints: requested.has("checkpoints") ? (records.checkpoints ?? []) : [],
++              contextHandoffs: requested.has("contextHandoffs")
++                ? (records.contextHandoffs ?? [])
++                : [],
++              contextTransfers: requested.has("contextTransfers")
++                ? (records.contextTransfers ?? [])
++                : [],
++              visibleTurnItems: [],
++              updatedAt: records.thread.updatedAt,
++            };
+           };
+-        };
+-        // Keep transcript-bearing slices behind the bounded snapshot window so callers cannot
+-        // materialize unbounded messages or turn items.
+-        const fields = input.fields;
+-        const canReadRecordSlice =
+-          fields !== undefined && !fields.includes("turnItems") && !fields.includes("messages");
+-        return Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+-          Effect.andThen(
+-            (canReadRecordSlice
+-              ? threadManagement
+-                  .getThreadRecords(
+-                    input.threadId,
+-                    fields,
+-                    input.subagentId !== undefined
+-                      ? { subagentIds: [input.subagentId] }
+-                      : undefined,
+-                  )
+-                  .pipe(
+-                    Effect.flatMap((records) => {
+-                      if (records.thread.deletedAt !== null) {
+-                        return Effect.fail(
+-                          new ProjectionStoreThreadNotFoundError({ threadId: input.threadId }),
++          // Keep transcript-bearing slices behind the bounded snapshot window so callers cannot
++          // materialize unbounded messages or turn items.
++          const fields = input.fields;
++          const canReadRecordSlice =
++            fields !== undefined && !fields.includes("turnItems") && !fields.includes("messages");
++          return Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
++            Effect.andThen(
++              (canReadRecordSlice
++                ? threadManagement
++                    .getThreadRecords(
++                      input.threadId,
++                      fields,
++                      input.subagentId !== undefined
++                        ? { subagentIds: [input.subagentId] }
++                        : undefined,
++                    )
++                    .pipe(
++                      Effect.flatMap((records) => {
++                        if (records.thread.deletedAt !== null) {
++                          return Effect.fail(
++                            new ProjectionStoreThreadNotFoundError({ threadId: input.threadId }),
++                          );
++                        }
++                        const sliced = sliceProjection(records);
++                        return Effect.succeed(
++                          projectThreadProjectionForWire(
++                            omitCheckpointFiles
++                              ? omitProjectionCheckpointFilesForWire(sliced)
++                              : sliced,
++                          ),
+                         );
+-                      }
+-                      const sliced = sliceProjection(records);
+-                      return Effect.succeed(
+-                        projectThreadProjectionForWire(
+-                          omitCheckpointFiles
+-                            ? omitProjectionCheckpointFilesForWire(sliced)
+-                            : sliced,
+-                        ),
+-                      );
+-                    }),
+-                  )
+-              : // Bound compatibility snapshots so pre-pagination clients cannot materialize unlimited transcripts.
+-                threadManagement
+-                  .getThreadSnapshotWindow(input.threadId, {
+-                    rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
+-                    pruneOffWindowMessages,
+-                  })
+-                  .pipe(
+-                    Effect.map((snapshot) => {
+-                      const projected = projectThreadProjectionForWire(snapshot.projection);
+-                      const bounded = buildBoundedThreadProjection({
+-                        projection: omitCheckpointFiles
+-                          ? omitProjectionCheckpointFilesForWire(projected)
+-                          : projected,
+-                        snapshotSequence: snapshot.snapshotSequence,
+-                        pruneOffWindowMessages,
+-                      }).projection;
+-                      return input.fields !== undefined ? sliceProjection(bounded) : bounded;
++                      }),
++                    )
++                : // Bound compatibility snapshots so pre-pagination clients cannot materialize unlimited transcripts.
++                  threadManagement
++                    .getThreadSnapshotWindow(input.threadId, {
++                      rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
++                      pruneOffWindowMessages,
++                    })
++                    .pipe(
++                      Effect.map((snapshot) => {
++                        const projected = projectThreadProjectionForWire(snapshot.projection);
++                        const bounded = buildBoundedThreadProjection({
++                          projection: omitCheckpointFiles
++                            ? omitProjectionCheckpointFilesForWire(projected)
++                            : projected,
++                          snapshotSequence: snapshot.snapshotSequence,
++                          pruneOffWindowMessages,
++                        }).projection;
++                        return input.fields !== undefined ? sliceProjection(bounded) : bounded;
++                      }),
++                    )
++              ).pipe(
++                Effect.mapError(
++                  (cause) =>
++                    new OrchestrationV2GetThreadProjectionError({
++                      threadId: input.threadId,
++                      message: `Failed to load orchestration V2 thread ${input.threadId}`,
++                      cause,
+                     }),
+-                  )
+-            ).pipe(
+-              Effect.mapError(
+-                (cause) =>
+-                  new OrchestrationV2GetThreadProjectionError({
+-                    threadId: input.threadId,
+-                    message: `Failed to load orchestration V2 thread ${input.threadId}`,
+-                    cause,
+-                  }),
++                ),
+               ),
+             ),
++          );
++        },
++        [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (input) =>
++          Stream.unwrap(
++            subscribeOrchestrationV2Shell(
++              isMobileClient ? { ...input, adaptMobileProjectIcons: true } : input,
++            ),
+           ),
+-        );
+-      },
+-      [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: (input) =>
+-        Stream.unwrap(subscribeOrchestrationV2Shell(input)),
+-      [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
+-        Stream.unwrap(
+-          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+-            Effect.andThen(threadViewers.view(input.threadId)),
+-            Effect.andThen(subscribeOrchestrationV2Thread(input)),
++        [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
++          Stream.unwrap(
++            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
++              Effect.andThen(threadViewers.view(input.threadId)),
++              Effect.andThen(subscribeOrchestrationV2Thread(input)),
++            ),
+           ),
+-        ),
+-      [ORCHESTRATION_V2_WS_METHODS.subscribeCommandOutput]: (input) =>
+-        Stream.unwrap(
+-          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+-            Effect.as(commandOutputHub.subscribe(input)),
++        [ORCHESTRATION_V2_WS_METHODS.subscribeCommandOutput]: (input) =>
++          Stream.unwrap(
++            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
++              Effect.as(commandOutputHub.subscribe(input)),
++            ),
+           ),
+-        ),
+-    });
+-  }),
+-);
++      });
++    }),
++  );
++
++export const layerOrchestrationReadWsRpc = makeOrchestrationReadWsRpc(false);
++const mobileOrchestrationReadWsRpc = makeOrchestrationReadWsRpc(true);
+ 
+ export const layerOrchestrationDispatchWsRpc = (options: {
+   readonly currentSession: EnvironmentAuth.AuthenticatedSession;
+@@ -3340,7 +3368,9 @@ const layerWsRpc = (
+     }),
+     layerServerLifecycleAndTelemetryWsRpc(currentSession.sessionId),
+     layerAuthAccessWsRpc(currentSession.sessionId),
+-    layerOrchestrationReadWsRpc,
++    clientAnalyticsProps.surface === "mobile"
++      ? mobileOrchestrationReadWsRpc
++      : layerOrchestrationReadWsRpc,
+     layerOrchestrationDispatchWsRpc({
+       currentSession,
+       clientAnalyticsProps,
+@@ -3373,6 +3403,7 @@ const layerWsRpc = (
+         const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
+         const analytics = yield* AnalyticsService.AnalyticsService;
+         const originProps = clientAnalyticsProps;
++        const isMobileClient = clientAnalyticsProps.surface === "mobile";
+         const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+         const threadViewers = yield* ThreadViewers.ThreadViewers;
+         const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+@@ -3597,7 +3628,9 @@ const layerWsRpc = (
+             return {
+               schemaVersion: threads.schemaVersion,
+               snapshotSequence,
+-              projects: enriched.projects,
++              projects: isMobileClient
++                ? yield* adaptProjectShellsForMobileClient(enriched.projects)
++                : enriched.projects,
+               threads: threads.archivedThreads,
+               ...(input.compactShell === true ? { compactShell: true as const } : {}),
+               ...(input.compactIds === true ? { idTable: true as const } : {}),
+@@ -4757,10 +4790,14 @@ const layerWsRpc = (
+                     resource: input.resource,
+                   });
+                 }
++                const projectLucideIcon = isMobileClient
++                  ? mobileLucideProjectIcon(project.value.projectIcon)
++                  : null;
+                 // Clone projects precede their files; clients retry asset URLs after clone completion.
+                 const clone = yield* projectCloneTracker.get(project.value.projectId);
+                 return yield* issueAssetUrl({
                    resource: input.resource,
-                 });
-               }
-+              const projectLucideIcon = isMobileClient
-+                ? mobileLucideProjectIcon(project.value.projectIcon)
-+                : null;
-               // Clone projects precede their files; clients retry asset URLs after clone completion.
-               const clone = yield* projectCloneTracker.get(project.value.projectId);
-               return yield* issueAssetUrl({
-                 resource: input.resource,
-+                ...(projectLucideIcon ? { projectLucideIcon } : {}),
-                 ...(project.value.faviconPath
-                   ? { projectFaviconPath: project.value.faviconPath }
-                   : {}),
++                  ...(projectLucideIcon ? { projectLucideIcon } : {}),
+                   ...(project.value.faviconPath
+                     ? { projectFaviconPath: project.value.faviconPath }
+                     : {}),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 6e9a7db638c5739ce81526d33720abea48093387..dcc96bc63b05fae5ef84950bbbb01587b2fe38e5 100644
+index 87b1170322ebf2bb05822ab49e5724ab69c8d69f..de1e988756c9d97427aca905944ef46a16d5d81a 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -76,7 +76,7 @@
@@ -1506,7 +1836,7 @@ index 2b912415f07eff2fe63fb0ccbdbc0d95361fbbed..63203dab5b26f34ef9c1151d658f4108
 -}
 +export { lucideIconByName, lucideIconNames } from "@t3tools/shared/lucideIconByName";
 diff --git a/packages/contracts/src/project.ts b/packages/contracts/src/project.ts
-index 9d15f7b1026ee486f01b00cc476edffa75ffe6c4..68e1f7cd65ed2287a113f1f4c395f0c7ef6214cf 100644
+index 98f1e3ee2e30a9bd6eacbe95c5b147b544d6b3ab..2c9c334a64ff38cb34e8da18b39120f5203b5566 100644
 --- a/packages/contracts/src/project.ts
 +++ b/packages/contracts/src/project.ts
 @@ -108,11 +108,13 @@ export const ProjectMonogramText = TrimmedNonEmptyString.check(
@@ -1525,10 +1855,10 @@ index 9d15f7b1026ee486f01b00cc476edffa75ffe6c4..68e1f7cd65ed2287a113f1f4c395f0c7
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 51c5c7b86637bd0b31d5fa39aea885aea41704dc..5a719c41dd43faff34a188e8c4345b432b13dec9 100644
+index 0e27bb956600c8eed66dc85c947a8ef4e20ede9d..c8134848715288f20251fc2f569718e163625625 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -752,6 +752,10 @@
+@@ -756,6 +756,10 @@
        "types": "./src/threadFindBlockTags.ts",
        "import": "./src/threadFindBlockTags.ts"
      },
@@ -1539,9 +1869,9 @@ index 51c5c7b86637bd0b31d5fa39aea885aea41704dc..5a719c41dd43faff34a188e8c4345b43
      "./assistantInsights": {
        "types": "./src/assistantInsights.ts",
        "import": "./src/assistantInsights.ts"
-@@ -777,6 +781,7 @@
+@@ -781,6 +785,7 @@
      "get-east-asian-width": "^1.6.0",
-     "gt-i18n": "2.0.0-samsara.15",
+     "gt-i18n": "12.0.0-samsara.21",
      "hast-util-sanitize": "^5.0.2",
 +    "lucide-react": "catalog:",
      "mdast-util-directive": "catalog:",
@@ -1580,10 +1910,10 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 0ddae996f754b302372f796b4c5886e5673605c3..2df22b2850a1707ff8e7d207c98ef15e4a6a199b 100644
+index 443ee05d5459b5cbd8752893107607f25592d71f..931b814f3bec3ccea27e5b25ecd0c477b0a8d80a 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -279,6 +279,9 @@ catalogs:
+@@ -252,6 +252,9 @@ catalogs:
      jsonc-parser:
        specifier: 3.3.1
        version: 3.3.1
@@ -1593,7 +1923,7 @@ index 0ddae996f754b302372f796b4c5886e5673605c3..2df22b2850a1707ff8e7d207c98ef15e
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1238,6 +1241,12 @@ importers:
+@@ -1211,6 +1214,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -1606,7 +1936,7 @@ index 0ddae996f754b302372f796b4c5886e5673605c3..2df22b2850a1707ff8e7d207c98ef15e
        saxes:
          specifier: 6.0.0
          version: 6.0.0
-@@ -1528,7 +1537,7 @@ importers:
+@@ -1501,7 +1510,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -1615,7 +1945,7 @@ index 0ddae996f754b302372f796b4c5886e5673605c3..2df22b2850a1707ff8e7d207c98ef15e
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2444,6 +2453,9 @@ importers:
+@@ -2417,6 +2426,9 @@ importers:
        hast-util-sanitize:
          specifier: ^5.0.2
          version: 5.0.2
@@ -1626,7 +1956,7 @@ index 0ddae996f754b302372f796b4c5886e5673605c3..2df22b2850a1707ff8e7d207c98ef15e
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 46adc0cfb475c149187d46d5425eec3a8bb21b85..b850e1bfafb595a61f02b79690fb6bdbe4f0ffa6 100644
+index e2abb14a44cd768890b0c5140b85bae457b129bd..44c10cd99b53a07f9b42be28a71bb98d00a93de4 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
 @@ -81,6 +81,7 @@ catalog:
