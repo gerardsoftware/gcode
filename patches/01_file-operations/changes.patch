@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/auth/RpcAuthorization.test.ts b/apps/server/src/auth/RpcAuthorization.test.ts
-index d8699be002c12ac474dcb93a81fc2a906bfcedd1..abb0155465679322b463616fc402219428670095 100644
+index 178a76d6af1475f401384ee896b271b31c90ae10..a6ba16ec3b160e0ca8e0c642b15f19131013b115 100644
 --- a/apps/server/src/auth/RpcAuthorization.test.ts
 +++ b/apps/server/src/auth/RpcAuthorization.test.ts
 @@ -2,6 +2,7 @@ import {
@@ -10,7 +10,7 @@ index d8699be002c12ac474dcb93a81fc2a906bfcedd1..abb0155465679322b463616fc4022194
    AuthProvidersManageScope,
    AuthSettingsWriteScope,
    AuthAccessWriteScope,
-@@ -404,6 +405,87 @@ it.effect("hands out a link code or a guest link only within what the session it
+@@ -434,6 +435,87 @@ it.effect("hands out a link code or a guest link only within what the session it
    }).pipe(Effect.scoped),
  );
  
@@ -129,10 +129,25 @@ index 40775e6abb9421784c6b5ffa3a823eeadbb1dc1e..8deeb510d3c7bfc54b9e03a12e2e4205
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.test.ts b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-index e1285e947d4eb4f4a07922fca7e24c0c8318cd67..a36b4f9f549ce3954e4b06bd999512f80d8d1038 100644
+index 64af1fba21980280f3fe0aaaa24ea07cfcac982d..484a71846b10b1666e840d84c00aabdad0615a65 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-@@ -409,6 +409,326 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
+@@ -14,6 +14,14 @@ import * as WorkspacePaths from "./WorkspacePaths.ts";
+ import * as HostProcess from "@t3tools/shared/HostProcess";
+ import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+ 
++const denyMutation = () =>
++  Promise.reject(Object.assign(new Error("access denied"), { code: "EACCES" }));
++const denyEntryMutations = Effect.provideService(WorkspaceFileSystem.EntryMutations, {
++  writeFile: denyMutation,
++  rename: denyMutation,
++  rm: denyMutation,
++});
++
+ const whitespaceFilePaths =
+   HostProcess.Platform.defaultValue() === "win32"
+     ? [" report.txt"]
+@@ -393,6 +401,322 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
      );
    });
  
@@ -142,11 +157,10 @@ index e1285e947d4eb4f4a07922fca7e24c0c8318cd67..a36b4f9f549ce3954e4b06bd999512f8
 +        const service = yield* WorkspaceFileSystem.WorkspaceFileSystem;
 +        const fs = yield* FileSystem.FileSystem;
 +        const cwd = yield* makeTempDir;
-+        using _write = vi
-+          .spyOn(NodeFSP, "writeFile")
-+          .mockRejectedValueOnce(Object.assign(new Error("access denied"), { code: "EACCES" }));
 +        expect(
-+          yield* service.createFile({ cwd, relativePath: "denied" }).pipe(Effect.flip),
++          yield* service
++            .createFile({ cwd, relativePath: "denied" })
++            .pipe(denyEntryMutations, Effect.flip),
 +        ).toMatchObject({ reason: "permission_denied" });
 +        expect(yield* fs.readDirectory(cwd)).toEqual([]);
 +      }),
@@ -352,16 +366,15 @@ index e1285e947d4eb4f4a07922fca7e24c0c8318cd67..a36b4f9f549ce3954e4b06bd999512f8
 +        const service = yield* WorkspaceFileSystem.WorkspaceFileSystem;
 +        const cwd = yield* makeTempDir;
 +        yield* writeTextFile(cwd, "file", "keep");
-+        const denied = Object.assign(new Error("access denied"), { code: "EACCES" });
-+        using _rename = vi.spyOn(NodeFSP, "rename").mockRejectedValueOnce(denied);
 +        expect(
 +          yield* service
 +            .renameEntry({ cwd, relativePath: "file", newRelativePath: "new" })
-+            .pipe(Effect.flip),
++            .pipe(denyEntryMutations, Effect.flip),
 +        ).toMatchObject({ reason: "permission_denied" });
-+        using _remove = vi.spyOn(NodeFSP, "rm").mockRejectedValueOnce(denied);
 +        expect(
-+          yield* service.deleteEntry({ cwd, relativePath: "file" }).pipe(Effect.flip),
++          yield* service
++            .deleteEntry({ cwd, relativePath: "file" })
++            .pipe(denyEntryMutations, Effect.flip),
 +        ).toMatchObject({ reason: "permission_denied" });
 +      }),
 +    );
@@ -445,9 +458,7 @@ index e1285e947d4eb4f4a07922fca7e24c0c8318cd67..a36b4f9f549ce3954e4b06bd999512f8
 +              .pipe(Effect.flip),
 +          ).toBeInstanceOf(WorkspaceFileSystem.WorkspaceFilePathEscapeError);
 +          yield* service.renameEntry({ cwd, relativePath: "link", newRelativePath: "renamed" });
-+          expect(yield* Effect.promise(() => NodeFSP.readlink(path.join(cwd, "renamed")))).toBe(
-+            outside,
-+          );
++          expect(yield* fs.readLink(path.join(cwd, "renamed"))).toBe(outside);
 +          yield* service.deleteEntry({ cwd, relativePath: "renamed" });
 +          yield* fs.symlink(path.join(outside, "missing"), path.join(cwd, "dangling"));
 +          yield* service.deleteEntry({ cwd, relativePath: "dangling" });
@@ -460,7 +471,7 @@ index e1285e947d4eb4f4a07922fca7e24c0c8318cd67..a36b4f9f549ce3954e4b06bd999512f8
      it.effect("rejects writes outside a known workspace", () =>
        Effect.gen(function* () {
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.ts b/apps/server/src/workspace/WorkspaceFileSystem.ts
-index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c7735cbaf00 100644
+index 62ebe0a66d4fda7c278d1cd29c237d6d4d1b9c7e..40d6901e8c2714ded28faa8336ca1be2af7b71dd 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.ts
 @@ -10,6 +10,10 @@ import type {
@@ -474,7 +485,20 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
  } from "@t3tools/contracts";
  import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
  import * as HostProcess from "@t3tools/shared/HostProcess";
-@@ -127,6 +131,51 @@ export const WorkspaceFileSystemError = Schema.Union([
+@@ -61,6 +65,12 @@ export const Realpath = Context.Reference<(target: string) => Promise<string>>(
+   },
+ );
+ 
++type EntryMutations = Pick<typeof NodeFSP, "writeFile" | "rename" | "rm">;
++export const EntryMutations = Context.Reference<EntryMutations>(
++  "t3/workspace/WorkspaceFileSystem/EntryMutations",
++  { defaultValue: () => NodeFSP },
++);
++
+ export class WorkspaceFileSystemOperationError extends Schema.TaggedError<WorkspaceFileSystemOperationError>()(
+   "WorkspaceFileSystemOperationError",
+   {
+@@ -134,6 +144,51 @@ export const WorkspaceFileSystemError = Schema.Union([
  ]);
  export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
  
@@ -526,7 +550,7 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
  export class WorkspaceFileSystem extends Context.Service<
    WorkspaceFileSystem,
    {
-@@ -149,6 +198,26 @@ export class WorkspaceFileSystem extends Context.Service<
+@@ -156,6 +211,26 @@ export class WorkspaceFileSystem extends Context.Service<
        | WorkspacePaths.WorkspacePathOutsideRootError
        | KnownWorkspaces.UnknownWorkspaceError
      >;
@@ -553,7 +577,7 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
    }
  >()("t3/workspace/WorkspaceFileSystem") {}
  
-@@ -557,9 +626,10 @@ export const make = Effect.gen(function* () {
+@@ -565,9 +640,10 @@ export const make = Effect.gen(function* () {
    });
  
    // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
@@ -567,12 +591,15 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
      const target = yield* workspacePaths.resolveRelativePathWithinRoot({
        workspaceRoot: input.cwd,
        relativePath: input.relativePath,
-@@ -696,7 +766,175 @@ export const make = Effect.gen(function* () {
+@@ -704,7 +780,181 @@ export const make = Effect.gen(function* () {
      return { relativePath: target.relativePath };
    });
  
 -  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });
-+  const createEntry = (name: string, create: (targetPath: string) => Promise<void>) =>
++  const createEntry = (
++    name: string,
++    create: (targetPath: string, mutations: EntryMutations) => Promise<void>,
++  ) =>
 +    Effect.fn(name)(function* (input: ProjectCreateFileInput) {
 +      yield* knownWorkspaces.assertContains(input.cwd);
 +      const target = yield* resolveWriteTarget(input);
@@ -592,8 +619,9 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
 +              }),
 +          ),
 +        );
++      const mutations = yield* EntryMutations;
 +      yield* Effect.tryPromise({
-+        try: () => create(target.realTargetPath),
++        try: () => create(target.realTargetPath, mutations),
 +        catch: (cause) => {
 +          const code = (cause as NodeJS.ErrnoException).code;
 +          return new WorkspaceFileCreationError({
@@ -614,8 +642,8 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
 +    });
 +
 +  // Both operations fail if the target already exists, including when another writer wins the race.
-+  const createFile = createEntry("WorkspaceFileSystem.createFile", (targetPath) =>
-+    NodeFSP.writeFile(targetPath, "", { flag: "wx" }),
++  const createFile = createEntry("WorkspaceFileSystem.createFile", (targetPath, mutations) =>
++    mutations.writeFile(targetPath, "", { flag: "wx" }),
 +  );
 +  const createDirectory = createEntry("WorkspaceFileSystem.createDirectory", (targetPath) =>
 +    NodeFSP.mkdir(targetPath),
@@ -693,6 +721,7 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
 +    yield* knownWorkspaces.assertContains(input.cwd);
 +    const source = yield* resolveEntry(input);
 +    const destination = yield* resolveEntry({ ...input, relativePath: input.newRelativePath });
++    const mutations = yield* EntryMutations;
 +    yield* entryIO(input.relativePath, async () => {
 +      const stat = await NodeFSP.lstat(source.realTargetPath);
 +      const relative = path.relative(source.realTargetPath, destination.realTargetPath);
@@ -714,7 +743,7 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
 +      if (existing && (existing.ino !== stat.ino || existing.dev !== stat.dev))
 +        throw Object.assign(new Error("Destination exists"), { code: "EEXIST" });
 +      await NodeFSP.mkdir(path.dirname(destination.realTargetPath), { recursive: true });
-+      await NodeFSP.rename(source.realTargetPath, destination.realTargetPath);
++      await mutations.rename(source.realTargetPath, destination.realTargetPath);
 +    });
 +    yield* workspaceEntries.refresh(input.cwd);
 +    return { relativePath: destination.relativePath };
@@ -725,8 +754,9 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
 +  )(function* (input) {
 +    yield* knownWorkspaces.assertContains(input.cwd);
 +    const target = yield* resolveEntry(input);
++    const mutations = yield* EntryMutations;
 +    yield* entryIO(input.relativePath, () =>
-+      NodeFSP.rm(target.realTargetPath, { recursive: true }),
++      mutations.rm(target.realTargetPath, { recursive: true }),
 +    );
 +    yield* workspaceEntries.refresh(input.cwd);
 +    return { relativePath: target.relativePath };
@@ -745,10 +775,10 @@ index 54b1bc3688a4c77b0591d7812a7603e80fd78733..aedf31d2e61677470b31cd3a3b845c77
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 66bb20ec297668dca9aefd83201d6ad021634850..1c817bf8b348b0375ec692f5772780876bb47da7 100644
+index ec850264753ccea61efdda9e1cdf4ca364028eec..002c0c6e82b0237cb01604c38adc57b958a7ce18 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -103,6 +103,8 @@ import {
+@@ -105,6 +105,8 @@ import {
    ProjectSearchContentsError,
    ProjectSearchEntriesError,
    ProjectWriteFileError,
@@ -757,7 +787,7 @@ index 66bb20ec297668dca9aefd83201d6ad021634850..1c817bf8b348b0375ec692f577278087
    ProjectMutationError,
    ProviderUploadFeedbackError,
    ProviderSetupError,
-@@ -1200,6 +1202,30 @@ function projectFileFailureContext(
+@@ -1202,6 +1204,30 @@ function projectFileFailureContext(
    }
  }
  
@@ -788,7 +818,7 @@ index 66bb20ec297668dca9aefd83201d6ad021634850..1c817bf8b348b0375ec692f577278087
  const PROVIDER_STATUS_DEBOUNCE_MS = 200;
  
  // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
-@@ -2612,6 +2638,9 @@ export const layerWsRpc = (
+@@ -2413,6 +2439,9 @@ export const layerServerConfigWsRpc = (options: {
            shellThreadFamilies: true,
            threadLinkMetadata: true,
            shellOlderSettled: true,
@@ -798,61 +828,61 @@ index 66bb20ec297668dca9aefd83201d6ad021634850..1c817bf8b348b0375ec692f577278087
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -4082,6 +4111,54 @@ export const layerWsRpc = (
-                 }),
+@@ -4580,6 +4609,54 @@ const layerWsRpc = (
+                   }),
+               ),
              ),
-           ),
-+        [WS_METHODS.projectsRenameEntry]: (input) =>
-+          workspaceFileSystem.renameEntry(input).pipe(
-+            Effect.mapError(
-+              (cause) =>
-+                new ProjectEntryMutationError({
-+                  ...input,
-+                  reason:
-+                    cause._tag === "WorkspaceEntryMutationError"
-+                      ? cause.reason
-+                      : cause._tag === "UnknownWorkspaceError"
-+                        ? "unknown_workspace"
-+                        : cause._tag === "WorkspacePathOutsideRootError" ||
-+                            cause._tag === "WorkspaceFilePathEscapeError"
-+                          ? "invalid_path"
-+                          : "operation_failed",
-+                  message: cause.message,
-+                  cause,
-+                }),
++          [WS_METHODS.projectsRenameEntry]: (input) =>
++            workspaceFileSystem.renameEntry(input).pipe(
++              Effect.mapError(
++                (cause) =>
++                  new ProjectEntryMutationError({
++                    ...input,
++                    reason:
++                      cause._tag === "WorkspaceEntryMutationError"
++                        ? cause.reason
++                        : cause._tag === "UnknownWorkspaceError"
++                          ? "unknown_workspace"
++                          : cause._tag === "WorkspacePathOutsideRootError" ||
++                              cause._tag === "WorkspaceFilePathEscapeError"
++                            ? "invalid_path"
++                            : "operation_failed",
++                    message: cause.message,
++                    cause,
++                  }),
++              ),
 +            ),
-+          ),
-+        [WS_METHODS.projectsDeleteEntry]: (input) =>
-+          workspaceFileSystem.deleteEntry(input).pipe(
-+            Effect.mapError(
-+              (cause) =>
-+                new ProjectEntryMutationError({
-+                  ...input,
-+                  reason:
-+                    cause._tag === "WorkspaceEntryMutationError"
-+                      ? cause.reason
-+                      : cause._tag === "UnknownWorkspaceError"
-+                        ? "unknown_workspace"
-+                        : cause._tag === "WorkspacePathOutsideRootError" ||
-+                            cause._tag === "WorkspaceFilePathEscapeError"
-+                          ? "invalid_path"
-+                          : "operation_failed",
-+                  message: cause.message,
-+                  cause,
-+                }),
++          [WS_METHODS.projectsDeleteEntry]: (input) =>
++            workspaceFileSystem.deleteEntry(input).pipe(
++              Effect.mapError(
++                (cause) =>
++                  new ProjectEntryMutationError({
++                    ...input,
++                    reason:
++                      cause._tag === "WorkspaceEntryMutationError"
++                        ? cause.reason
++                        : cause._tag === "UnknownWorkspaceError"
++                          ? "unknown_workspace"
++                          : cause._tag === "WorkspacePathOutsideRootError" ||
++                              cause._tag === "WorkspaceFilePathEscapeError"
++                            ? "invalid_path"
++                            : "operation_failed",
++                    message: cause.message,
++                    cause,
++                  }),
++              ),
 +            ),
-+          ),
-+        [WS_METHODS.projectsCreateFile]: (input) =>
-+          workspaceFileSystem
-+            .createFile(input)
-+            .pipe(Effect.mapError((cause) => projectCreateFailure(input, cause))),
-+        [WS_METHODS.projectsCreateDirectory]: (input) =>
-+          workspaceFileSystem
-+            .createDirectory(input)
-+            .pipe(Effect.mapError((cause) => projectCreateFailure(input, cause))),
-         [WS_METHODS.projectsWriteFile]: (input) =>
-           workspaceFileSystem.writeFile(input).pipe(
-             Effect.mapError(
++          [WS_METHODS.projectsCreateFile]: (input) =>
++            workspaceFileSystem
++              .createFile(input)
++              .pipe(Effect.mapError((cause) => projectCreateFailure(input, cause))),
++          [WS_METHODS.projectsCreateDirectory]: (input) =>
++            workspaceFileSystem
++              .createDirectory(input)
++              .pipe(Effect.mapError((cause) => projectCreateFailure(input, cause))),
+           [WS_METHODS.projectsWriteFile]: (input) =>
+             workspaceFileSystem.writeFile(input).pipe(
+               Effect.mapError(
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 index 1baff757fbea1d0413dc62aca3fd068253719422..6f28587758cb95e942b6458cbfbdacf5be7b6bc7 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
@@ -1183,7 +1213,7 @@ index 0000000000000000000000000000000000000000..9e4b40719ebdd30d2c1fccf412fff920
 +  );
 +}
 diff --git a/apps/web/src/components/files/FileBrowserPanel.tsx b/apps/web/src/components/files/FileBrowserPanel.tsx
-index 0222516374e45089dfeaf8d9480c8b3eb208033f..7f4aa23830d9f4e5cda86a2c741eb74fe18e9e64 100644
+index 8ecd3380d3b24eac1f5669232c7cc04e9e80160d..92f321b109862e8ea024040ebb67b7e80392ced7 100644
 --- a/apps/web/src/components/files/FileBrowserPanel.tsx
 +++ b/apps/web/src/components/files/FileBrowserPanel.tsx
 @@ -14,7 +14,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -1399,7 +1429,7 @@ index 0222516374e45089dfeaf8d9480c8b3eb208033f..7f4aa23830d9f4e5cda86a2c741eb74f
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 2316af1462f25fd5f13500cae310ca6a41568cb4..2a6971e84245228292349a3e5b50e6adc923346e 100644
+index b1f3c4fc4de2f8977ff966e13377c9a67626f7ad..38d562099aed8789dd836eaebfdbc691d9d91bb2 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
 @@ -190,6 +190,7 @@ interface FilePreviewPanelProps {
@@ -1410,7 +1440,7 @@ index 2316af1462f25fd5f13500cae310ca6a41568cb4..2a6971e84245228292349a3e5b50e6ad
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1493,6 +1494,7 @@ function FilePreviewPanelContent({
+@@ -1494,6 +1495,7 @@ function FilePreviewPanelContent({
    revealLine,
    revealRequestId,
    onOpenFile,
@@ -1418,7 +1448,7 @@ index 2316af1462f25fd5f13500cae310ca6a41568cb4..2a6971e84245228292349a3e5b50e6ad
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2265,6 +2267,8 @@ function FilePreviewPanelContent({
+@@ -2266,6 +2268,8 @@ function FilePreviewPanelContent({
                    setRenderMarkdownPreferred(true);
                    onOpenFile(path);
                  }}
@@ -1428,10 +1458,10 @@ index 2316af1462f25fd5f13500cae310ca6a41568cb4..2a6971e84245228292349a3e5b50e6ad
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 0244966a62237c610d72b7e7389ce89e40ccbb47..45781255e6c95ddd0f18e5e1f90a21d4cc5758f8 100644
+index f3425642c9f932c57a2338452a051796ddd8f99f..3a0f92bc0d70b41809f794171de15498471e870a 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23583,5 +23583,50 @@
+@@ -23652,5 +23652,50 @@
      " erneut über die Update-Schaltfläche."
    ],
    "c0c3e4ea794510a1": "G Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
@@ -1484,10 +1514,10 @@ index 0244966a62237c610d72b7e7389ce89e40ccbb47..45781255e6c95ddd0f18e5e1f90a21d4
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index d8243d48ee6ba5b37f3a4ab20bb8843b201fb63b..2142d320d92da7ccc0f8e3ecbe4ff4d34888adde 100644
+index 8b2162a2681c288dd94eeaa0a20d0dd72b27e52a..7ebdbb87a3722ba71bade91483776feee4b31f37 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23208,5 +23208,50 @@
+@@ -23277,5 +23277,50 @@
      " again from the update button."
    ],
    "c0c3e4ea794510a1": "G Code reads these from each agent, system-wide. Pick which agents to allow.",
@@ -1540,10 +1570,10 @@ index d8243d48ee6ba5b37f3a4ab20bb8843b201fb63b..2142d320d92da7ccc0f8e3ecbe4ff4d3
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 0e393a330585e1487f11ccad4f70aa3d03bcfc3e..1fe2543d5e2c032686b7c4ce808d5ec60e1047f8 100644
+index ad3ad8fba57e574d8fa06a9c16a50742e9557629..002851ed5797b5c1abf5fac88d5a7377c3027d9d 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23513,5 +23513,50 @@
+@@ -23582,5 +23582,50 @@
      " desde el botón de actualizar."
    ],
    "c0c3e4ea794510a1": "G Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
@@ -1596,10 +1626,10 @@ index 0e393a330585e1487f11ccad4f70aa3d03bcfc3e..1fe2543d5e2c032686b7c4ce808d5ec6
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 93e060208f4d2163550539e5255528f937c732d3..8160a50f0b13909ba3a1a4847dc50b67173ee3a0 100644
+index bf7b01fabfaeac84fc041a2cfb68347205bfa2af..ec25f3327027078ae8b33e2d50d45376882676a5 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23621,5 +23621,50 @@
+@@ -23690,5 +23690,50 @@
      " depuis le bouton de mise à jour."
    ],
    "c0c3e4ea794510a1": "G Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
@@ -1652,10 +1682,10 @@ index 93e060208f4d2163550539e5255528f937c732d3..8160a50f0b13909ba3a1a4847dc50b67
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 4fb8b0e9723116f5be7297e845c275d975d1b9cf..fe1ce2d776aaf87f4b21096b1d8b6addb8bc39e2 100644
+index eebab84ad6a09df5e2af7f9f08657e033c256447..023da81407a49d5940f536bcf44ed8bbede24b65 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22481,5 +22481,50 @@
+@@ -22522,5 +22522,50 @@
      " をインストールしてください。"
    ],
    "c0c3e4ea794510a1": "G Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
@@ -1708,10 +1738,10 @@ index 4fb8b0e9723116f5be7297e845c275d975d1b9cf..fe1ce2d776aaf87f4b21096b1d8b6add
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index d726f55a23fb0809d0854b084c930dfa7e3d4149..2aa978db94f94d7109c5877e5fcd0fcf3dff27ef 100644
+index c4e53a85a2fd4ebbe6d7e326620ff8a102dec373..8a9b826c9ead7816fd353aae89ae18bf0dbc833b 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22307,5 +22307,50 @@
+@@ -22340,5 +22340,50 @@
      "을(를) 다시 설치하세요."
    ],
    "c0c3e4ea794510a1": "G Code는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
@@ -1764,10 +1794,10 @@ index d726f55a23fb0809d0854b084c930dfa7e3d4149..2aa978db94f94d7109c5877e5fcd0fcf
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 248bbf96c6936f9ef4d07067e1ac3826c114a13f..d6fa6450eece69c72b5e4fad71f568232d7d9b0d 100644
+index a8f053830ef984619d7504fde5ee408f75571f8c..38491ffa0dbf71fde13a584e28b9bbd3bf381705 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25189,5 +25189,50 @@
+@@ -25266,5 +25266,50 @@
      " ponownie z przycisku aktualizacji."
    ],
    "c0c3e4ea794510a1": "G Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
@@ -1820,10 +1850,10 @@ index 248bbf96c6936f9ef4d07067e1ac3826c114a13f..d6fa6450eece69c72b5e4fad71f56823
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 45babefd4293decab896e9a6186c22603d8fc728..d1ef9aaded4f33af446a963e2910afbd28518179 100644
+index 6b590bca00774873fe32e05d3e3bb637bacad6ae..88201976d3f57c6bdb6b2aef27914162cafc2da3 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23522,5 +23522,50 @@
+@@ -23591,5 +23591,50 @@
      " novamente pelo botão de atualização."
    ],
    "c0c3e4ea794510a1": "O G Code lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
@@ -1876,10 +1906,10 @@ index 45babefd4293decab896e9a6186c22603d8fc728..d1ef9aaded4f33af446a963e2910afbd
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 24c2b12874aff1e4b0ed73d3caf3a2f91e4feffb..877e167f6f414c9c6fe3fef2e2cc395954bb4ffa 100644
+index f781b421e341b39cdc8e84b5827b5a219dc7ceb4..3458c16e7dbeea25e5f107ff3cc97358c63a5b4b 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25034,5 +25034,50 @@
+@@ -25111,5 +25111,50 @@
      " снова с помощью кнопки обновления."
    ],
    "c0c3e4ea794510a1": "G Code читает это у каждого агента по всей системе. Выберите, каким агентам это разрешить.",
@@ -1932,10 +1962,10 @@ index 24c2b12874aff1e4b0ed73d3caf3a2f91e4feffb..877e167f6f414c9c6fe3fef2e2cc3959
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 75d7c6a99d48beb820695cd31fcb6c4bee440f87..cf8b9ca886301a9f22f9f6ea8f6f845387825410 100644
+index 84df72557ad9210d70648b0a67bff526e3e621d4..e60f44e853064525b7336a25fc8eb342afda09eb 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23350,5 +23350,50 @@
+@@ -23419,5 +23419,50 @@
      " igen med uppdateringsknappen."
    ],
    "c0c3e4ea794510a1": "G Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
@@ -1988,10 +2018,10 @@ index 75d7c6a99d48beb820695cd31fcb6c4bee440f87..cf8b9ca886301a9f22f9f6ea8f6f8453
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 55ac3cd321e3e120dcf3346cc2eeb07dd30fcd94..6ecc49c2802b910cca8fe6df954ac0c2a50cee88 100644
+index 03b229494d6bb98abd6da3c2ec47dbf0fbb5f8ce..6d8b36b0c618a9fab8273fc8ef359b8a660c2bbf 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21918,5 +21918,50 @@
+@@ -21951,5 +21951,50 @@
    ],
    "f1e31738c36b770a": ["G Code 仍为 ", ["current"], "。请通过更新按钮重新安装 ", ["version"], "。"],
    "c0c3e4ea794510a1": "G Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
@@ -2425,10 +2455,10 @@ index ad0e49044fe476f89d43681c3ef0ec2d6eb7d7d2..b4738522f890a8da48f23a946c2e4d27
    // Stopping a server signals its processes, as closing a terminal does.
    [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
 diff --git a/packages/contracts/src/project.ts b/packages/contracts/src/project.ts
-index c93c6a83384a061e05775d42e3762dec6ff0161a..9d15f7b1026ee486f01b00cc476edffa75ffe6c4 100644
+index 7b4ddb7cf58d67b9ee0cdd77c6677ad852fe952b..98f1e3ee2e30a9bd6eacbe95c5b147b544d6b3ab 100644
 --- a/packages/contracts/src/project.ts
 +++ b/packages/contracts/src/project.ts
-@@ -566,6 +566,58 @@ export const ProjectWriteFileResult = Schema.Struct({
+@@ -570,6 +570,58 @@ export const ProjectWriteFileResult = Schema.Struct({
  });
  export type ProjectWriteFileResult = typeof ProjectWriteFileResult.Type;
  
@@ -2557,10 +2587,10 @@ index 1ae37ff91ee45326248893513348a18a3657eab2..dcb6f1fbcffa008b997941fe04d39eed
    WsShellOpenInEditorRpc,
    WsFilesystemBrowseRpc,
 diff --git a/packages/contracts/src/server.ts b/packages/contracts/src/server.ts
-index caa2dc24725b9b90482abd9a280214012ab1f70f..f40c219bfc5a99d5405065cb697f6a74bcd26491 100644
+index 2bde1adf7e7f8e430f773b50a31969d367afe59a..0887bebd667e8dfbb2f37d6a21923ef6fb87d87c 100644
 --- a/packages/contracts/src/server.ts
 +++ b/packages/contracts/src/server.ts
-@@ -1134,6 +1134,9 @@ export const ServerConfig = Schema.Struct({
+@@ -1135,6 +1135,9 @@ export const ServerConfig = Schema.Struct({
     * `getOlderSettledThreads` serves them. Only servers that also advertise `shellThreadFamilies`.
     */
    shellOlderSettled: Schema.optionalKey(Schema.Boolean),
