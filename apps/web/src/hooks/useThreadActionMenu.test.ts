@@ -52,6 +52,8 @@ vi.mock("react", () => ({
   useCallback: (callback: unknown) => callback,
   useMemo: (factory: () => unknown) => factory(),
 }));
+vi.mock("../connection/desktopWslTarget", () => ({ readDesktopWslTarget: () => null }));
+vi.mock("../connection/desktopWslPaths", () => ({ copyWslPath: vi.fn() }));
 vi.mock("../threadPopoutActions", () => ({ popOutThread: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ navigate: async () => recordEffect("project-settings") }),

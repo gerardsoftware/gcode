@@ -164,11 +164,20 @@ export function WorkflowsPage() {
       filePath: search.file,
       workspaceRoot: directory,
     };
+    const items = fileMenu.buildItems(target);
     void api.contextMenu
-      .show([{ id: COPY_PATH, label: gt`Copy path` }, ...fileMenu.buildItems(target)], {
-        x: event.clientX,
-        y: event.clientY,
-      })
+      .show(
+        [
+          ...(items.some((item) => item.id === "copy-linux-path")
+            ? []
+            : [{ id: COPY_PATH, label: gt`Copy path` }]),
+          ...items,
+        ],
+        {
+          x: event.clientX,
+          y: event.clientY,
+        },
+      )
       .then((picked) => {
         if (picked === null) return;
         if (picked === COPY_PATH) {

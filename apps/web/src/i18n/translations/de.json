@@ -23471,6 +23471,8 @@
     { "t": "span", "i": 2, "c": [" über ", { "i": 3, "v": "v" }] }
   ],
   "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
+  "de2c358d80b82274": "Linux-Pfad kopieren",
+  "b104b71705cc7fc0": "Windows-Pfad kopieren",
   "beb80f02dc0a80b9": [
     "G Code kann den Relay-Client unter ",
     ["platform"],
