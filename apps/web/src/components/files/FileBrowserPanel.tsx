@@ -308,7 +308,9 @@ export default function FileBrowserPanel({
             ...(downloadFile && item.kind !== "directory"
               ? [{ id: "download", label: gt({ context: "verb, saves a file" })`Download` }]
               : []),
-            { id: "copy-path", label: gt`Copy path` },
+            ...(fileMenuItems.some((item) => item.id === "copy-linux-path")
+              ? []
+              : [{ id: "copy-path", label: gt`Copy path` }]),
             { id: "copy-mention", label: gt`Copy mention` },
             { id: "add-to-chat", label: gt`Add to chat` },
           ],
