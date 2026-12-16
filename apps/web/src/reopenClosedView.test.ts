@@ -138,10 +138,23 @@ describe("planNextReopen", () => {
     activeSurfaceId: "diff",
     surfaces: [{ kind: "diff", id: "diff" }],
   };
+  const openBottomDiff: ThreadRightPanelState = {
+    isOpen: false,
+    activeSurfaceId: null,
+    bottomSurfaceIds: ["diff"],
+    bottomActiveSurfaceId: "diff",
+    surfaces: [{ kind: "diff", id: "diff" }],
+  };
 
   it.each([
     ["restores the newest entry", [known, known], [], "a"],
     ["drops a tab that is already open", [{ ...known, panel: openDiff }, known], ["a"], "b"],
+    [
+      "drops a tab that is already open in the bottom pane",
+      [{ ...known, panel: openBottomDiff }, known],
+      ["a"],
+      "b",
+    ],
   ] as const)("%s", (_name, owners, dropped, restored) => {
     const plan = planNextReopen(
       entries.slice(0, owners.length),
