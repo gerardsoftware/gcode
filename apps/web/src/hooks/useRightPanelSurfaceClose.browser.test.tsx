@@ -2,7 +2,12 @@ import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contract
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
-import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
+import {
+  selectThreadRightPanelState,
+  surfacesInPlacement,
+  useRightPanelStore,
+  withSurfacePlacement,
+} from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useRightPanelSurfaceClose } from "./useRightPanelSurfaceClose";
 
@@ -157,3 +162,54 @@ it.each([
     ).toHaveLength(1);
   },
 );
+
+it("closes only bottom-pane tabs on closeOtherSurfaces and closeSurfacesToRight", async () => {
+  useRightPanelStore.setState({ byThreadKey: {} });
+  const ref: ScopedThreadRef = {
+    environmentId: EnvironmentId.make("environment-a"),
+    threadId: ThreadId.make("thread-bottom"),
+  };
+  const store = useRightPanelStore.getState();
+  withSurfacePlacement("sidebar", () => {
+    store.open(ref, "diff");
+    store.openFile(ref, "side.ts");
+  });
+  withSurfacePlacement("bottom", () => {
+    store.openFile(ref, "b1.ts");
+    store.openFile(ref, "b2.ts");
+    store.openFile(ref, "b3.ts");
+  });
+  const bottomSurfaces = () =>
+    surfacesInPlacement(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref),
+      "bottom",
+    );
+  const sidebarSurfaces = () =>
+    surfacesInPlacement(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref),
+      "sidebar",
+    );
+
+  function BottomHarness() {
+    const { closeOtherSurfaces, closeSurfacesToRight } = useRightPanelSurfaceClose({
+      threadRef: ref,
+      terminalLabelsById: new Map(),
+    });
+    const current = bottomSurfaces();
+    return (
+      <>
+        <button onClick={() => closeSurfacesToRight(current[1]!)}>Close right</button>
+        <button onClick={() => closeOtherSurfaces(current[1]!)}>Close others</button>
+      </>
+    );
+  }
+
+  await using screen = await render(<BottomHarness />);
+  await screen.getByRole("button", { name: "Close right" }).click();
+  expect(bottomSurfaces().map(({ id }) => id)).toEqual(["file:b1.ts", "file:b2.ts"]);
+  expect(sidebarSurfaces().map(({ id }) => id)).toEqual(["diff", "file:side.ts"]);
+
+  await screen.getByRole("button", { name: "Close others" }).click();
+  expect(bottomSurfaces().map(({ id }) => id)).toEqual(["file:b2.ts"]);
+  expect(sidebarSurfaces().map(({ id }) => id)).toEqual(["diff", "file:side.ts"]);
+});
