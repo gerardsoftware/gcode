@@ -1293,7 +1293,7 @@ index a9d29867e5fab74db11aca6490580a0b8094c90d..a439243e5f9e41eb759a6ad414ce66cb
    resumeSkipsUnknownTypes("thread"),
  );
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index a272a5114f357fb175cdbac4a5c9b9cc3457eb94..db0e9d22544aa25834639727c27f0a4d8b8f74d8 100644
+index e343dc324d1a183306dfd418e5c086cb5ddd995b..26655091efded4558435481f23758880f257736f 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -229,6 +229,11 @@ import {
