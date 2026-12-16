@@ -4689,7 +4689,7 @@ index 0ae54a9849fcb6f99350d59fc590d075f92288a6..9b410ca51e8bfe7a46df7dbd8f9a5f11
 +  <url type="vcs-browser">https://github.com/gerardsoftware/gcode</url>
  </component>
 diff --git a/apps/desktop/scripts/electron-launcher.mjs b/apps/desktop/scripts/electron-launcher.mjs
-index 959534f438b0f2000daef39dcba6cc55fae54482..121ea8f405a3c696bb2a34dcc19a4a67e20661a0 100644
+index 3e9437d82ac669ba46e54a6a264eaa10952311ca..e9f45d74a3a70162a732814a47a9fb4ba5e7acfa 100644
 --- a/apps/desktop/scripts/electron-launcher.mjs
 +++ b/apps/desktop/scripts/electron-launcher.mjs
 @@ -13,7 +13,7 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
@@ -4701,13 +4701,15 @@ index 959534f438b0f2000daef39dcba6cc55fae54482..121ea8f405a3c696bb2a34dcc19a4a67
  const APP_BUNDLE_ID = isDevelopment
    ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
    : "com.t3tools.t3code";
-@@ -268,8 +268,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
+@@ -268,10 +268,10 @@ function resolveMacBundleInfoPlistStrings(executableName) {
      CFBundleExecutable: executableName,
      CFBundleIconFile: "icon.icns",
      NSScreenCaptureUsageDescription:
--      "T3 Code captures the active window when you use the snapshot shortcut.",
+-      "T3 Code uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
++      "G Code uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
+     NSAudioCaptureUsageDescription:
+       "The chat minimap reacts to system audio, including calls and alerts. Audio stays on this Mac and is never saved.",
 -    NSDocumentsFolderUsageDescription: "T3 Code reads project files you open in the desktop app.",
-+      "G Code captures the active window when you use the snapshot shortcut.",
 +    NSDocumentsFolderUsageDescription: "G Code reads project files you open in the desktop app.",
    };
  }
@@ -9412,7 +9414,7 @@ index 63ada86a42ee90205e21d52bea0c0190564547c8..6750f13d66bb74561e703705e3103f84
        }
        // A background check holds the updater only briefly, so wait it out instead of refusing.
 diff --git a/apps/desktop/src/window/DesktopApplicationMenu.ts b/apps/desktop/src/window/DesktopApplicationMenu.ts
-index 11319dbcca488398101140e9710dcbf62f110f0c..d1b7378441f5e9a1b4e3be6dcedad6df14b0dd82 100644
+index a1a2e8e59a467d244a2be7240d83fd8b63fdd49b..7859c9a175cd6e41b07156639a079a50c1f0b75b 100644
 --- a/apps/desktop/src/window/DesktopApplicationMenu.ts
 +++ b/apps/desktop/src/window/DesktopApplicationMenu.ts
 @@ -94,9 +94,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
@@ -10041,7 +10043,7 @@ index 6a52437ddbb0bb2a1ee1d4c30b796a96ccf0db8e..b0a5d4bbe54c6cc4484aac864161041e
    }
    if (props.icon === "computer") {
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index 237530bb2046524c29e2f4c0fb6058bee09fbfee..6ca899d0725c70a38c7b663fb9ac67a1ecdc764d 100644
+index 1be0b14ed03daa2761525782daf2b05cb4125eb5..afd651c14a892c1be6c9af000e50c9b53e61f1b6 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
 @@ -2991,7 +2991,7 @@
@@ -10087,7 +10089,7 @@ index 237530bb2046524c29e2f4c0fb6058bee09fbfee..6ca899d0725c70a38c7b663fb9ac67a1
    "e4ae57e5f7524e2b": "Wähle die Links für die Navigation. Einstellungen bleibt immer sichtbar. Auf diesem Gerät gespeichert.",
    "36c7621ada1896ee": "Navigationseinträge",
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index dca845be64371a5b59d9ceff65d4cb95dc427404..2525cc5131be0aeb55f87485c301061981d704f5 100644
+index f8603f2bbf852740427892d82b6edea6b3f98101..931098d0b1bbffd351a787a35130a87f42edde88 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
 @@ -10253,7 +10253,7 @@
@@ -10124,7 +10126,7 @@ index dca845be64371a5b59d9ceff65d4cb95dc427404..2525cc5131be0aeb55f87485c3010619
    "e4ae57e5f7524e2b": "Choose which links appear in navigation. Settings always stays visible. Saved on this device.",
    "36c7621ada1896ee": "Navigation entries",
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 2bd7175bc7bdc9afa0359729e295ed23d3d31b41..0e7373fd9e548c77ded5eb72f6e764367e03e60d 100644
+index 3f74d64f61a3f57243b91d2f73942b1dbb6bf471..e808942f97975333d36511fe2fc89be191275318 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
 @@ -10435,7 +10435,7 @@
@@ -10161,7 +10163,7 @@ index 2bd7175bc7bdc9afa0359729e295ed23d3d31b41..0e7373fd9e548c77ded5eb72f6e76436
    "e4ae57e5f7524e2b": "Elige qué enlaces aparecen en la navegación. Ajustes siempre permanece visible. Se guarda en este dispositivo.",
    "36c7621ada1896ee": "Elementos de navegación",
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 6d2f90a4e847a5b1cec2ddce9f307ca147e5bd41..0046b85337d371d489217f61d7b9fd63f04e697e 100644
+index fd3689325a95b43a51b7405cbfd38805c3b5c1ca..ae6e4740d255637a5fec989b9fe3a81edd7a9cf3 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
 @@ -3038,7 +3038,7 @@
@@ -10207,7 +10209,7 @@ index 6d2f90a4e847a5b1cec2ddce9f307ca147e5bd41..0046b85337d371d489217f61d7b9fd63
    "e4ae57e5f7524e2b": "Choisissez les liens de navigation. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
    "36c7621ada1896ee": "Éléments de navigation",
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index a3ee62ec4ab4430512a5952917b4a65d178803a9..2c9d8cb15611af60f264df8d1e5bb09736a4cc52 100644
+index d06f1850a3e7fed93d38c92e706403e5b909de6c..37a84cb7dc8cbd4d34871c047f8ec79d56295338 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
 @@ -2904,7 +2904,7 @@
@@ -10253,7 +10255,7 @@ index a3ee62ec4ab4430512a5952917b4a65d178803a9..2c9d8cb15611af60f264df8d1e5bb097
    "e4ae57e5f7524e2b": "ナビゲーションに表示するリンクを選択します。設定は常に表示されます。このデバイスに保存されます。",
    "36c7621ada1896ee": "ナビゲーション項目",
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index f45ad44967272516d9053c8392bf5e8b8e0ad266..15d85e2bae289f85286b7f47f00fb7dc03415226 100644
+index a4c8eeedfcb707685250d94e81cb5c7b6efe7d98..2b4aa743616f269bcf09c511942867ad5c265bad 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
 @@ -2916,7 +2916,7 @@
@@ -10299,7 +10301,7 @@ index f45ad44967272516d9053c8392bf5e8b8e0ad266..15d85e2bae289f85286b7f47f00fb7dc
    "e4ae57e5f7524e2b": "탐색에 표시할 링크를 선택하세요. 설정은 항상 표시됩니다. 이 기기에 저장됩니다.",
    "36c7621ada1896ee": "탐색 항목",
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index 4623dc4b293d3688135ef8d916b7d80e0eb87c74..89779ffd0a47b1c8780b01edf7614b5330b47e00 100644
+index 99dd64c18984e334070bf7822f1e88a2422739e6..c525ae71d93ef8bcf7dac0662209754d1279cf44 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
 @@ -3122,7 +3122,7 @@
@@ -10345,7 +10347,7 @@ index 4623dc4b293d3688135ef8d916b7d80e0eb87c74..89779ffd0a47b1c8780b01edf7614b53
    "e4ae57e5f7524e2b": "Wybierz linki widoczne w nawigacji. Ustawienia są zawsze widoczne. Zapisano na tym urządzeniu.",
    "36c7621ada1896ee": "Elementy nawigacji",
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 852c3a07fa0c14a532ce59f12d1266eda971ad4d..f466f9271604589b4622653f67658e7541d88314 100644
+index 50334d1c98d6b3cfd5271720af958bfa66eb79e9..85481e6b8f18582de486682fb6419025b5ea5fb5 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
 @@ -3018,7 +3018,7 @@
@@ -10391,7 +10393,7 @@ index 852c3a07fa0c14a532ce59f12d1266eda971ad4d..f466f9271604589b4622653f67658e75
    "e4ae57e5f7524e2b": "Escolha os links de navegação. Configurações fica sempre visível. Salvo neste dispositivo.",
    "36c7621ada1896ee": "Itens de navegação",
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index fe70b8b018d6d2de0ffcb3f6f9f69af28f3ef8d3..6062a953ffe275a0430de9f15defbfb7fabbf5dd 100644
+index 1f319247cda23733e9d01d1486cb19f6ad4ab11e..aeacd4659e3537dc8c22c8cd9c0962889d7a0014 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
 @@ -3085,7 +3085,7 @@
@@ -10437,7 +10439,7 @@ index fe70b8b018d6d2de0ffcb3f6f9f69af28f3ef8d3..6062a953ffe275a0430de9f15defbfb7
    "e4ae57e5f7524e2b": "Выберите ссылки для навигации. Настройки всегда видны. Сохраняется на этом устройстве.",
    "36c7621ada1896ee": "Элементы навигации",
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 34a637b0e4024902ac179cfd194a0b16b512b3f4..1f804a1a2441a8b684ba1ff4eb2befd327865fa0 100644
+index 6cfe5facde45e39fe5b7d1f3bd8ced7b4e4baee6..2513193d53aa756896b28424beef679c10c55606 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
 @@ -2995,7 +2995,7 @@
@@ -10483,7 +10485,7 @@ index 34a637b0e4024902ac179cfd194a0b16b512b3f4..1f804a1a2441a8b684ba1ff4eb2befd3
    "e4ae57e5f7524e2b": "Välj länkarna i navigeringen. Inställningar visas alltid. Sparas på den här enheten.",
    "36c7621ada1896ee": "Navigeringsposter",
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 4ceb5e4ef3cfb8614c772d01d4910a446782d4ed..f7d2a823e9b0b2a3538c69f5d21f1dab05493fef 100644
+index c07d7721fedd04a63b0ed6e9fd6b4d9b15bb83e7..5f3959efc2917d0652777e84c98dfcef5922f024 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
 @@ -2847,7 +2847,7 @@
@@ -54053,7 +54055,7 @@ index 6e3f25ced0e5fcdcbdd2760ed45180710d24328e..d4fba2f3066f64bafee59c37a3be1307
              : m(msg("The relay client is still unavailable after installation.")),
        });
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 75c2e2f7a1eb51db376e5f658e8b31fd9298a6d9..de74658d0fb1d33e5c5dbc486e821320c5c87b1e 100644
+index 3f61cd43facfc4c5489311fbd721f39932742c2a..7ea89a7814fe22ef538aa329992babcfcd4287d7 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -3427,7 +3427,7 @@ export default function ChatView(props: ChatViewProps) {
@@ -54261,7 +54263,7 @@ index 2e9977a10aa6199cbda9341f6de2984b2997dbda..44caeabdbe26b6e534dfcae1a8235956
        return <CheckIcon className={className} aria-hidden />;
      case "list-todo":
 diff --git a/apps/web/src/components/chat/V2LifecycleRow.tsx b/apps/web/src/components/chat/V2LifecycleRow.tsx
-index 4befb8c40d38c9b31392abeb7c854b07761101b9..9b94381f46c0bff552b0fc6770852a9d3422190a 100644
+index 53418ce00bbaa5d76595e1c2f23e46a63d7530ff..84300b8b37681de194f1d8cac057a0aef06b19bd 100644
 --- a/apps/web/src/components/chat/V2LifecycleRow.tsx
 +++ b/apps/web/src/components/chat/V2LifecycleRow.tsx
 @@ -79,7 +79,7 @@ import { cn } from "~/lib/utils";
@@ -55449,7 +55451,7 @@ index dc958234d513d176a25c04a25f7d1bc17393e069..2eea76584f394c36548c2686db0a1c1f
  
    return async (environmentId: EnvironmentId) => {
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a9c86889d 100644
+index ae6741a2e1a6742c566fc0678a6f4881d52b28bd..6938030991e76a237e6d648a8ab7ae1070d415a0 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
 @@ -6371,13 +6371,6 @@
@@ -56065,7 +56067,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "d9b33fc9ec6e71e5": "Design hinzufügen",
    "bd980445dcea2bc1": "oder eine Datei importieren",
    "00980f2deaad3a4c": "Design-JSON",
-@@ -20859,7 +20627,6 @@
+@@ -20863,7 +20631,6 @@
    ],
    "203b0c7de6b8a59b": ["Zu ", ["label"], " wechseln?"],
    "b12bea69716ccd10": "Updates dieser App sind hier deaktiviert, daher musst du sie selbst neu installieren, um zu wechseln.",
@@ -56073,7 +56075,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "af1ffbe630449b72": ["Zu ", ["label"], " wechseln"],
    "3f2a49a89d19f97d": [
      "Zu ",
-@@ -21127,7 +20894,6 @@
+@@ -21132,7 +20899,6 @@
    "d0e96f3fe761fab8": "Eigener API-Endpunkt",
    "8666717172688da8": "Anbieterstatus wird geprüft",
    "e855a298a345f695": "Warte darauf, dass der Server Installations- und Authentifizierungsdetails meldet.",
@@ -56081,7 +56083,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "0e32cc7d63961210": "Nicht gefunden",
    "f07b905ec4f8c3cb": "CLI nicht im PATH gefunden.",
    "08edaeb8f59af541": ["Nicht authentifiziert · ", ["method"]],
-@@ -21334,13 +21100,10 @@
+@@ -21339,13 +21105,10 @@
    "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
    "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
    "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
@@ -56095,7 +56097,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "0c46d104588a93ed": "telemetrie analyse nutzungsdaten tracking rechtliches deaktivieren",
    "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
    "ed563ada609c0b4a": "logs traces prozesse ressourcenverlauf fehler spans cpu speicher",
-@@ -21496,7 +21259,6 @@
+@@ -21501,7 +21264,6 @@
    "5d79960ab601b701": "Tastenkürzel wählen",
    "2fbd421139ce3c29": "Zurück",
    "c4828c33d09ed09c": "Vorwärts",
@@ -56103,7 +56105,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -21514,7 +21276,6 @@
+@@ -21519,7 +21281,6 @@
    "559c03ba240f117f": "Der Server dieses Computers ist noch nicht verbunden",
    "4f9941ad8ed5c541": "Versuch es erneut, wenn er verbunden ist.",
    "9a31dcf7a4717ebd": ["„", ["name"], "“ konnte nicht hinzugefügt werden"],
@@ -56111,7 +56113,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "975137f883225ea8": "Nur Ordner können als Projekte hinzugefügt werden",
    "b1334089f58d4000": "Lege Dateien auf einem Thread ab, um sie anzuhängen.",
    "ba96aa0a018ba351": "Ordner ablegen, um Projekte hinzuzufügen",
-@@ -21531,11 +21292,6 @@
+@@ -21536,11 +21297,6 @@
    "20de429f218cecde": [["name"], " ist überlastet"],
    "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
    "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
@@ -56123,7 +56125,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
    "a6932d527b6e3772": "Die Arbeit wartet die meiste Zeit auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",
    "3bcac46e6636e88c": [
-@@ -22110,13 +21866,6 @@
+@@ -22115,13 +21871,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": ["Nach ", ["minutes"], " Minuten nicht zurück"],
    "2d7f09fb99b5c4a9": "Update wurde nicht angewendet",
@@ -56137,7 +56139,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
    "aed147971ae54e39": "Kopieren fehlgeschlagen",
    "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
-@@ -22143,13 +21892,11 @@
+@@ -22148,13 +21897,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", Schritt ", ["number"], ", ", ["summary"]],
    "714f828e9d55616b": [["step"], ", Schritt ", ["number"]],
    "8d802467f2a7f93b": "Agenten-Nutzung anzeigen?",
@@ -56151,7 +56153,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "dd05e52097323d6a": "Liest den Sitzungsverlauf.",
    "7c9ec5cf59c9dbda": "Über dem Tempo: Verbrauch schneller als das Zeitfenster vergeht",
    "5c8b7faca2aff2b3": "Im Tempo des Zeitfensters",
-@@ -23564,7 +23311,6 @@
+@@ -23569,7 +23316,6 @@
    "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
    "c38ec1ad5100c82e": "Manuelles Update erforderlich",
    "bfd4ecb7c3b3287e": "Downloads öffnen",
@@ -56159,12 +56161,12 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
    "280f5129804c69ed": [["label"], " (optional)"],
    "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
    "3b2d9ef9d4799c03": "Threads öffnen",
-@@ -23723,5 +23469,265 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" über ", { "i": 3, "v": "v" }] }
--  ]
-+  ],
+@@ -23731,5 +23477,265 @@
+   ],
+   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
+   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
+-  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen."
++  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
 +  "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
 +  "beb80f02dc0a80b9": [
 +    "G Code kann den Relay-Client unter ",
@@ -56427,7 +56429,7 @@ index c6a1fe96245d2c3c43fcd10ae5be9b061e7078a0..b25110abeb82af825bfcb2c44f58154a
 +  "6df104e7c86210ec": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du G Code gegeben hast."
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b165b27503 100644
+index 5aafe5f7e00521d650e4acbc94121f4561145ab4..554f74095b6b0fb2669fcb5f633b502ed189fa65 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
 @@ -6188,13 +6188,6 @@
@@ -57043,7 +57045,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "d9b33fc9ec6e71e5": "Add a theme",
    "bd980445dcea2bc1": "or import a file",
    "00980f2deaad3a4c": "Theme JSON",
-@@ -20536,7 +20304,6 @@
+@@ -20540,7 +20308,6 @@
    "f33eefd0ed491c5f": ["This app downloaded ", ["downloaded"], ", not ", ["version"], " or newer."],
    "203b0c7de6b8a59b": ["Switch to ", ["label"], "?"],
    "b12bea69716ccd10": "This app's updates are off here, so reinstall it yourself to switch.",
@@ -57051,7 +57053,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "af1ffbe630449b72": ["Switch to ", ["label"]],
    "3f2a49a89d19f97d": [
      "Switch to ",
-@@ -20789,7 +20556,6 @@
+@@ -20794,7 +20561,6 @@
    "d0e96f3fe761fab8": "Custom API endpoint",
    "8666717172688da8": "Checking provider status",
    "e855a298a345f695": "Waiting for the server to report installation and authentication details.",
@@ -57059,7 +57061,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "0e32cc7d63961210": "Not found",
    "f07b905ec4f8c3cb": "CLI not detected on PATH.",
    "08edaeb8f59af541": ["Not authenticated · ", ["method"]],
-@@ -20996,13 +20762,10 @@
+@@ -21001,13 +20767,10 @@
    "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
    "4a586e2689f2d497": "about check for updates download install upgrade release",
    "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
@@ -57073,7 +57075,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "0c46d104588a93ed": "telemetry analytics usage data tracking legal opt out",
    "4a235d1b7925d25e": "OTel OTLP telemetry export endpoints logs traces metrics Grafana",
    "ed563ada609c0b4a": "logs traces processes resource history failures spans cpu memory",
-@@ -21144,7 +20907,6 @@
+@@ -21149,7 +20912,6 @@
    "5d79960ab601b701": "Choose shortcut",
    "2fbd421139ce3c29": "Go back",
    "c4828c33d09ed09c": "Go forward",
@@ -57081,7 +57083,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -21162,7 +20924,6 @@
+@@ -21167,7 +20929,6 @@
    "559c03ba240f117f": "This computer's server is not connected yet",
    "4f9941ad8ed5c541": "Try again when it connects.",
    "9a31dcf7a4717ebd": ["Could not add \"", ["name"], "\""],
@@ -57089,7 +57091,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "975137f883225ea8": "Only folders can be added as projects",
    "b1334089f58d4000": "Drop files on a thread to attach them.",
    "ba96aa0a018ba351": "Drop folders to add projects",
-@@ -21179,10 +20940,6 @@
+@@ -21184,10 +20945,6 @@
    "20de429f218cecde": [["name"], " is overloaded"],
    "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
    "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
@@ -57100,7 +57102,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
    "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
    "3bcac46e6636e88c": [
-@@ -21745,13 +21502,6 @@
+@@ -21750,13 +21507,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": ["Not back after ", ["minutes"], " minutes"],
    "2d7f09fb99b5c4a9": "Update did not apply",
@@ -57114,7 +57116,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "9e415f0ae5ad30e1": "Provider update interrupted",
    "aed147971ae54e39": "Failed to copy",
    "6f1987ad33d55517": [["label"], " saturation and brightness"],
-@@ -21778,13 +21528,11 @@
+@@ -21783,13 +21533,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", step ", ["number"], ", ", ["summary"]],
    "714f828e9d55616b": [["step"], ", step ", ["number"]],
    "8d802467f2a7f93b": "Show agent usage?",
@@ -57128,7 +57130,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "dd05e52097323d6a": "Reads its session history.",
    "7c9ec5cf59c9dbda": "Ahead of pace: spending faster than the window elapses",
    "5c8b7faca2aff2b3": "On pace with the window",
-@@ -23189,7 +22937,6 @@
+@@ -23194,7 +22942,6 @@
    "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
    "c38ec1ad5100c82e": "Manual update required",
    "bfd4ecb7c3b3287e": "Open downloads",
@@ -57136,12 +57138,12 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
    "280f5129804c69ed": [["label"], " (optional)"],
    "025dcc42eb22e58a": "Open threads at your last message",
    "3b2d9ef9d4799c03": "Opening threads",
-@@ -23348,5 +23095,264 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" ", "via", " ", { "i": 3, "v": "v" }] }
--  ]
-+  ],
+@@ -23356,5 +23103,264 @@
+   ],
+   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
+   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
+-  "3f03e263cdc77407": "Send again once they appear in the draft."
++  "3f03e263cdc77407": "Send again once they appear in the draft.",
 +  "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
 +  "beb80f02dc0a80b9": [
 +    "G Code cannot install the relay client automatically on ",
@@ -57403,7 +57405,7 @@ index 365aa2b890f78a9a1a987503734550e2d0716cc0..7576a7b8924ef720addeb27f7084c5b1
 +  "6df104e7c86210ec": "Asks Grok Build for your account's usage, using the API key you gave G Code."
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609ee70b2cf 100644
+index 9172193ecc291a548a6e59590937de4911cd67d4..ee5deb82701c30c58d988b9e76474d8e9def126f 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
 @@ -6308,13 +6308,6 @@
@@ -58014,7 +58016,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "d9b33fc9ec6e71e5": "Añadir un tema",
    "bd980445dcea2bc1": "o importa un archivo",
    "00980f2deaad3a4c": "JSON del tema",
-@@ -20771,7 +20544,6 @@
+@@ -20775,7 +20548,6 @@
    ],
    "203b0c7de6b8a59b": ["¿Cambiar a ", ["label"], "?"],
    "b12bea69716ccd10": "Las actualizaciones de esta app están desactivadas aquí, así que reinstálala tú para cambiar.",
@@ -58022,7 +58024,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "af1ffbe630449b72": ["Cambiar a ", ["label"]],
    "3f2a49a89d19f97d": [
      "Cambiar a ",
-@@ -21034,7 +20806,6 @@
+@@ -21039,7 +20811,6 @@
    "d0e96f3fe761fab8": "Endpoint de API personalizado",
    "8666717172688da8": "Comprobando el estado del proveedor",
    "e855a298a345f695": "Esperando a que el servidor informe de los detalles de instalación y autenticación.",
@@ -58030,7 +58032,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "0e32cc7d63961210": "No encontrado",
    "f07b905ec4f8c3cb": "No se detectó la CLI en el PATH.",
    "08edaeb8f59af541": ["No autenticado · ", ["method"]],
-@@ -21241,13 +21012,10 @@
+@@ -21246,13 +21017,10 @@
    "d503b7b5c884e329": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
    "4a586e2689f2d497": "acerca de buscar actualizaciones descargar instalar actualizar versión",
    "44d8a71d6a8af6ff": "canal de versiones estable latest nightly preliminar",
@@ -58044,7 +58046,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "0c46d104588a93ed": "telemetría analítica datos de uso seguimiento legal desactivar",
    "4a235d1b7925d25e": "OTel OTLP telemetría exportar endpoints registros trazas métricas Grafana",
    "ed563ada609c0b4a": "registros trazas procesos historial de recursos fallos spans cpu memoria",
-@@ -21403,7 +21171,6 @@
+@@ -21408,7 +21176,6 @@
    "5d79960ab601b701": "Elegir atajo",
    "2fbd421139ce3c29": "Atrás",
    "c4828c33d09ed09c": "Adelante",
@@ -58052,7 +58054,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -21421,7 +21188,6 @@
+@@ -21426,7 +21193,6 @@
    "559c03ba240f117f": "El servidor de este equipo aún no está conectado",
    "4f9941ad8ed5c541": "Inténtalo de nuevo cuando se conecte.",
    "9a31dcf7a4717ebd": ["No se pudo añadir \"", ["name"], "\""],
@@ -58060,7 +58062,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "975137f883225ea8": "Solo se pueden añadir carpetas como proyectos",
    "b1334089f58d4000": "Suelta archivos en un hilo para adjuntarlos.",
    "ba96aa0a018ba351": "Suelta carpetas para añadir proyectos",
-@@ -21438,11 +21204,6 @@
+@@ -21443,11 +21209,6 @@
    "20de429f218cecde": [["name"], " está sobrecargado"],
    "cc68f10e6c5a1150": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
    "86bfd4007360f1b2": "Los agentes fallan cuando el disco se llena. Elimina los worktrees que ya no necesites.",
@@ -58072,7 +58074,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "79c1175191d93fb9": "El trabajo espera una CPU libre la mayor parte del tiempo, así que los agentes y las compilaciones van lentos.",
    "a6932d527b6e3772": "El trabajo espera la mayor parte del tiempo a lecturas y escrituras del disco, así que los agentes van lentos.",
    "3bcac46e6636e88c": [
-@@ -22011,13 +21772,6 @@
+@@ -22016,13 +21777,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": ["No ha vuelto tras ", ["minutes"], " minutos"],
    "2d7f09fb99b5c4a9": "No se aplicó la actualización",
@@ -58086,7 +58088,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
    "aed147971ae54e39": "No se pudo copiar",
    "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],
-@@ -22044,13 +21798,11 @@
+@@ -22049,13 +21803,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", paso ", ["number"], ", ", ["summary"]],
    "714f828e9d55616b": [["step"], ", paso ", ["number"]],
    "8d802467f2a7f93b": "¿Mostrar el uso de los agentes?",
@@ -58100,7 +58102,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "dd05e52097323d6a": "Lee su historial de sesiones.",
    "7c9ec5cf59c9dbda": "Por encima del ritmo: gastas más rápido de lo que avanza la ventana",
    "5c8b7faca2aff2b3": "Al ritmo de la ventana",
-@@ -23489,11 +23241,6 @@
+@@ -23494,11 +23246,6 @@
    "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
    "c38ec1ad5100c82e": "Se requiere una actualización manual",
    "bfd4ecb7c3b3287e": "Abrir descargas",
@@ -58112,12 +58114,12 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
    "280f5129804c69ed": [["label"], " (opcional)"],
    "025dcc42eb22e58a": "Abrir los hilos en tu último mensaje",
    "3b2d9ef9d4799c03": "Abrir hilos",
-@@ -23652,5 +23399,265 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" a través de ", { "i": 3, "v": "v" }] }
--  ]
-+  ],
+@@ -23660,5 +23407,265 @@
+   ],
+   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
+   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
+-  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
++  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
 +  "90c955fe97fc870f": [
 +    "Actualiza G Code a la versión ",
 +    ["version"],
@@ -58380,7 +58382,7 @@ index fb3c203a884289abd0f8f1aeea93422d4c91e0dd..da4349b6bc4b9868e641d908f4907609
 +  "6df104e7c86210ec": "Consulta a Grok Build el uso de tu cuenta con la clave de API que diste a G Code."
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e8734eebf3a 100644
+index b0b417f7dd48f264478a16c4d4639914bc0f1610..4e8321ac1debf6c337ad065fee1a97012769c4d5 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
 @@ -6343,13 +6343,6 @@
@@ -58996,7 +58998,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "d9b33fc9ec6e71e5": "Ajouter un thème",
    "bd980445dcea2bc1": "ou importer un fichier",
    "00980f2deaad3a4c": "JSON du thème",
-@@ -20895,7 +20663,6 @@
+@@ -20899,7 +20667,6 @@
    ],
    "203b0c7de6b8a59b": ["Passer à ", ["label"], " ?"],
    "b12bea69716ccd10": "Les mises à jour de cette app sont désactivées ici, réinstallez-la vous-même pour changer.",
@@ -59004,7 +59006,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "af1ffbe630449b72": ["Passer à ", ["label"]],
    "3f2a49a89d19f97d": [
      "Passer à ",
-@@ -21161,7 +20928,6 @@
+@@ -21166,7 +20933,6 @@
    "d0e96f3fe761fab8": "API personnalisée",
    "8666717172688da8": "Vérification du statut du fournisseur",
    "e855a298a345f695": "En attente des détails d’installation et d’authentification du serveur.",
@@ -59012,7 +59014,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "0e32cc7d63961210": "Introuvable",
    "f07b905ec4f8c3cb": "CLI non détectée dans le PATH.",
    "08edaeb8f59af541": ["Non authentifié · ", ["method"]],
-@@ -21372,13 +21138,10 @@
+@@ -21377,13 +21143,10 @@
    "d503b7b5c884e329": "titres de fils générés prompt style personnalisé nommage renommer régénérer",
    "4a586e2689f2d497": "à propos rechercher des mises à jour télécharger installer mettre à niveau version",
    "44d8a71d6a8af6ff": "canal de publication stable latest nightly préversion",
@@ -59026,7 +59028,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "0c46d104588a93ed": "télémétrie analytique données d’utilisation suivi mentions légales refuser",
    "4a235d1b7925d25e": "OTel OTLP télémétrie export points de terminaison journaux traces métriques Grafana",
    "ed563ada609c0b4a": "journaux traces processus historique des ressources échecs spans cpu mémoire",
-@@ -21524,7 +21287,6 @@
+@@ -21529,7 +21292,6 @@
    "5d79960ab601b701": "Choisir un raccourci",
    "2fbd421139ce3c29": "Revenir en arrière",
    "c4828c33d09ed09c": "Avancer",
@@ -59034,7 +59036,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -21542,7 +21304,6 @@
+@@ -21547,7 +21309,6 @@
    "559c03ba240f117f": "Le serveur de cet ordinateur n’est pas encore connecté",
    "4f9941ad8ed5c541": "Réessayez quand il sera connecté.",
    "9a31dcf7a4717ebd": ["Impossible d’ajouter « ", ["name"], " »"],
@@ -59042,7 +59044,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "975137f883225ea8": "Seuls des dossiers peuvent être ajoutés comme projets",
    "b1334089f58d4000": "Déposez des fichiers sur un fil pour les joindre.",
    "ba96aa0a018ba351": "Déposez des dossiers pour ajouter des projets",
-@@ -21559,11 +21320,6 @@
+@@ -21564,11 +21325,6 @@
    "20de429f218cecde": [["name"], " est surchargé"],
    "cc68f10e6c5a1150": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
    "86bfd4007360f1b2": "Les agents échouent une fois le disque plein. Supprimez les worktrees dont vous n’avez plus besoin.",
@@ -59054,7 +59056,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "79c1175191d93fb9": "Le travail attend un processeur libre la plupart du temps, les agents et les builds sont donc lents.",
    "a6932d527b6e3772": "Le travail attend la plupart du temps des lectures et écritures disque, les agents sont donc lents.",
    "3bcac46e6636e88c": [
-@@ -22133,13 +21889,6 @@
+@@ -22138,13 +21894,6 @@
    "ef55990f7990c126": [["machine"], " : ", ["failure"]],
    "a7be9c004ebea0fa": ["Pas revenu après ", ["minutes"], " minutes"],
    "2d7f09fb99b5c4a9": "La mise à jour ne s’est pas appliquée",
@@ -59068,7 +59070,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
    "aed147971ae54e39": "Échec de la copie",
    "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
-@@ -22166,13 +21915,11 @@
+@@ -22171,13 +21920,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", étape ", ["number"], ", ", ["summary"]],
    "714f828e9d55616b": [["step"], ", étape ", ["number"]],
    "8d802467f2a7f93b": "Afficher l’utilisation des agents ?",
@@ -59082,7 +59084,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "dd05e52097323d6a": "Lit son historique de sessions.",
    "7c9ec5cf59c9dbda": "En avance : consommation plus rapide que l’écoulement de la fenêtre",
    "5c8b7faca2aff2b3": "Au rythme de la fenêtre",
-@@ -23597,11 +23344,6 @@
+@@ -23602,11 +23349,6 @@
    "50423d47fe8e463f": "Cette copie ne peut pas installer les mises à jour. Lancez directement l’AppImage ou installez le paquet .deb sous Ubuntu ou Debian.",
    "c38ec1ad5100c82e": "Mise à jour manuelle requise",
    "bfd4ecb7c3b3287e": "Voir les téléchargements",
@@ -59094,12 +59096,12 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
    "280f5129804c69ed": [["label"], " (facultatif)"],
    "025dcc42eb22e58a": "Ouvrir les fils à votre dernier message",
    "3b2d9ef9d4799c03": "Ouverture des fils",
-@@ -23760,5 +23502,270 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
--  ]
-+  ],
+@@ -23768,5 +23510,270 @@
+   ],
+   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
+   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
+-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
++  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
 +  "90c955fe97fc870f": [
 +    "Sur cette machine, mettez G Code à jour manuellement vers la version ",
 +    ["version"],
@@ -59367,7 +59369,7 @@ index fcbfacf0e70ca3c72bf163e1e9f91def2089e574..9e2cb00ce00546d241ab0d42904b8e87
 +  "6df104e7c86210ec": "Demande à Grok Build l’utilisation de votre compte, avec la clé d’API fournie à G Code."
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da10b9af520 100644
+index af40164aca1751f3a32bd251301b86e86ea130ff..f173753b79e6ddb9d55a4f8e312ecca95b2586a2 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
 @@ -5977,13 +5977,6 @@
@@ -59975,7 +59977,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "d9b33fc9ec6e71e5": "テーマを追加",
    "bd980445dcea2bc1": "またはファイルをインポート",
    "00980f2deaad3a4c": "テーマの JSON",
-@@ -19883,7 +19659,6 @@
+@@ -19887,7 +19663,6 @@
    ],
    "203b0c7de6b8a59b": [["label"], " に切り替えますか？"],
    "b12bea69716ccd10": "ここではこのアプリの更新がオフになっているため、切り替えるには自分で再インストールしてください。",
@@ -59983,7 +59985,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "af1ffbe630449b72": [["label"], " に切り替え"],
    "3f2a49a89d19f97d": [
      {
-@@ -20148,7 +19923,6 @@
+@@ -20153,7 +19928,6 @@
    "d0e96f3fe761fab8": "カスタム API エンドポイント",
    "8666717172688da8": "プロバイダーのステータスを確認しています",
    "e855a298a345f695": "サーバーからインストールと認証の詳細が報告されるのを待っています。",
@@ -59991,7 +59993,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "0e32cc7d63961210": "見つかりません",
    "f07b905ec4f8c3cb": "PATH に CLI が見つかりません。",
    "08edaeb8f59af541": ["未認証 · ", ["method"]],
-@@ -20355,13 +20129,10 @@
+@@ -20360,13 +20134,10 @@
    "d503b7b5c884e329": "生成 スレッドタイトル プロンプト カスタム スタイル 命名 名前の変更 再生成 titles",
    "4a586e2689f2d497": "情報 更新を確認 アップデート ダウンロード インストール アップグレード リリース update",
    "44d8a71d6a8af6ff": "リリース チャンネル stable latest nightly プレリリース channel",
@@ -60005,7 +60007,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "0c46d104588a93ed": "テレメトリー 分析 使用状況データ トラッキング 法的事項 オプトアウト telemetry",
    "4a235d1b7925d25e": "OTel OTLP テレメトリー エクスポート エンドポイント ログ トレース メトリクス Grafana",
    "ed563ada609c0b4a": "ログ トレース プロセス リソース履歴 失敗 スパン CPU メモリ diagnostics",
-@@ -20510,7 +20281,6 @@
+@@ -20515,7 +20286,6 @@
    "5d79960ab601b701": "ショートカットを選択",
    "2fbd421139ce3c29": "戻る",
    "c4828c33d09ed09c": "進む",
@@ -60013,7 +60015,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -20527,7 +20297,6 @@
+@@ -20532,7 +20302,6 @@
    "559c03ba240f117f": "このコンピューターのサーバーはまだ接続されていません",
    "4f9941ad8ed5c541": "接続されたらもう一度お試しください。",
    "9a31dcf7a4717ebd": ["「", ["name"], "」を追加できませんでした"],
@@ -60021,7 +60023,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "975137f883225ea8": "プロジェクトとして追加できるのはフォルダーのみです",
    "b1334089f58d4000": "スレッドにファイルをドロップすると添付できます。",
    "ba96aa0a018ba351": "フォルダーをドロップしてプロジェクトを追加",
-@@ -20544,11 +20313,6 @@
+@@ -20549,11 +20318,6 @@
    "20de429f218cecde": [["name"], " が過負荷です"],
    "cc68f10e6c5a1150": "システムがメモリを解放する間、エージェントが待たされ続けるため、応答しなくなる可能性があります。最も大きいエージェントを停止すると、他のエージェントが楽になります。",
    "86bfd4007360f1b2": "ディスクがいっぱいになるとエージェントは失敗します。不要になったワークツリーを削除してください。",
@@ -60033,7 +60035,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "79c1175191d93fb9": "ほとんどの時間、処理が空き CPU を待っているため、エージェントとビルドの動作が遅くなっています。",
    "a6932d527b6e3772": "ほとんどの時間、処理がディスクの読み書きを待っているため、エージェントの動作が遅くなっています。",
    "3bcac46e6636e88c": [["count"], " コア"],
-@@ -21081,13 +20845,6 @@
+@@ -21086,13 +20850,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": [["minutes"], " 分経っても復帰しません"],
    "2d7f09fb99b5c4a9": "更新は適用されませんでした",
@@ -60047,7 +60049,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "9e415f0ae5ad30e1": "プロバイダーの更新が中断されました",
    "aed147971ae54e39": "コピーできませんでした",
    "6f1987ad33d55517": [["label"], " の彩度と明度"],
-@@ -21114,13 +20871,11 @@
+@@ -21119,13 +20876,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], "、ステップ ", ["number"], "、", ["summary"]],
    "714f828e9d55616b": [["step"], "、ステップ ", ["number"]],
    "8d802467f2a7f93b": "エージェントの使用状況を表示しますか？",
@@ -60061,7 +60063,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "dd05e52097323d6a": "セッション履歴を読み取ります。",
    "7c9ec5cf59c9dbda": "ペース超過: 期間の経過より速く消費しています",
    "5c8b7faca2aff2b3": "期間に対して適正なペース",
-@@ -22454,7 +22209,6 @@
+@@ -22459,7 +22214,6 @@
    "50423d47fe8e463f": "このコピーでは更新をインストールできません。AppImage を直接実行するか、Ubuntu または Debian で .deb パッケージをインストールしてください。",
    "c38ec1ad5100c82e": "手動更新が必要です",
    "bfd4ecb7c3b3287e": "ダウンロードページを開く",
@@ -60069,12 +60071,12 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
    "280f5129804c69ed": [["label"], "（任意）"],
    "025dcc42eb22e58a": "スレッドを最後のメッセージから開く",
    "3b2d9ef9d4799c03": "スレッドを開くとき",
-@@ -22579,5 +22333,265 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" (", { "i": 3, "v": "v" }, " 経由)"] }
--  ]
-+  ],
+@@ -22587,5 +22341,265 @@
+   ],
+   "1d39176684bf17b3": "スキルの指示を挿入できませんでした。読み取り可能な完全なローカルスキルファイルを選択してください。",
+   "215ec8bfe5df602c": "スキルの指示をまだこのメッセージに挿入しています。",
+-  "3f03e263cdc77407": "下書きに表示されたら、もう一度送信してください。"
++  "3f03e263cdc77407": "下書きに表示されたら、もう一度送信してください。",
 +  "90c955fe97fc870f": ["このマシンで G Code を手動で ", ["version"], " に更新してください。"],
 +  "beb80f02dc0a80b9": [
 +    "G Code は ",
@@ -60337,7 +60339,7 @@ index 0f9b1bd85546012a14b538ca70630a72c79401a3..b3760ed593606b82d930f0d5add19da1
 +  "6df104e7c86210ec": "G Code に設定した API キーを使って、Grok Build にアカウントの使用状況を問い合わせます。"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b13eb2924 100644
+index aeffa853151f35cb8ed9bcde54a0ffbfbc52fcd7..7dbc28c472b396c780c1821559398381f3165a01 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
 @@ -5866,13 +5866,6 @@
@@ -60946,7 +60948,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "d9b33fc9ec6e71e5": "테마 추가",
    "bd980445dcea2bc1": "또는 파일 가져오기",
    "00980f2deaad3a4c": "테마 JSON",
-@@ -19741,7 +19516,6 @@
+@@ -19745,7 +19520,6 @@
    ],
    "203b0c7de6b8a59b": [["label"], "(으)로 전환할까요?"],
    "b12bea69716ccd10": "여기에서는 이 앱의 업데이트가 꺼져 있으므로 전환하려면 직접 다시 설치하세요.",
@@ -60954,7 +60956,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "af1ffbe630449b72": [["label"], "(으)로 전환"],
    "3f2a49a89d19f97d": [
      {
-@@ -20000,7 +19774,6 @@
+@@ -20005,7 +19779,6 @@
    "d0e96f3fe761fab8": "사용자 지정 엔드포인트",
    "8666717172688da8": "제공자 상태 확인 중",
    "e855a298a345f695": "서버가 설치 및 인증 정보를 보고하기를 기다리는 중입니다.",
@@ -60962,7 +60964,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "0e32cc7d63961210": "찾을 수 없음",
    "f07b905ec4f8c3cb": "PATH에서 CLI를 찾을 수 없습니다.",
    "08edaeb8f59af541": ["인증되지 않음 · ", ["method"]],
-@@ -20207,13 +19980,10 @@
+@@ -20212,13 +19985,10 @@
    "d503b7b5c884e329": "생성된 스레드 제목 프롬프트 사용자 지정 스타일 이름 지정 이름 바꾸기 다시 생성",
    "4a586e2689f2d497": "정보 업데이트 확인 다운로드 설치 업그레이드 릴리스",
    "44d8a71d6a8af6ff": "릴리스 채널 안정 latest nightly 사전 릴리스",
@@ -60976,7 +60978,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "0c46d104588a93ed": "원격 분석 분석 사용 데이터 추적 법적 옵트아웃",
    "4a235d1b7925d25e": "OTel OTLP 원격 분석 내보내기 엔드포인트 로그 추적 메트릭 Grafana",
    "ed563ada609c0b4a": "로그 추적 프로세스 리소스 기록 실패 스팬 cpu 메모리",
-@@ -20348,7 +20118,6 @@
+@@ -20353,7 +20123,6 @@
    "5d79960ab601b701": "단축키 선택",
    "2fbd421139ce3c29": "뒤로",
    "c4828c33d09ed09c": "앞으로",
@@ -60984,7 +60986,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -20365,7 +20134,6 @@
+@@ -20370,7 +20139,6 @@
    "559c03ba240f117f": "이 컴퓨터의 서버가 아직 연결되지 않았습니다",
    "4f9941ad8ed5c541": "연결되면 다시 시도하세요.",
    "9a31dcf7a4717ebd": ["\"", ["name"], "\"을(를) 추가할 수 없습니다"],
@@ -60992,7 +60994,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "975137f883225ea8": "폴더만 프로젝트로 추가할 수 있습니다",
    "b1334089f58d4000": "파일을 첨부하려면 스레드에 끌어다 놓으세요.",
    "ba96aa0a018ba351": "프로젝트를 추가하려면 폴더를 끌어다 놓으세요",
-@@ -20382,11 +20150,6 @@
+@@ -20387,11 +20155,6 @@
    "20de429f218cecde": [["name"], " 과부하"],
    "cc68f10e6c5a1150": "시스템이 메모리를 확보하는 동안 에이전트가 계속 기다리므로 응답하지 않을 수 있습니다. 가장 큰 에이전트를 중지하면 나머지에 도움이 됩니다.",
    "86bfd4007360f1b2": "디스크가 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요.",
@@ -61004,7 +61006,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "79c1175191d93fb9": "작업이 대부분의 시간 동안 여유 CPU를 기다리고 있어 에이전트와 빌드가 느리게 실행됩니다.",
    "a6932d527b6e3772": "작업이 대부분의 시간 동안 디스크 읽기와 쓰기를 기다리고 있어 에이전트가 느리게 실행됩니다.",
    "3bcac46e6636e88c": [["count"], "코어"],
-@@ -20918,13 +20681,6 @@
+@@ -20923,13 +20686,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": [["minutes"], "분이 지나도 돌아오지 않음"],
    "2d7f09fb99b5c4a9": "업데이트가 적용되지 않았습니다",
@@ -61018,7 +61020,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "9e415f0ae5ad30e1": "제공자 업데이트가 중단되었습니다",
    "aed147971ae54e39": "복사하지 못했습니다",
    "6f1987ad33d55517": [["label"], " 채도 및 밝기"],
-@@ -20951,13 +20707,11 @@
+@@ -20956,13 +20712,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", ", ["number"], "단계, ", ["summary"]],
    "714f828e9d55616b": [["step"], ", ", ["number"], "단계"],
    "8d802467f2a7f93b": "에이전트 사용량을 표시할까요?",
@@ -61032,7 +61034,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "dd05e52097323d6a": "세션 기록을 읽습니다.",
    "7c9ec5cf59c9dbda": "속도 초과: 기간이 지나는 것보다 빠르게 사용 중",
    "5c8b7faca2aff2b3": "기간에 맞는 속도",
-@@ -22281,7 +22035,6 @@
+@@ -22286,7 +22040,6 @@
    "50423d47fe8e463f": "이 복사본은 업데이트를 설치할 수 없습니다. AppImage를 직접 실행하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요.",
    "c38ec1ad5100c82e": "수동 업데이트 필요",
    "bfd4ecb7c3b3287e": "다운로드 페이지 열기",
@@ -61040,12 +61042,12 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
    "280f5129804c69ed": [["label"], " (선택 사항)"],
    "025dcc42eb22e58a": "마지막 메시지에서 스레드 열기",
    "3b2d9ef9d4799c03": "스레드 열기",
-@@ -22398,5 +22151,265 @@
-   "08af79b31299d04c": [
-     { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, "을(를) 통한 "] },
-     { "i": 1, "v": "v" }
--  ]
-+  ],
+@@ -22406,5 +22159,265 @@
+   ],
+   "1d39176684bf17b3": "스킬 지침을 삽입하지 못했습니다. 완전하고 읽을 수 있는 로컬 스킬 파일을 선택하세요.",
+   "215ec8bfe5df602c": "스킬 지침을 아직 이 메시지에 삽입하는 중입니다.",
+-  "3f03e263cdc77407": "초안에 표시되면 다시 보내세요."
++  "3f03e263cdc77407": "초안에 표시되면 다시 보내세요.",
 +  "90c955fe97fc870f": ["이 컴퓨터에서 G Code를 ", ["version"], " 버전으로 수동 업데이트하세요."],
 +  "beb80f02dc0a80b9": [
 +    "G Code는 ",
@@ -61308,7 +61310,7 @@ index 7adbc4c65c85cb92b5f88fd650e1e80f91ad1a77..e8973b42b2bfc99ed9f0a6567bef822b
 +  "6df104e7c86210ec": "G Code에 입력한 API 키로 Grok Build에 계정 사용량을 조회합니다."
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d767da846a 100644
+index f8c7c5728cfb8957993653ed4b0722987cea0342..04d0acfdfa871bd5f070878b0f5c445c13562dc1 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
 @@ -7028,13 +7028,6 @@
@@ -61924,7 +61926,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "d9b33fc9ec6e71e5": "Dodaj motyw",
    "bd980445dcea2bc1": "albo zaimportuj plik",
    "00980f2deaad3a4c": "JSON motywu",
-@@ -22321,7 +22089,6 @@
+@@ -22325,7 +22093,6 @@
    ],
    "203b0c7de6b8a59b": ["Przełączyć na ", ["label"], "?"],
    "b12bea69716ccd10": "Aktualizacje tej aplikacji są tu wyłączone, więc przeinstaluj ją sam, aby przełączyć.",
@@ -61932,7 +61934,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "af1ffbe630449b72": ["Przełącz na ", ["label"]],
    "3f2a49a89d19f97d": [
      "Przełącz na ",
-@@ -22595,7 +22362,6 @@
+@@ -22600,7 +22367,6 @@
    "d0e96f3fe761fab8": "Niestandardowy punkt końcowy API",
    "8666717172688da8": "Sprawdzanie statusu dostawcy",
    "e855a298a345f695": "Oczekiwanie, aż serwer zgłosi szczegóły instalacji i uwierzytelnienia.",
@@ -61940,7 +61942,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "0e32cc7d63961210": "Nie znaleziono",
    "f07b905ec4f8c3cb": "Nie wykryto CLI w PATH.",
    "08edaeb8f59af541": ["Brak uwierzytelnienia · ", ["method"]],
-@@ -22802,13 +22568,10 @@
+@@ -22807,13 +22573,10 @@
    "d503b7b5c884e329": "generowane tytuły wątków prompt własny styl nazewnictwo zmień nazwę wygeneruj ponownie",
    "4a586e2689f2d497": "o programie sprawdź aktualizacje pobierz zainstaluj uaktualnij wydanie",
    "44d8a71d6a8af6ff": "kanał wydań stable najnowszy nightly przedpremierowy",
@@ -61954,7 +61956,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "0c46d104588a93ed": "telemetria analityka dane użycia śledzenie kwestie prawne rezygnacja",
    "4a235d1b7925d25e": "OTel OTLP telemetria eksport punkty końcowe logi trace'y metryki Grafana",
    "ed563ada609c0b4a": "logi trace'y procesy historia zasobów awarie spany cpu pamięć",
-@@ -22974,7 +22737,6 @@
+@@ -22979,7 +22742,6 @@
    "5d79960ab601b701": "Wybierz skrót",
    "2fbd421139ce3c29": "Wstecz",
    "c4828c33d09ed09c": "Do przodu",
@@ -61962,7 +61964,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -22994,7 +22756,6 @@
+@@ -22999,7 +22761,6 @@
    "559c03ba240f117f": "Serwer tego komputera nie jest jeszcze połączony",
    "4f9941ad8ed5c541": "Spróbuj ponownie, kiedy się połączy.",
    "9a31dcf7a4717ebd": ["Nie udało się dodać „", ["name"], "”"],
@@ -61970,7 +61972,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "975137f883225ea8": "Tylko foldery można dodawać jako projekty",
    "b1334089f58d4000": "Upuść pliki na wątek, aby je załączyć.",
    "ba96aa0a018ba351": "Upuść foldery, aby dodać projekty",
-@@ -23053,11 +22814,6 @@
+@@ -23058,11 +22819,6 @@
    "20de429f218cecde": [["name"], " jest przeciążona"],
    "cc68f10e6c5a1150": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
    "86bfd4007360f1b2": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
@@ -61982,7 +61984,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "79c1175191d93fb9": "Praca przez większość czasu czeka na wolny procesor, więc agenci i kompilacje działają wolno.",
    "a6932d527b6e3772": "Praca przez większość czasu czeka na odczyty i zapisy dysku, więc agenci działają wolno.",
    "3bcac46e6636e88c": [
-@@ -23703,13 +23459,6 @@
+@@ -23708,13 +23464,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": ["Nie wróciła po ", ["minutes"], " minutach"],
    "2d7f09fb99b5c4a9": "Aktualizacja nie została zastosowana",
@@ -61996,7 +61998,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
    "aed147971ae54e39": "Nie udało się skopiować",
    "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
-@@ -23736,13 +23485,11 @@
+@@ -23741,13 +23490,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", krok ", ["number"], ", ", ["summary"]],
    "714f828e9d55616b": [["step"], ", krok ", ["number"]],
    "8d802467f2a7f93b": "Pokazać użycie agentów?",
@@ -62010,7 +62012,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "dd05e52097323d6a": "Odczytuje historię sesji.",
    "7c9ec5cf59c9dbda": "Przed tempem: zużywanie szybciej niż mija okno",
    "5c8b7faca2aff2b3": "W tempie okna",
-@@ -25170,11 +24917,6 @@
+@@ -25175,11 +24922,6 @@
    "50423d47fe8e463f": "Ta kopia nie może instalować aktualizacji. Uruchom plik AppImage bezpośrednio lub zainstaluj pakiet .deb w Ubuntu lub Debianie.",
    "c38ec1ad5100c82e": "Wymagana ręczna aktualizacja",
    "bfd4ecb7c3b3287e": "Otwórz stronę pobierania",
@@ -62022,12 +62024,12 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
    "280f5129804c69ed": [["label"], " (opcjonalnie)"],
    "025dcc42eb22e58a": "Otwieraj wątki od ostatniej wiadomości",
    "3b2d9ef9d4799c03": "Otwieranie wątków",
-@@ -25353,5 +25095,265 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" przez ", { "i": 3, "v": "v" }] }
--  ]
-+  ],
+@@ -25361,5 +25103,265 @@
+   ],
+   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
+   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
+-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
++  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
 +  "90c955fe97fc870f": ["Zaktualizuj ręcznie G Code do wersji ", ["version"], " na tym komputerze."],
 +  "beb80f02dc0a80b9": [
 +    "G Code nie może automatycznie zainstalować klienta relay na ",
@@ -62290,7 +62292,7 @@ index 66b62d5736239b5c9e6f3b06fd8e9205b4e2316c..7e4086a0a583a4e29a8df1ca035a57d7
 +  "6df104e7c86210ec": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w G Code."
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce15942c027f69 100644
+index 5c47ada91f9d7b367c5a38a5e434d3c00dc0f2ed..3abe6511013c473a7aefa571b0ea23c92df97780 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
 @@ -6308,13 +6308,6 @@
@@ -62910,7 +62912,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "d9b33fc9ec6e71e5": "Adicionar um tema",
    "bd980445dcea2bc1": "ou importe um arquivo",
    "00980f2deaad3a4c": "JSON do tema",
-@@ -20805,7 +20569,6 @@
+@@ -20809,7 +20573,6 @@
    ],
    "203b0c7de6b8a59b": ["Mudar para ", ["label"], "?"],
    "b12bea69716ccd10": "As atualizações deste app estão desativadas aqui, então reinstale-o você mesmo para mudar.",
@@ -62918,7 +62920,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "af1ffbe630449b72": ["Mudar para ", ["label"]],
    "3f2a49a89d19f97d": [
      "Mudar para ",
-@@ -21073,7 +20836,6 @@
+@@ -21078,7 +20841,6 @@
    "d0e96f3fe761fab8": "Endpoint de API personalizado",
    "8666717172688da8": "Verificando o status do provedor",
    "e855a298a345f695": "Aguardando o servidor informar os detalhes de instalação e autenticação.",
@@ -62926,7 +62928,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "0e32cc7d63961210": "Não encontrado",
    "f07b905ec4f8c3cb": "CLI não detectado no PATH.",
    "08edaeb8f59af541": ["Não autenticado · ", ["method"]],
-@@ -21280,13 +21042,10 @@
+@@ -21285,13 +21047,10 @@
    "d503b7b5c884e329": "títulos gerados de threads prompt estilo personalizado nomenclatura renomear gerar novamente",
    "4a586e2689f2d497": "sobre verificar atualizações baixar instalar atualizar versão",
    "44d8a71d6a8af6ff": "canal de versões estável latest nightly pré-lançamento",
@@ -62940,7 +62942,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "0c46d104588a93ed": "telemetria analytics dados de uso rastreamento legal desativar",
    "4a235d1b7925d25e": "OTel OTLP telemetria exportar endpoints logs traces métricas Grafana",
    "ed563ada609c0b4a": "logs traces processos histórico de recursos falhas spans cpu memória",
-@@ -21432,7 +21191,6 @@
+@@ -21437,7 +21196,6 @@
    "5d79960ab601b701": "Escolher atalho",
    "2fbd421139ce3c29": "Voltar",
    "c4828c33d09ed09c": "Avançar",
@@ -62948,7 +62950,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -21450,7 +21208,6 @@
+@@ -21455,7 +21213,6 @@
    "559c03ba240f117f": "O servidor deste computador ainda não está conectado",
    "4f9941ad8ed5c541": "Tente novamente quando ele se conectar.",
    "9a31dcf7a4717ebd": ["Não foi possível adicionar \"", ["name"], "\""],
@@ -62956,7 +62958,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "975137f883225ea8": "Só pastas podem ser adicionadas como projetos",
    "b1334089f58d4000": "Solte arquivos em uma thread para anexá-los.",
    "ba96aa0a018ba351": "Solte pastas para adicionar projetos",
-@@ -21467,11 +21224,6 @@
+@@ -21472,11 +21229,6 @@
    "20de429f218cecde": [["name"], " está sobrecarregado"],
    "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
    "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
@@ -62968,7 +62970,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
    "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
    "3bcac46e6636e88c": [
-@@ -22042,13 +21794,6 @@
+@@ -22047,13 +21799,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": ["Não voltou após ", ["minutes"], " minutos"],
    "2d7f09fb99b5c4a9": "A atualização não foi aplicada",
@@ -62982,7 +62984,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "9e415f0ae5ad30e1": "Atualização do provedor interrompida",
    "aed147971ae54e39": "Falha ao copiar",
    "6f1987ad33d55517": ["Saturação e brilho de ", ["label"]],
-@@ -22075,13 +21820,11 @@
+@@ -22080,13 +21825,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", etapa ", ["number"], ", ", ["summary"]],
    "714f828e9d55616b": [["step"], ", etapa ", ["number"]],
    "8d802467f2a7f93b": "Mostrar o uso dos agentes?",
@@ -62996,7 +62998,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "dd05e52097323d6a": "Lê o histórico de sessões.",
    "7c9ec5cf59c9dbda": "Acima do ritmo: consumindo mais rápido do que a janela passa",
    "5c8b7faca2aff2b3": "No ritmo da janela",
-@@ -23498,11 +23241,6 @@
+@@ -23503,11 +23246,6 @@
    "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
    "c38ec1ad5100c82e": "Atualização manual necessária",
    "bfd4ecb7c3b3287e": "Abrir página de downloads",
@@ -63008,12 +63010,12 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
    "280f5129804c69ed": [["label"], " (opcional)"],
    "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
    "3b2d9ef9d4799c03": "Abrir conversas",
-@@ -23661,5 +23399,274 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
--  ]
-+  ],
+@@ -23669,5 +23407,274 @@
+   ],
+   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
+   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
+-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
++  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
 +  "90c955fe97fc870f": [
 +    "Atualize o G Code manualmente para a versão ",
 +    ["version"],
@@ -63285,7 +63287,7 @@ index 2626c558615db98b0fb5ea095ae7aa39bebee548..73589374983fe9e10d20592f90ce1594
 +  "6df104e7c86210ec": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao G Code."
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c6a99fb8b 100644
+index 267f867787f4b40692fa3166adbe461f05a20f1e..642ef196cec68f32c7c28ec87841980868b6045d 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
 @@ -6967,13 +6967,6 @@
@@ -63904,7 +63906,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "d9b33fc9ec6e71e5": "Добавить тему",
    "bd980445dcea2bc1": "или импортируйте файл",
    "00980f2deaad3a4c": "JSON темы",
-@@ -22148,7 +21913,6 @@
+@@ -22152,7 +21917,6 @@
    ],
    "203b0c7de6b8a59b": ["Переключиться на ", ["label"], "?"],
    "b12bea69716ccd10": "Обновления этого приложения здесь отключены, поэтому для переключения переустановите его самостоятельно.",
@@ -63912,7 +63914,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "af1ffbe630449b72": ["Переключиться на ", ["label"]],
    "3f2a49a89d19f97d": [
      "Переключиться на ",
-@@ -22416,7 +22180,6 @@
+@@ -22421,7 +22185,6 @@
    "d0e96f3fe761fab8": "Свой эндпоинт API",
    "8666717172688da8": "Проверка статуса провайдера",
    "e855a298a345f695": "Ожидание сведений об установке и аутентификации от сервера.",
@@ -63920,7 +63922,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "0e32cc7d63961210": "Не найден",
    "f07b905ec4f8c3cb": "CLI не найден в PATH.",
    "08edaeb8f59af541": ["Не аутентифицирован · ", ["method"]],
-@@ -22623,13 +22386,10 @@
+@@ -22628,13 +22391,10 @@
    "d503b7b5c884e329": "генерируемые заголовки тредов промпт свой стиль именование переименовать сгенерировать заново",
    "4a586e2689f2d497": "о приложении проверить обновления скачать установить обновить релиз",
    "44d8a71d6a8af6ff": "канал выпусков стабильный latest nightly предварительный",
@@ -63934,7 +63936,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "0c46d104588a93ed": "телеметрия аналитика данные об использовании отслеживание юридическое отказ",
    "4a235d1b7925d25e": "OTel OTLP телеметрия экспорт конечные точки логи трассировки метрики Grafana",
    "ed563ada609c0b4a": "логи трассировки процессы история ресурсов сбои спаны cpu память",
-@@ -22791,7 +22551,6 @@
+@@ -22796,7 +22556,6 @@
    "5d79960ab601b701": "Выбрать сочетание",
    "2fbd421139ce3c29": "Назад",
    "c4828c33d09ed09c": "Вперёд",
@@ -63942,7 +63944,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -22811,7 +22570,6 @@
+@@ -22816,7 +22575,6 @@
    "559c03ba240f117f": "Сервер этого компьютера ещё не подключён",
    "4f9941ad8ed5c541": "Попробуйте снова после подключения.",
    "9a31dcf7a4717ebd": ["Не удалось добавить «", ["name"], "»"],
@@ -63950,7 +63952,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "975137f883225ea8": "Проектами могут быть только папки",
    "b1334089f58d4000": "Перетащите файлы на тред, чтобы прикрепить их.",
    "ba96aa0a018ba351": "Перетащите папки, чтобы добавить проекты",
-@@ -22868,11 +22626,6 @@
+@@ -22873,11 +22631,6 @@
    "20de429f218cecde": [["name"], " перегружен"],
    "cc68f10e6c5a1150": "Агенты постоянно ждут, пока система освобождает память, и могут перестать отвечать. Остановка самого крупного агента поможет остальным.",
    "86bfd4007360f1b2": "Когда диск заполнится, агенты начнут завершаться с ошибкой. Удалите ненужные рабочие деревья.",
@@ -63962,7 +63964,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "79c1175191d93fb9": "Большую часть времени работа ждёт свободного процессора, поэтому агенты и сборки работают медленно.",
    "a6932d527b6e3772": "Большую часть времени работа ждёт чтения и записи на диск, поэтому агенты работают медленно.",
    "3bcac46e6636e88c": [
-@@ -23520,13 +23273,6 @@
+@@ -23525,13 +23278,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": ["Не вернулся через ", ["minutes"], " мин"],
    "2d7f09fb99b5c4a9": "Обновление не применилось",
@@ -63976,7 +63978,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "9e415f0ae5ad30e1": "Обновление провайдера прервано",
    "aed147971ae54e39": "Не удалось скопировать",
    "6f1987ad33d55517": ["Насыщенность и яркость ", ["label"]],
-@@ -23553,13 +23299,11 @@
+@@ -23558,13 +23304,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", шаг ", ["number"], ", ", ["summary"]],
    "714f828e9d55616b": [["step"], ", шаг ", ["number"]],
    "8d802467f2a7f93b": "Показывать использование агентов?",
@@ -63990,7 +63992,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "dd05e52097323d6a": "Читает историю сеансов.",
    "7c9ec5cf59c9dbda": "Опережение: расход быстрее, чем идёт окно",
    "5c8b7faca2aff2b3": "В темпе окна",
-@@ -25014,7 +24758,6 @@
+@@ -25019,7 +24763,6 @@
    "50423d47fe8e463f": "Эта копия не может устанавливать обновления. Запускайте AppImage напрямую или установите пакет .deb в Ubuntu или Debian.",
    "c38ec1ad5100c82e": "Требуется обновление вручную",
    "bfd4ecb7c3b3287e": "Открыть страницу загрузки",
@@ -63998,12 +64000,12 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
    "280f5129804c69ed": [["label"], " (необязательно)"],
    "025dcc42eb22e58a": "Открывать треды с последнего сообщения",
    "3b2d9ef9d4799c03": "Открытие тредов",
-@@ -25193,5 +24936,269 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" через ", { "i": 3, "v": "v" }] }
--  ]
-+  ],
+@@ -25201,5 +24944,269 @@
+   ],
+   "1d39176684bf17b3": "Не удалось вставить инструкции навыка. Выберите полный локальный файл навыка, доступный для чтения.",
+   "215ec8bfe5df602c": "Инструкции навыка ещё вставляются в сообщение.",
+-  "3f03e263cdc77407": "Отправьте снова, когда они появятся в черновике."
++  "3f03e263cdc77407": "Отправьте снова, когда они появятся в черновике.",
 +  "90c955fe97fc870f": ["Обновите G Code до версии ", ["version"], " на этом компьютере вручную."],
 +  "beb80f02dc0a80b9": [
 +    "G Code не может автоматически установить клиент relay на ",
@@ -64270,7 +64272,7 @@ index 605b9cf7575b9b2217db252d1388cd864120bd8b..657ec1f327a7dfee577c27af514ae47c
 +  "6df104e7c86210ec": "Запрашивает у Grok Build использование вашего аккаунта с API-ключом, который вы указали в G Code."
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a398759c5ca9f 100644
+index 4cb88aa4d5c18b8926ffe282abd5cf4cffc55cf1..4aac5685084f8fe136e16714bf0aa086469332c3 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
 @@ -6261,13 +6261,6 @@
@@ -64881,7 +64883,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "d9b33fc9ec6e71e5": "Lägg till ett tema",
    "bd980445dcea2bc1": "eller importera en fil",
    "00980f2deaad3a4c": "Tema-JSON",
-@@ -20680,7 +20453,6 @@
+@@ -20684,7 +20457,6 @@
    ],
    "203b0c7de6b8a59b": ["Byta till ", ["label"], "?"],
    "b12bea69716ccd10": "Appens uppdateringar är avstängda här, så installera om den själv för att byta.",
@@ -64889,7 +64891,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "af1ffbe630449b72": ["Byt till ", ["label"]],
    "3f2a49a89d19f97d": [
      "Byt till ",
-@@ -20939,7 +20711,6 @@
+@@ -20944,7 +20716,6 @@
    "d0e96f3fe761fab8": "Anpassad API-slutpunkt",
    "8666717172688da8": "Kontrollerar leverantörsstatus",
    "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",
@@ -64897,7 +64899,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "0e32cc7d63961210": "Hittades inte",
    "f07b905ec4f8c3cb": "CLI:t hittades inte i PATH.",
    "08edaeb8f59af541": ["Inte autentiserad · ", ["method"]],
-@@ -21146,13 +20917,10 @@
+@@ -21151,13 +20922,10 @@
    "d503b7b5c884e329": "genererade trådtitlar prompt anpassad stil namngivning byt namn generera om",
    "4a586e2689f2d497": "om sök efter uppdateringar ladda ner installera uppgradera version",
    "44d8a71d6a8af6ff": "versionskanal stabil latest nightly förhandsversion",
@@ -64911,7 +64913,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "0c46d104588a93ed": "telemetri analys användningsdata spårning juridiskt avböj",
    "4a235d1b7925d25e": "OTel OTLP telemetri export slutpunkter loggar spår mätvärden Grafana",
    "ed563ada609c0b4a": "loggar spår processer resurshistorik fel spans cpu minne",
-@@ -21300,7 +21068,6 @@
+@@ -21305,7 +21073,6 @@
    "5d79960ab601b701": "Välj kortkommando",
    "2fbd421139ce3c29": "Gå tillbaka",
    "c4828c33d09ed09c": "Gå framåt",
@@ -64919,7 +64921,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -21318,7 +21085,6 @@
+@@ -21323,7 +21090,6 @@
    "559c03ba240f117f": "Datorns server är inte ansluten än",
    "4f9941ad8ed5c541": "Försök igen när den har anslutit.",
    "9a31dcf7a4717ebd": ["Kunde inte lägga till ”", ["name"], "”"],
@@ -64927,7 +64929,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "975137f883225ea8": "Endast mappar kan läggas till som projekt",
    "b1334089f58d4000": "Släpp filer på en tråd för att bifoga dem.",
    "ba96aa0a018ba351": "Släpp mappar för att lägga till projekt",
-@@ -21335,10 +21101,6 @@
+@@ -21340,10 +21106,6 @@
    "20de429f218cecde": [["name"], " är överbelastad"],
    "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
    "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
@@ -64938,7 +64940,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
    "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
    "3bcac46e6636e88c": [
-@@ -21902,13 +21664,6 @@
+@@ -21907,13 +21669,6 @@
    "ef55990f7990c126": [["machine"], ": ", ["failure"]],
    "a7be9c004ebea0fa": ["Inte tillbaka efter ", ["minutes"], " minuter"],
    "2d7f09fb99b5c4a9": "Uppdateringen tillämpades inte",
@@ -64952,7 +64954,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "9e415f0ae5ad30e1": "Leverantörsuppdateringen avbröts",
    "aed147971ae54e39": "Kunde inte kopiera",
    "6f1987ad33d55517": ["Mättnad och ljusstyrka för ", ["label"]],
-@@ -21935,13 +21690,11 @@
+@@ -21940,13 +21695,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], ", steg ", ["number"], ", ", ["summary"]],
    "714f828e9d55616b": [["step"], ", steg ", ["number"]],
    "8d802467f2a7f93b": "Visa agenternas användning?",
@@ -64966,7 +64968,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "dd05e52097323d6a": "Läser sessionshistoriken.",
    "7c9ec5cf59c9dbda": "Före takten: förbrukar snabbare än fönstret löper",
    "5c8b7faca2aff2b3": "I takt med fönstret",
-@@ -23330,7 +23083,6 @@
+@@ -23335,7 +23088,6 @@
    "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
    "c38ec1ad5100c82e": "Manuell uppdatering krävs",
    "bfd4ecb7c3b3287e": "Öppna nedladdningssidan",
@@ -64974,12 +64976,12 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
    "280f5129804c69ed": [["label"], " (valfritt)"],
    "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
    "3b2d9ef9d4799c03": "Öppna trådar",
-@@ -23489,5 +23241,260 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
--  ]
-+  ],
+@@ -23497,5 +23249,260 @@
+   ],
+   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
+   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
+-  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
++  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
 +  "90c955fe97fc870f": ["Uppdatera G Code till ", ["version"], " manuellt på den här datorn."],
 +  "beb80f02dc0a80b9": [
 +    "G Code kan inte installera reläklienten automatiskt på ",
@@ -65237,7 +65239,7 @@ index a11121c89abb383add68b5f63659c38a54d14880..b20bcbfcaae4acbb190cd58a392a3987
 +  "6df104e7c86210ec": "Frågar Grok Build om kontots användning med API-nyckeln du gav G Code."
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47fced413a 100644
+index e53ac53f5c209cbc577270c55839c6337ffc12ac..7fdb6938cf87a8c8ae2c68729edf6578f6d11683 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
 @@ -5707,7 +5707,6 @@
@@ -65842,7 +65844,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "d9b33fc9ec6e71e5": "添加主题",
    "bd980445dcea2bc1": "或导入文件",
    "00980f2deaad3a4c": "主题 JSON",
-@@ -19412,7 +19191,6 @@
+@@ -19416,7 +19195,6 @@
    ],
    "203b0c7de6b8a59b": ["切换到 ", ["label"], "？"],
    "b12bea69716ccd10": "此应用已停用更新，请手动重新安装以切换通道。",
@@ -65850,7 +65852,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "af1ffbe630449b72": ["切换到 ", ["label"]],
    "3f2a49a89d19f97d": [
      "切换到 ",
-@@ -19660,7 +19438,6 @@
+@@ -19665,7 +19443,6 @@
    "d0e96f3fe761fab8": "自定义 API 端点",
    "8666717172688da8": "正在检查提供方状态",
    "e855a298a345f695": "正在等待服务器返回安装和认证信息。",
@@ -65858,7 +65860,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "0e32cc7d63961210": "未找到",
    "f07b905ec4f8c3cb": "未在 PATH 中找到 CLI。",
    "08edaeb8f59af541": ["未认证 · ", ["method"]],
-@@ -19867,13 +19644,10 @@
+@@ -19872,13 +19649,10 @@
    "d503b7b5c884e329": "生成 会话标题 提示词 自定义 风格 命名 重命名 重新生成",
    "4a586e2689f2d497": "关于 检查更新 下载 安装 升级 发布",
    "44d8a71d6a8af6ff": "发布渠道 稳定版 latest nightly 预发布",
@@ -65872,7 +65874,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "0c46d104588a93ed": "遥测 分析 用量数据 跟踪 法律 退出",
    "4a235d1b7925d25e": "OTel OTLP 遥测 导出 端点 日志 追踪 指标 Grafana",
    "ed563ada609c0b4a": "日志 追踪 进程 资源历史 失败 span cpu 内存",
-@@ -19998,7 +19772,6 @@
+@@ -20003,7 +19777,6 @@
    "5d79960ab601b701": "选择快捷键",
    "2fbd421139ce3c29": "后退",
    "c4828c33d09ed09c": "前进",
@@ -65880,7 +65882,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "aba2fe3ecdb4e1ed": [
      [
        "count",
-@@ -20015,7 +19788,6 @@
+@@ -20020,7 +19793,6 @@
    "559c03ba240f117f": "尚未连接本机的服务器",
    "4f9941ad8ed5c541": "请在连接后重试。",
    "9a31dcf7a4717ebd": ["无法添加“", ["name"], "”"],
@@ -65888,7 +65890,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "975137f883225ea8": "只能将文件夹添加为项目",
    "b1334089f58d4000": "将文件拖入会话即可添加附件。",
    "ba96aa0a018ba351": "拖入文件夹以添加项目",
-@@ -20032,11 +19804,6 @@
+@@ -20037,11 +19809,6 @@
    "20de429f218cecde": [["name"], " 负载过高"],
    "cc68f10e6c5a1150": "系统释放内存时智能体会反复等待，因此可能停止响应。停止占用最多的智能体可以帮助其余智能体。",
    "86bfd4007360f1b2": "磁盘满后智能体会失败。请删除不再需要的工作树。",
@@ -65900,7 +65902,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "79c1175191d93fb9": "大部分时间工作都在等待空闲的 CPU，因此智能体和构建运行缓慢。",
    "a6932d527b6e3772": "大部分时间工作都在等待磁盘读写，因此智能体运行缓慢。",
    "3bcac46e6636e88c": [["count"], " 个核心"],
-@@ -20550,13 +20317,6 @@
+@@ -20555,13 +20322,6 @@
    "ef55990f7990c126": [["machine"], "：", ["failure"]],
    "a7be9c004ebea0fa": [["minutes"], " 分钟后仍未恢复"],
    "2d7f09fb99b5c4a9": "更新未生效",
@@ -65914,7 +65916,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "9e415f0ae5ad30e1": "提供方更新已中断",
    "aed147971ae54e39": "复制失败",
    "6f1987ad33d55517": [["label"], " 饱和度与亮度"],
-@@ -20583,13 +20343,11 @@
+@@ -20588,13 +20348,11 @@
    "e7bc1ae8c3cc7ad1": [["step"], "，第 ", ["number"], " 步，", ["summary"]],
    "714f828e9d55616b": [["step"], "，第 ", ["number"], " 步"],
    "8d802467f2a7f93b": "显示智能体用量吗？",
@@ -65928,7 +65930,7 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "dd05e52097323d6a": "读取其会话历史。",
    "7c9ec5cf59c9dbda": "消耗偏快：用量消耗进度超过本周期的时间进度",
    "5c8b7faca2aff2b3": "与时间进度一致",
-@@ -21904,7 +21662,6 @@
+@@ -21909,7 +21667,6 @@
    "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
    "c38ec1ad5100c82e": "需要手动更新",
    "bfd4ecb7c3b3287e": "打开下载页面",
@@ -65936,12 +65938,12 @@ index f8b69c2efde3dfca5ddbe8054f8f8b9004e61974..83e9e279e35583954248c9f4408cfd47
    "280f5129804c69ed": [["label"], "（可选）"],
    "025dcc42eb22e58a": "在你的最后一条消息处打开线程",
    "3b2d9ef9d4799c03": "打开线程",
-@@ -22021,5 +21778,249 @@
-   "08af79b31299d04c": [
-     { "i": 1, "v": "v" },
-     { "t": "span", "i": 2, "c": ["（经由 ", { "i": 3, "v": "v" }, "）"] }
--  ]
-+  ],
+@@ -22029,5 +21786,249 @@
+   ],
+   "1d39176684bf17b3": "无法插入技能说明。请选择完整且可读的本地技能文件。",
+   "215ec8bfe5df602c": "仍在把技能说明插入这条消息。",
+-  "3f03e263cdc77407": "说明出现在草稿中后请再次发送。"
++  "3f03e263cdc77407": "说明出现在草稿中后请再次发送。",
 +  "90c955fe97fc870f": ["请在这台设备上手动将 G Code 更新到 ", ["version"], " 版本。"],
 +  "beb80f02dc0a80b9": ["G Code 无法在 ", ["platform"], "-", ["arch"], " 上自动安装中继客户端。"],
 +  "e597349188d11104": "请更新此环境的 G Code 服务器后再使用侧聊。",
@@ -514056,7 +514058,7 @@ index a0587b636303e9b77c16aa69fab14d1c0a1ab21a..ffd2e3a755a5c5f148b8fec3502fbab3
          const stageAppDir = path.join(root, "app");
          const archivePath = path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE.from);
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07e053be13 100644
+index cc006145818954a5c3b749f073f4c8fbb5620ab9..a05cd29694583545adce6eec49f66b8dc6d803f1 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -64,7 +64,7 @@ import { Command, Flag } from "effect/cli";
@@ -514088,7 +514090,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
      electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
      // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
      // binary as Node, and that mode still accepts inspector flags.
-@@ -2995,23 +2993,23 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -2995,25 +2993,25 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
          // macOS 26 offers Messages/Mail codes in every text field unless opted out.
          NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
          NSLocalNetworkUsageDescription:
@@ -514104,8 +514106,10 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
 -          "Commands you run in T3 Code may need to add events to your calendars.",
 +          "Commands you run in G Code may need to add events to your calendars.",
          NSScreenCaptureUsageDescription:
--          "T3 Code captures the active window when you use the window capture shortcut.",
-+          "G Code captures the active window when you use the window capture shortcut.",
+-          "T3 Code uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
++          "G Code uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
+         NSAudioCaptureUsageDescription:
+           "The chat minimap reacts to system audio, including calls and alerts. Audio stays on this Mac and is never saved.",
          NSCameraUsageDescription:
 -          "T3 Code lets commands run by terminals and coding agents use the camera.",
 +          "G Code lets commands run by terminals and coding agents use the camera.",
@@ -514121,7 +514125,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
          // macOS lists an app under Default web browser only when it opens web
          // pages as documents as well as http and https links (see protocols).
          CFBundleDocumentTypes: [
-@@ -3025,7 +3023,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -3027,7 +3025,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
        },
        protocols: [
          {
@@ -514130,7 +514134,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
            schemes: ["t3code", "t3code-dev"],
          },
          {
-@@ -3071,21 +3069,21 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -3073,21 +3071,21 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
      buildConfig.afterPack = path.join(repoRoot, "scripts/linux-after-pack.ts");
      buildConfig.linux = {
        target: target === "AppImage" ? [target, "deb"] : [target],
@@ -514156,7 +514160,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
          },
        },
      };
-@@ -3093,14 +3091,14 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -3095,14 +3093,14 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
      if (buildConfig.publish) {
        buildConfig.appImage = {
          artifactName:
@@ -514174,7 +514178,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
        ],
        // Debian 13 and Ubuntu 24.04 use 64-bit-time names; retain old-name fallbacks.
        depends: [
-@@ -3200,7 +3198,7 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
+@@ -3202,7 +3200,7 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
  
  // Match cliArchiveStem without its circular import. WSL uses the Windows host's architecture.
  export const wslRuntimeArchiveStem = (version: string, arch: typeof BuildArch.Type): string =>
@@ -514183,7 +514187,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
  
  export const parseWslRuntimeArchiveMembers = (listing: string): ReadonlyArray<string> =>
    listing
-@@ -3664,7 +3662,7 @@ export const validateWindowsPackagedPayload = Effect.fn(
+@@ -3666,7 +3664,7 @@ export const validateWindowsPackagedPayload = Effect.fn(
          ),
        );
      }
@@ -514192,7 +514196,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
      const missingMembers = requiredMembers.filter((member) => !members.includes(member));
      const ptyCandidates = [
        `${stem}/node_modules/node-pty/build/Release/pty.node`,
-@@ -4192,7 +4190,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -4194,7 +4192,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
        ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
        : undefined;
    const stagePackageJson: StagePackageJson = {
@@ -514201,7 +514205,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
      version: appVersion,
      buildVersion: appVersion,
      t3codeCommitHash: commitHash,
-@@ -4201,10 +4199,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -4203,10 +4201,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
      private: true,
      packageManager: rootPackageJson.packageManager,
      description:
@@ -514215,7 +514219,7 @@ index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..305b32d815a47b3892395161c7708e07
      main: "apps/desktop/dist-electron/boot.cjs",
      build: yield* createBuildConfig(
        options.platform,
-@@ -4520,12 +4518,12 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
+@@ -4522,12 +4520,12 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
    ),
    wslRuntime: Flag.String("wsl-runtime").pipe(
      Flag.withDescription(

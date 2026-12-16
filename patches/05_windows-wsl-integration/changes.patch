@@ -3012,10 +3012,10 @@ index 53a7cc1ac5feaeccd5fe3778ed0b09053d29835a..3d84ef007bab9bc2ae247e2f2341f35b
    };
    const workspaceIcon = (
 diff --git a/apps/web/src/components/ChatMarkdown.tsx b/apps/web/src/components/ChatMarkdown.tsx
-index d7b5814156fd1f0227722b5a4e8b1bf942f38694..1161033446f9d40db1485b392364de29e12bc891 100644
+index 9d2227897dd5cafd0d4743310a0b18e61d4d938a..87e351c687339a78690dbfb9403a37b9c02cb21a 100644
 --- a/apps/web/src/components/ChatMarkdown.tsx
 +++ b/apps/web/src/components/ChatMarkdown.tsx
-@@ -810,7 +810,7 @@ function useChatMarkdownState(
+@@ -809,7 +809,7 @@ function useChatMarkdownState(
          ? issueTrackerEnvironment.connections({ environmentId, input: {} })
          : null,
      ).data ?? undefined;
@@ -3025,7 +3025,7 @@ index d7b5814156fd1f0227722b5a4e8b1bf942f38694..1161033446f9d40db1485b392364de29
    const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
    const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 97f51af938091de615d996870fee69f812a46790..d9d854b2f653ec4b5785c96df0447af70df81fb2 100644
+index 29d252916cb39cd32c755745c6a27fddb28790c5..8b8715ce01bfe549a211679d6983a8630e4464ef 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -323,7 +323,6 @@ import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
@@ -3384,7 +3384,7 @@ index 7f8d4472be510a3ab7fc2609ae1cbc4b042dd04d..c1250751fd21bb44a2fee704d5eaf22a
        mode="none"
        items={resultRows.itemValues}
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 06ea8a4b1eaeab8ee68271553ee148b79103cceb..56bf24662bbd6f90447e3b8b34a3cc62098d5abe 100644
+index bfbc505e0914f106a5206fb2c25310574faa9fd0..6887741fa6b733412756d9174f7f4fc540d76709 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -1,3 +1,5 @@
@@ -3418,7 +3418,7 @@ index 06ea8a4b1eaeab8ee68271553ee148b79103cceb..56bf24662bbd6f90447e3b8b34a3cc62
            case "copy-path":
              copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
              return;
-@@ -3212,10 +3219,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3219,10 +3226,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          const workspacePath =
            session.worktreePath ??
            projectByKey.get(`${session.environmentId}:${session.projectId}`)?.workspaceRoot;
@@ -3431,7 +3431,7 @@ index 06ea8a4b1eaeab8ee68271553ee148b79103cceb..56bf24662bbd6f90447e3b8b34a3cc62
                  hasPath: Boolean(workspacePath),
                  hasBranch: Boolean(session.branch),
                  hasProject: projectGroup != null,
-@@ -3235,6 +3244,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3242,6 +3251,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                  projectId: session.projectId,
                });
              return;
@@ -3441,7 +3441,7 @@ index 06ea8a4b1eaeab8ee68271553ee148b79103cceb..56bf24662bbd6f90447e3b8b34a3cc62
            case "copy-path":
              if (workspacePath) copyPathToClipboard(workspacePath, { path: workspacePath });
              return;
-@@ -3295,10 +3307,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3302,10 +3314,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          );
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
@@ -3454,7 +3454,7 @@ index 06ea8a4b1eaeab8ee68271553ee148b79103cceb..56bf24662bbd6f90447e3b8b34a3cc62
                  canOperate: readEnvironmentScope(
                    threadRef.environmentId,
                    AuthOrchestrationOperateScope,
-@@ -3440,6 +3454,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3447,6 +3461,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            case "mark-unread":
              markThreadUnread(threadRef);
              return;
@@ -3462,7 +3462,7 @@ index 06ea8a4b1eaeab8ee68271553ee148b79103cceb..56bf24662bbd6f90447e3b8b34a3cc62
            case "copy-path":
              if (!threadWorkspacePath) {
                toastManager.add(
-@@ -3451,7 +3466,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3458,7 +3473,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                );
                return;
              }
@@ -3476,10 +3476,10 @@ index 06ea8a4b1eaeab8ee68271553ee148b79103cceb..56bf24662bbd6f90447e3b8b34a3cc62
            case "copy-branch":
              if (thread.branch) {
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 459b37f554607b232d51728e1da2e0fb8bb0f757..a7b918dbd61c79eb0889c64d484aa811cf82a658 100644
+index f85d048d1a3f418eaa726996d8b07132c6fd3663..eddc597b9ec4203bf701569d1c260cd25c4faa1e 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -3747,14 +3747,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -3839,14 +3839,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      const target = resolveFolderTarget();
      if (!pickFolder || target === "remote") return;
      const draftKey = attachmentTargetKeyRef.current;
@@ -4717,12 +4717,12 @@ index eb915c7e31f615c63f525661540018cbdfa23352..e6ea5bfcb90819d3947c1af788008b5f
          }
          case "copy-branch":
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 8cf1d87d857719c3b79495681a485029ad53daa9..840b859cfcdcd5235e680af4c568d9822d6a05d7 100644
+index 7688f0a1565c8415d2fdc8aa2c7f73afac2a45fa..950cbb78bec9e8b1ff80fd1782c229dcc1afc66c 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23471,6 +23471,8 @@
-     { "t": "span", "i": 2, "c": [" über ", { "i": 3, "v": "v" }] }
-   ],
+@@ -23479,6 +23479,8 @@
+   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
+   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
    "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
 +  "de2c358d80b82274": "Linux-Pfad kopieren",
 +  "b104b71705cc7fc0": "Windows-Pfad kopieren",
@@ -4730,12 +4730,12 @@ index 8cf1d87d857719c3b79495681a485029ad53daa9..840b859cfcdcd5235e680af4c568d982
      "G Code kann den Relay-Client unter ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 9be2cc5e7ff181a3eceaa9cd4fbfd21e9248e468..9dac0f39fd5b7461addcb5d6554d95e6d01b7181 100644
+index 8bb8b8acfcfd202cdeffeb2737198ed0ebf58e88..13a9158d2a35a8220216ed9e4d17d0e727dea461 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23097,6 +23097,8 @@
-     { "t": "span", "i": 2, "c": [" ", "via", " ", { "i": 3, "v": "v" }] }
-   ],
+@@ -23105,6 +23105,8 @@
+   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
+   "3f03e263cdc77407": "Send again once they appear in the draft.",
    "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
 +  "de2c358d80b82274": "Copy Linux path",
 +  "b104b71705cc7fc0": "Copy Windows path",
@@ -4743,10 +4743,10 @@ index 9be2cc5e7ff181a3eceaa9cd4fbfd21e9248e468..9dac0f39fd5b7461addcb5d6554d95e6
      "G Code cannot install the relay client automatically on ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 3c445bf19f933b8697999d5ba600a1343967cc00..91dc67fb0087f00fb03845829c2cc9a7aa7e6655 100644
+index 87f66c989e5336a3ae4053533bffed6eeb7d0f3a..cb97c2e28f176b364af1b39d354d4dccee51f642 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23405,6 +23405,8 @@
+@@ -23413,6 +23413,8 @@
      ["version"],
      " manualmente en este equipo."
    ],
@@ -4756,10 +4756,10 @@ index 3c445bf19f933b8697999d5ba600a1343967cc00..91dc67fb0087f00fb03845829c2cc9a7
      "G Code no puede instalar automáticamente el cliente del relay en ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index b32ee8acbab701bde254dc26caf79a9bac50f8a1..3e78b12b72d2c174316eeff257fdb2c660132f46 100644
+index 134e2e32bf8f4a3cccc4ca96809891b6d330b9a5..f899060ce47024829583c8570d0fe6caad3a3c18 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23508,6 +23508,8 @@
+@@ -23516,6 +23516,8 @@
      ["version"],
      "."
    ],
@@ -4769,12 +4769,12 @@ index b32ee8acbab701bde254dc26caf79a9bac50f8a1..3e78b12b72d2c174316eeff257fdb2c6
      "G Code ne peut pas installer automatiquement le client relais sur ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 83bc477c73a35e3a14a72e6b26c8c2fc7ff1926b..74e2ac9e5cd898647715c7cc71ab61752e1e19fb 100644
+index 67d7668e5d5a3d31639e4f014dc755d3843035a7..2db6865b07762d744152ae5c35725d7e7bec509d 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22335,6 +22335,8 @@
-     { "t": "span", "i": 2, "c": [" (", { "i": 3, "v": "v" }, " 経由)"] }
-   ],
+@@ -22343,6 +22343,8 @@
+   "215ec8bfe5df602c": "スキルの指示をまだこのメッセージに挿入しています。",
+   "3f03e263cdc77407": "下書きに表示されたら、もう一度送信してください。",
    "90c955fe97fc870f": ["このマシンで G Code を手動で ", ["version"], " に更新してください。"],
 +  "de2c358d80b82274": "Linux パスをコピー",
 +  "b104b71705cc7fc0": "Windows パスをコピー",
@@ -4782,12 +4782,12 @@ index 83bc477c73a35e3a14a72e6b26c8c2fc7ff1926b..74e2ac9e5cd898647715c7cc71ab6175
      "G Code は ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 1af9e2f83afca219ced5b93c08b8bab40dede5cf..7fc53f14e5cb64d4c6c8f21f7db8afc0098136b0 100644
+index 1d42b20ae063ccfa1b064a94a2ef6ab99e1bfdde..eeafa9adb10e546fd6ea0e8f6dd253e0809481a5 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22153,6 +22153,8 @@
-     { "i": 1, "v": "v" }
-   ],
+@@ -22161,6 +22161,8 @@
+   "215ec8bfe5df602c": "스킬 지침을 아직 이 메시지에 삽입하는 중입니다.",
+   "3f03e263cdc77407": "초안에 표시되면 다시 보내세요.",
    "90c955fe97fc870f": ["이 컴퓨터에서 G Code를 ", ["version"], " 버전으로 수동 업데이트하세요."],
 +  "de2c358d80b82274": "Linux 경로 복사",
 +  "b104b71705cc7fc0": "Windows 경로 복사",
@@ -4795,12 +4795,12 @@ index 1af9e2f83afca219ced5b93c08b8bab40dede5cf..7fc53f14e5cb64d4c6c8f21f7db8afc0
      "G Code는 ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index ac8776271f693bd96750b13073589eca97ede3a4..e69fb8d2d3b713c6801eec09d075b4ff8ed1057c 100644
+index a3039c9f839af5e074970e46360ba775c9a3513b..18197a2a92cce5692cb3a649ec8f0db21b81433d 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25097,6 +25097,8 @@
-     { "t": "span", "i": 2, "c": [" przez ", { "i": 3, "v": "v" }] }
-   ],
+@@ -25105,6 +25105,8 @@
+   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
+   "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
    "90c955fe97fc870f": ["Zaktualizuj ręcznie G Code do wersji ", ["version"], " na tym komputerze."],
 +  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
 +  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
@@ -4808,10 +4808,10 @@ index ac8776271f693bd96750b13073589eca97ede3a4..e69fb8d2d3b713c6801eec09d075b4ff
      "G Code nie może automatycznie zainstalować klienta relay na ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 346571672bb167bc6f6e69ba1200c3c658fd67c0..8a97237e39cb52cd794c61c39d23e48740b97351 100644
+index ecbc0a3838e9db24369a2882eb548897a0411262..a1b568978acaa9ef376a859f133131bce68014fe 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23405,6 +23405,8 @@
+@@ -23413,6 +23413,8 @@
      ["version"],
      " nesta máquina."
    ],
@@ -4821,12 +4821,12 @@ index 346571672bb167bc6f6e69ba1200c3c658fd67c0..8a97237e39cb52cd794c61c39d23e487
      "O G Code não consegue instalar o cliente do relay automaticamente em ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index b4023ae5a6b33b95c072d3fe3db78bf3f71a91b5..498b765a18957aa12e61ac9a41d198479956bba2 100644
+index 100902f62a871108de78273807e48e5b132f2fd4..aaefa9f044e9211c4b72dc8c8c67760db6e13d4b 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -24938,6 +24938,8 @@
-     { "t": "span", "i": 2, "c": [" через ", { "i": 3, "v": "v" }] }
-   ],
+@@ -24946,6 +24946,8 @@
+   "215ec8bfe5df602c": "Инструкции навыка ещё вставляются в сообщение.",
+   "3f03e263cdc77407": "Отправьте снова, когда они появятся в черновике.",
    "90c955fe97fc870f": ["Обновите G Code до версии ", ["version"], " на этом компьютере вручную."],
 +  "de2c358d80b82274": "Копировать путь Linux",
 +  "b104b71705cc7fc0": "Копировать путь Windows",
@@ -4834,12 +4834,12 @@ index b4023ae5a6b33b95c072d3fe3db78bf3f71a91b5..498b765a18957aa12e61ac9a41d19847
      "G Code не может автоматически установить клиент relay на ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 24e732fe1cca3a69bc1bc890ad4c5e63c4063770..72e410cac8ee89e956e026051fa7106087d868b2 100644
+index 8dc7e80cd03c5fd76c2847791777cb6b1d83706f..d1d7fdaf6f1cb19abe29fd0f4fb43aaf67f1f80c 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23243,6 +23243,8 @@
-     { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
-   ],
+@@ -23251,6 +23251,8 @@
+   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
+   "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
    "90c955fe97fc870f": ["Uppdatera G Code till ", ["version"], " manuellt på den här datorn."],
 +  "de2c358d80b82274": "Kopiera Linux-sökväg",
 +  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
@@ -4847,12 +4847,12 @@ index 24e732fe1cca3a69bc1bc890ad4c5e63c4063770..72e410cac8ee89e956e026051fa71060
      "G Code kan inte installera reläklienten automatiskt på ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index b3a041f94141ae383bd1cd08bbff7a6fc0a8bc27..4b8de62b0fc2aeef0a9b51e5da85dd1a4fa68212 100644
+index bb3438385d23c764ffe2ea3fa042e260afc2d8ea..3ccf99503ef8eca820c9957b2e99a71b14a2d6ed 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21780,6 +21780,8 @@
-     { "t": "span", "i": 2, "c": ["（经由 ", { "i": 3, "v": "v" }, "）"] }
-   ],
+@@ -21788,6 +21788,8 @@
+   "215ec8bfe5df602c": "仍在把技能说明插入这条消息。",
+   "3f03e263cdc77407": "说明出现在草稿中后请再次发送。",
    "90c955fe97fc870f": ["请在这台设备上手动将 G Code 更新到 ", ["version"], " 版本。"],
 +  "de2c358d80b82274": "复制 Linux 路径",
 +  "b104b71705cc7fc0": "复制 Windows 路径",

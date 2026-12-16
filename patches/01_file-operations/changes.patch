@@ -775,7 +775,7 @@ index 62ebe0a66d4fda7c278d1cd29c237d6d4d1b9c7e..40d6901e8c2714ded28faa8336ca1be2
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 486762d3ad9d736f4e2f4f32f1ae7faa53658c5d..a272a5114f357fb175cdbac4a5c9b9cc3457eb94 100644
+index 9c74df05c6b81aa9fa2f24abc2ca7467cba6f95a..e343dc324d1a183306dfd418e5c086cb5ddd995b 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -107,6 +107,8 @@ import {
@@ -1458,10 +1458,10 @@ index b1f3c4fc4de2f8977ff966e13377c9a67626f7ad..38d562099aed8789dd836eaebfdbc691
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index b25110abeb82af825bfcb2c44f58154a9c86889d..9ced3b19d15cc90e2e5f7e597199d937235cf685 100644
+index 6938030991e76a237e6d648a8ab7ae1070d415a0..0724381878649835f3eb15e886e365c4c24863c1 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23729,5 +23729,50 @@
+@@ -23737,5 +23737,50 @@
      " erneut über die Update-Schaltfläche."
    ],
    "c0c3e4ea794510a1": "G Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
@@ -1514,10 +1514,10 @@ index b25110abeb82af825bfcb2c44f58154a9c86889d..9ced3b19d15cc90e2e5f7e597199d937
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 7576a7b8924ef720addeb27f7084c5b165b27503..2fa7efa97ae81c1ab88fcc01736d84a110b0f0f1 100644
+index 554f74095b6b0fb2669fcb5f633b502ed189fa65..e458fcd80de2a749832d3f8997717c3eb5009ef7 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23354,5 +23354,50 @@
+@@ -23362,5 +23362,50 @@
      " again from the update button."
    ],
    "c0c3e4ea794510a1": "G Code reads these from each agent, system-wide. Pick which agents to allow.",
@@ -1570,10 +1570,10 @@ index 7576a7b8924ef720addeb27f7084c5b165b27503..2fa7efa97ae81c1ab88fcc01736d84a1
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index da4349b6bc4b9868e641d908f4907609ee70b2cf..5d316faca42adbd4ef3367ca3d2a810bd5683a6f 100644
+index ee5deb82701c30c58d988b9e76474d8e9def126f..499375d7303b746c6364d8fa5adb569c208621e1 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23659,5 +23659,50 @@
+@@ -23667,5 +23667,50 @@
      " desde el botón de actualizar."
    ],
    "c0c3e4ea794510a1": "G Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
@@ -1626,10 +1626,10 @@ index da4349b6bc4b9868e641d908f4907609ee70b2cf..5d316faca42adbd4ef3367ca3d2a810b
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 9e2cb00ce00546d241ab0d42904b8e8734eebf3a..2e1fddc1036b0aeb1d0f01410369e8f33c745b27 100644
+index 4e8321ac1debf6c337ad065fee1a97012769c4d5..d7b133c075958d8b905d6a7cd8d603373f7b4510 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23767,5 +23767,50 @@
+@@ -23775,5 +23775,50 @@
      " depuis le bouton de mise à jour."
    ],
    "c0c3e4ea794510a1": "G Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
@@ -1682,10 +1682,10 @@ index 9e2cb00ce00546d241ab0d42904b8e8734eebf3a..2e1fddc1036b0aeb1d0f01410369e8f3
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index b3760ed593606b82d930f0d5add19da10b9af520..25c4294d4e762a0274d9be5e583f57b48d9b03ec 100644
+index f173753b79e6ddb9d55a4f8e312ecca95b2586a2..8adbb6ff478afb8d943c726d00fb31852131885f 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22593,5 +22593,50 @@
+@@ -22601,5 +22601,50 @@
      " をインストールしてください。"
    ],
    "c0c3e4ea794510a1": "G Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
@@ -1738,10 +1738,10 @@ index b3760ed593606b82d930f0d5add19da10b9af520..25c4294d4e762a0274d9be5e583f57b4
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index e8973b42b2bfc99ed9f0a6567bef822b13eb2924..2db8da1d9a2717f8edcea8a406c911edc87eb67d 100644
+index 7dbc28c472b396c780c1821559398381f3165a01..da2fee3482c418ee709630f32afe285b0364e8ed 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22411,5 +22411,50 @@
+@@ -22419,5 +22419,50 @@
      "을(를) 다시 설치하세요."
    ],
    "c0c3e4ea794510a1": "G Code는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
@@ -1794,10 +1794,10 @@ index e8973b42b2bfc99ed9f0a6567bef822b13eb2924..2db8da1d9a2717f8edcea8a406c911ed
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 7e4086a0a583a4e29a8df1ca035a57d767da846a..01714925b205bfb581e0a32cef7489048ab549e1 100644
+index 04d0acfdfa871bd5f070878b0f5c445c13562dc1..39b02f78e95b94c5326547e1dc586199a257e1e1 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25355,5 +25355,50 @@
+@@ -25363,5 +25363,50 @@
      " ponownie z przycisku aktualizacji."
    ],
    "c0c3e4ea794510a1": "G Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
@@ -1850,10 +1850,10 @@ index 7e4086a0a583a4e29a8df1ca035a57d767da846a..01714925b205bfb581e0a32cef748904
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 73589374983fe9e10d20592f90ce15942c027f69..f9276d0f38de29aa2e1760c377d2b282d4a2963c 100644
+index 3abe6511013c473a7aefa571b0ea23c92df97780..8698923bd2c134753cd65d699eb454d13e1119eb 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23668,5 +23668,50 @@
+@@ -23676,5 +23676,50 @@
      " novamente pelo botão de atualização."
    ],
    "c0c3e4ea794510a1": "O G Code lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
@@ -1906,10 +1906,10 @@ index 73589374983fe9e10d20592f90ce15942c027f69..f9276d0f38de29aa2e1760c377d2b282
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 657ec1f327a7dfee577c27af514ae47c6a99fb8b..5d808fa08b58d9b4d167b4318389092422303473 100644
+index 642ef196cec68f32c7c28ec87841980868b6045d..af51db51eaaa05574a89c1d94a03cabb1d538b23 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25200,5 +25200,50 @@
+@@ -25208,5 +25208,50 @@
      " снова с помощью кнопки обновления."
    ],
    "c0c3e4ea794510a1": "G Code читает это у каждого агента по всей системе. Выберите, каким агентам это разрешить.",
@@ -1962,10 +1962,10 @@ index 657ec1f327a7dfee577c27af514ae47c6a99fb8b..5d808fa08b58d9b4d167b43183890924
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index b20bcbfcaae4acbb190cd58a392a398759c5ca9f..24f67e91e4646700bf0159b1e76a9a5b1525fd01 100644
+index 4aac5685084f8fe136e16714bf0aa086469332c3..ac090f2a4044f32bed9dfeee9ca9b43738e0a7de 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23496,5 +23496,50 @@
+@@ -23504,5 +23504,50 @@
      " igen med uppdateringsknappen."
    ],
    "c0c3e4ea794510a1": "G Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
@@ -2018,10 +2018,10 @@ index b20bcbfcaae4acbb190cd58a392a398759c5ca9f..24f67e91e4646700bf0159b1e76a9a5b
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 83e9e279e35583954248c9f4408cfd47fced413a..b9160fe85f3d88d3f1717c9ceb3395c135d5e35b 100644
+index 7fdb6938cf87a8c8ae2c68729edf6578f6d11683..5d676087ec44d2e73cfe24eef94edec643f26fdc 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -22022,5 +22022,50 @@
+@@ -22030,5 +22030,50 @@
    ],
    "f1e31738c36b770a": ["G Code 仍为 ", ["current"], "。请通过更新按钮重新安装 ", ["version"], "。"],
    "c0c3e4ea794510a1": "G Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
@@ -2074,10 +2074,10 @@ index 83e9e279e35583954248c9f4408cfd47fced413a..b9160fe85f3d88d3f1717c9ceb3395c1
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index d41aac57c0d7fe10581fbcac151e6c903f27203b..4747b1df37675291d0b219df4f2604461fdecbac 100644
+index 3e12be58f5795500e84f5b9e7bb8ec0307ad64f7..1bb20c803d1825714bcb2e0dff6310134d661760 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
-@@ -208,6 +208,19 @@ Select an image or video attachment or link to preview it.
+@@ -210,6 +210,19 @@ Select an image or video attachment or link to preview it.
  
  File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
  
@@ -2488,10 +2488,10 @@ index 7b4ddb7cf58d67b9ee0cdd77c6677ad852fe952b..98f1e3ee2e30a9bd6eacbe95c5b147b5
    projectId: ProjectId,
  });
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index 02885648da79c156954fc591aac3b1f8e8cab883..303b4fb148dad60c83bdcfb9207a48c8fcd506f5 100644
+index a5ad67136aaf5998958490390e541dc3a732755e..607ed7f6f742f98332420535e0265b8bb318b367 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
-@@ -339,6 +339,12 @@ import {
+@@ -340,6 +340,12 @@ import {
    ProjectSearchEntriesInput,
    ProjectSearchEntriesResult,
    ProjectWriteFileError,
@@ -2504,7 +2504,7 @@ index 02885648da79c156954fc591aac3b1f8e8cab883..303b4fb148dad60c83bdcfb9207a48c8
    ProjectWriteFileInput,
    ProjectWriteFileResult,
  } from "./project.ts";
-@@ -537,6 +543,10 @@ export const WS_METHODS = {
+@@ -538,6 +544,10 @@ export const WS_METHODS = {
    projectsSearchContents: "projects.searchContents",
    projectsSearchEntries: "projects.searchEntries",
    projectsWriteFile: "projects.writeFile",
@@ -2515,7 +2515,7 @@ index 02885648da79c156954fc591aac3b1f8e8cab883..303b4fb148dad60c83bdcfb9207a48c8
    projectsMutate: "projects.mutate",
    projectsEnsureScratch: "projects.ensureScratch",
    projectsCreateNew: "projects.createNew",
-@@ -1830,6 +1840,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
+@@ -1831,6 +1841,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
    error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
  });
  
@@ -2545,7 +2545,7 @@ index 02885648da79c156954fc591aac3b1f8e8cab883..303b4fb148dad60c83bdcfb9207a48c8
  const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
    payload: ProjectMutation,
    success: Project,
-@@ -2920,6 +2953,10 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2921,6 +2954,10 @@ export const WsRpcGroup = RpcGroup.make(
    WsProjectsCreateFromThreadRpc,
    WsThreadsMoveWorkspaceRpc,
    WsProjectsWriteFileRpc,
