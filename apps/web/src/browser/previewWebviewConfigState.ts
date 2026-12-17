@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { previewBridge } from "~/components/preview/previewBridge";
+import { desktopWslRequiresTunnelAtom } from "~/connection/desktopWslTarget";
 import { environmentCatalog } from "~/connection/catalog";
 
 import { tunnelsEnvironmentLoopback } from "./browserTargetResolver";
@@ -84,9 +85,10 @@ const previewWebviewConfigAtom = Atom.family((key: string) => {
     loadPreviewWebviewConfig(
       environmentId,
       profileId,
-      tunnelsEnvironmentLoopback(
-        get(environmentCatalog.catalogValueAtom).entries.get(environmentId)?.target,
-      ),
+      get(desktopWslRequiresTunnelAtom(environmentId)) ||
+        tunnelsEnvironmentLoopback(
+          get(environmentCatalog.catalogValueAtom).entries.get(environmentId)?.target,
+        ),
     ),
   ).pipe(
     Atom.swr({

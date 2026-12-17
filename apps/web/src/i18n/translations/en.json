@@ -23126,6 +23126,8 @@
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
   "3f03e263cdc77407": "Send again once they appear in the draft.",
   "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
+  "de2c358d80b82274": "Copy Linux path",
+  "b104b71705cc7fc0": "Copy Windows path",
   "beb80f02dc0a80b9": [
     "G Code cannot install the relay client automatically on ",
     ["platform"],

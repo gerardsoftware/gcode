@@ -23,6 +23,7 @@ function dependencies(
 ): DesktopAppActivationDependencies {
   return {
     getTarget: () => ({ environmentId, platform: "linux" }),
+    resolveWslWorkspace: async () => null,
     findProject: () => ({
       id: existingProjectId,
       environmentId,
@@ -36,6 +37,34 @@ function dependencies(
 }
 
 describe("desktop app activation", () => {
+  it("routes dropped WSL folders before looking up or creating the project", async () => {
+    const wsl = EnvironmentId.make("ubuntu");
+    const unc = {
+      ...request,
+      workspaceRoot: "\\\\wsl$\\Ubuntu\\home\\me\\repo",
+      platform: "win32",
+    } as const;
+    const deps = dependencies({
+      getTarget: (id) =>
+        id === wsl
+          ? { environmentId: wsl, platform: "linux" }
+          : { environmentId, platform: "windows" },
+      findProject: () => null,
+    });
+    expect(await handleDesktopAppActivationRequest(unc, deps)).toMatchObject({ ok: false });
+    expect(deps.createProject).not.toHaveBeenCalled();
+    const result = await handleDesktopAppActivationRequest(unc, {
+      ...deps,
+      resolveWslWorkspace: async () => ({ environmentId: wsl, linuxPath: "/home/me/repo" }),
+    });
+    expect(result.ok).toBe(true);
+    expect(deps.createProject).toHaveBeenCalledWith(wsl, "/home/me/repo");
+    expect(deps.openThread).toHaveBeenCalledWith({
+      environmentId: wsl,
+      projectId: createdProjectId,
+    });
+  });
+
   it("waits for a created project before it opens the thread", async () => {
     const order: string[] = [];
     const deps = dependencies({
