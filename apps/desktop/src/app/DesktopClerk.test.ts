@@ -74,15 +74,20 @@ const layerDesktopClerk = (
   listeners = new Map<string, (...args: unknown[]) => void>(),
   stateDir = clerkStateDir,
   pathLayer = NodePathLayer.layerPosix,
+  appVersion = "0.1.15",
 ) => {
   const branding = DesktopEnvironment.resolveDesktopAppBranding({
     isDevelopment,
-    appVersion: "0.1.15",
+    appVersion,
   });
   const environment = DesktopEnvironment.DesktopEnvironment.of({
     stateDir,
+    desktopCredentialDir:
+      platform === "darwin"
+        ? NodePath.join(NodePath.dirname(stateDir), "gcode", NodePath.basename(stateDir))
+        : stateDir,
     isDevelopment,
-    appVersion: "0.1.15",
+    appVersion,
     branding,
     displayName: branding.displayName,
     appDataDirectory: "/tmp/app-data",
@@ -140,7 +145,7 @@ describe("DesktopClerk", () => {
       name: "packaged macOS",
       isDevelopment: false,
       platform: "darwin" as const,
-      userData: "/tmp/app-data/t3code-v2",
+      userData: "/tmp/app-data/gcode-v2",
     },
     {
       name: "packaged Windows",
@@ -180,7 +185,19 @@ describe("DesktopClerk", () => {
         "createClerkBridge",
       ]);
       assert.deepEqual(storageMock.mock.calls, [
-        [{ path: NodePath.join(NodePath.resolve(clerkStateDir), "clerk") }],
+        [
+          {
+            path:
+              platform === "darwin"
+                ? NodePath.join(
+                    NodePath.dirname(NodePath.resolve(clerkStateDir)),
+                    "gcode",
+                    NodePath.basename(NodePath.resolve(clerkStateDir)),
+                    "clerk",
+                  )
+                : NodePath.join(NodePath.resolve(clerkStateDir), "clerk"),
+          },
+        ],
       ]);
       assert.strictEqual(createClerkBridgeMock.mock.calls[0]?.[0]?.storage, storageAdapter);
     },
@@ -352,7 +369,7 @@ describe("DesktopClerk", () => {
 
         assert.isTrue(Exit.hasInterrupts(exit));
         assert.deepEqual(events, [
-          "setPath:userData:/tmp/app-data/t3code-v2",
+          `setPath:userData:/tmp/app-data/${platform === "darwin" ? "gcode-v2" : "t3code-v2"}`,
           "requestSingleInstanceLock",
           "quit",
         ]);
@@ -361,100 +378,109 @@ describe("DesktopClerk", () => {
       }),
   );
 
-  it.effect("prompts to switch channels when another channel hits second-instance", () => {
-    storageMock.mockReturnValue(storageAdapter);
-    createClerkBridgeMock.mockReturnValue({ cleanup: vi.fn(), isPrimaryInstance: true });
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const mainWindow = { id: 1 };
-    const relaunched = Promise.withResolvers<string>();
-    const relaunch = vi.fn((_reason: string, execPath: string) =>
-      Effect.sync(() => relaunched.resolve(execPath)),
-    );
-    const messages: Array<[Electron.MessageBoxOptions, unknown]> = [];
-    const responses = [1, 0, 0];
-    const errorShown = Promise.withResolvers<void>();
-    const electronApp = {
-      whenReady: Effect.void,
-      on: (name: string, listener: (...args: unknown[]) => void) =>
-        Effect.sync(() => void listeners.set(name, listener)),
-    } as unknown as ElectronApp.ElectronApp["Service"];
-    const electronDialog = {
-      showMessageBox: (options: Electron.MessageBoxOptions, owner?: unknown) =>
-        Effect.sync(() => {
-          messages.push([options, owner]);
-          return { response: responses.shift() ?? 1, checkboxChecked: false };
-        }),
-      showErrorBox: () => Effect.sync(() => errorShown.resolve()),
-    } as unknown as ElectronDialog.ElectronDialog["Service"];
-    const electronWindow = {
-      currentMainOrFirst: Effect.succeedSome(mainWindow),
-      reveal: () => Effect.void,
-    } as unknown as ElectronWindow.ElectronWindow["Service"];
-    const nightly = {
-      stageLabel: "Nightly",
-      execPath: NodePath.join(clerkStateDir, "T3 Code (Nightly)"),
-    };
-
-    return Effect.gen(function* () {
-      const clerk = yield* DesktopClerk.DesktopClerk;
-      assert.deepEqual(requestSingleInstanceLockMock.mock.calls, [
-        [{ stageLabel: "Beta", execPath: "/opt/T3-Beta.AppImage" }],
-      ]);
-      yield* clerk.configure({ relaunch });
-
-      // Clerk OAuth callbacks on the app scheme never trigger a channel-switch prompt.
-      listeners.get("second-instance")!(
-        {},
-        ["nightly", "t3code://app/?__clerk_oauth_attempt=abc"],
-        "/tmp",
-        nightly,
+  it.effect.each([
+    { running: "Latest", incoming: "Nightly", version: "0.1.15" },
+    { running: "Nightly", incoming: "Latest", version: "0.1.15-nightly.20261212.6133" },
+  ] as const)(
+    "prompts to switch from $running to $incoming on second-instance",
+    ({ running, incoming, version }) => {
+      const appImage = `/opt/GCode-${running}.AppImage`;
+      storageMock.mockReturnValue(storageAdapter);
+      createClerkBridgeMock.mockReturnValue({ cleanup: vi.fn(), isPrimaryInstance: true });
+      const listeners = new Map<string, (...args: unknown[]) => void>();
+      const mainWindow = { id: 1 };
+      const relaunched = Promise.withResolvers<string>();
+      const relaunch = vi.fn((_reason: string, execPath: string) =>
+        Effect.sync(() => relaunched.resolve(execPath)),
       );
-      yield* Effect.yieldNow;
-      assert.equal(messages.length, 0);
+      const messages: Array<[Electron.MessageBoxOptions, unknown]> = [];
+      const responses = [1, 0, 0];
+      const errorShown = Promise.withResolvers<void>();
+      const electronApp = {
+        whenReady: Effect.void,
+        on: (name: string, listener: (...args: unknown[]) => void) =>
+          Effect.sync(() => void listeners.set(name, listener)),
+      } as unknown as ElectronApp.ElectronApp["Service"];
+      const electronDialog = {
+        showMessageBox: (options: Electron.MessageBoxOptions, owner?: unknown) =>
+          Effect.sync(() => {
+            messages.push([options, owner]);
+            return { response: responses.shift() ?? 1, checkboxChecked: false };
+          }),
+        showErrorBox: () => Effect.sync(() => errorShown.resolve()),
+      } as unknown as ElectronDialog.ElectronDialog["Service"];
+      const electronWindow = {
+        currentMainOrFirst: Effect.succeedSome(mainWindow),
+        reveal: () => Effect.void,
+      } as unknown as ElectronWindow.ElectronWindow["Service"];
+      const target = {
+        stageLabel: incoming,
+        execPath: NodePath.join(clerkStateDir, `GCode-${incoming}`),
+      };
 
-      // Cancel keeps the running channel open.
-      listeners.get("second-instance")!({}, ["nightly"], "/tmp", nightly);
-      yield* Effect.yieldNow;
-      assert.equal(relaunch.mock.calls.length, 0);
+      return Effect.gen(function* () {
+        const clerk = yield* DesktopClerk.DesktopClerk;
+        assert.deepEqual(requestSingleInstanceLockMock.mock.calls, [
+          [{ stageLabel: running, execPath: appImage }],
+        ]);
+        yield* clerk.configure({ relaunch });
 
-      // A missing launcher keeps this channel running and lets the user retry.
-      listeners.get("second-instance")!({}, ["nightly"], "/tmp", nightly);
-      yield* Effect.promise(() => errorShown.promise);
-      yield* Effect.yieldNow;
-      assert.equal(relaunch.mock.calls.length, 0);
-      NodeFS.writeFileSync(nightly.execPath, "", { mode: 0o755 });
+        // Clerk OAuth callbacks on the app scheme never trigger a channel-switch prompt.
+        listeners.get("second-instance")!(
+          {},
+          [incoming, "t3code://app/?__clerk_oauth_attempt=abc"],
+          "/tmp",
+          target,
+        );
+        yield* Effect.yieldNow;
+        assert.equal(messages.length, 0);
 
-      // Confirm relaunches into the requested channel and keeps the guard set while shutting down.
-      listeners.get("second-instance")!({}, ["nightly"], "/tmp", nightly);
-      assert.equal(yield* Effect.promise(() => relaunched.promise), nightly.execPath);
-      listeners.get("second-instance")!({}, ["nightly"], "/tmp", nightly);
-      yield* Effect.yieldNow;
-      assert.equal(messages.length, 3);
-      const [prompt, owner] = messages[0]!;
-      assert.deepInclude(prompt, { defaultId: 1, cancelId: 1 });
-      assert.equal(owner, mainWindow);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        layerDesktopClerk(
-          false,
-          [],
-          "linux",
-          undefined,
-          undefined,
-          listeners,
-          clerkStateDir,
-          NodePathLayer.layer,
+        // Cancel keeps the running channel open.
+        listeners.get("second-instance")!({}, [incoming], "/tmp", target);
+        yield* Effect.yieldNow;
+        assert.equal(messages.length, 1);
+        assert.equal(relaunch.mock.calls.length, 0);
+
+        // A missing launcher keeps this channel running and lets the user retry.
+        listeners.get("second-instance")!({}, [incoming], "/tmp", target);
+        yield* Effect.promise(() => errorShown.promise);
+        yield* Effect.yieldNow;
+        assert.equal(relaunch.mock.calls.length, 0);
+        NodeFS.writeFileSync(target.execPath, "", { mode: 0o755 });
+
+        // Confirm relaunches into the requested channel and keeps the guard set while shutting down.
+        listeners.get("second-instance")!({}, [incoming], "/tmp", target);
+        assert.equal(yield* Effect.promise(() => relaunched.promise), target.execPath);
+        listeners.get("second-instance")!({}, [incoming], "/tmp", target);
+        yield* Effect.yieldNow;
+        assert.equal(messages.length, 3);
+        const [prompt, owner] = messages[0]!;
+        assert.deepInclude(prompt, { defaultId: 1, cancelId: 1 });
+        assert.equal(owner, mainWindow);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          layerDesktopClerk(
+            false,
+            [],
+            "linux",
+            undefined,
+            undefined,
+            listeners,
+            clerkStateDir,
+            NodePathLayer.layer,
+            version,
+          ),
         ),
-      ),
-      Effect.provideService(HostProcess.Environment, { APPIMAGE: "/opt/T3-Beta.AppImage" }),
-      Effect.provideService(ElectronApp.ElectronApp, electronApp),
-      Effect.provideService(ElectronDialog.ElectronDialog, electronDialog),
-      Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
-      Effect.provide(DesktopState.layer),
-      Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
-    );
-  });
+        Effect.provideService(HostProcess.Environment, { APPIMAGE: appImage }),
+        Effect.provideService(ElectronApp.ElectronApp, electronApp),
+        Effect.provideService(ElectronDialog.ElectronDialog, electronDialog),
+        Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
+        Effect.provide(DesktopState.layer),
+        Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+      );
+    },
+  );
 });
 
 it.effect(
