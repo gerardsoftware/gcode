@@ -18,6 +18,7 @@ import {
   selectActiveRightPanelSurface,
   useRightPanelStore,
   withPullRequestUrlHost,
+  withSurfacePlacement,
 } from "../../rightPanelStore";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -81,9 +82,11 @@ export function useThreadLinkedPullRequest(input: {
       openSurface.repository.toLowerCase() === persisted.repository.toLowerCase() &&
       openSurface.number === persisted.number
     ) {
-      useRightPanelStore
-        .getState()
-        .openPullRequest(serverThreadRef, withPullRequestUrlHost(replacement));
+      withSurfacePlacement("sidebar", () =>
+        useRightPanelStore
+          .getState()
+          .openPullRequest(serverThreadRef, withPullRequestUrlHost(replacement)),
+      );
     }
 
     relinkWriteRef.current = relinkWriteRef.current.then(async () => {

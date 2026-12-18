@@ -6,8 +6,9 @@ import { MessageSquareIcon } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { usePanePlacement } from "~/lib/panePlacementContext";
 import { cn } from "~/lib/utils";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { useRightPanelStore, withSurfacePlacement } from "~/rightPanelStore";
 import { useThreadIssueLinks } from "~/state/entities";
 import { useLinkedIssueDetail } from "~/state/issues";
 import { environmentPresentations } from "~/state/presentation";
@@ -48,6 +49,7 @@ function LinkedIssueRow({
   const gt = useGT();
   const locale = useLocale();
   const formattingLocale = useFormattingLocale();
+  const panePlacement = usePanePlacement();
   const offersIssues = useAtomValue(
     environmentPresentations.serverConfigsAtom,
     (configs) => configs.get(threadRef.environmentId)?.environment.capabilities.issues === true,
@@ -69,7 +71,9 @@ function LinkedIssueRow({
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (!offersIssues) return;
       event.preventDefault();
-      useRightPanelStore.getState().openIssue(threadRef, link);
+      withSurfacePlacement(panePlacement, () =>
+        useRightPanelStore.getState().openIssue(threadRef, link),
+      );
       onOpen?.();
     },
   };

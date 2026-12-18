@@ -6,7 +6,8 @@ import { T, useGT } from "gt-react";
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { matchInlineSkills } from "@t3tools/shared/inlineSkills";
 
-import { useRightPanelStore } from "~/rightPanelStore";
+import { usePanePlacement } from "~/lib/panePlacementContext";
+import { type SurfacePlacement, useRightPanelStore, withSurfacePlacement } from "~/rightPanelStore";
 import { SKILL_CHIP_ICON_SVG } from "../composerInlineChip";
 import { ContextChipPopover } from "../contextChipParts";
 import { Button } from "../ui/button";
@@ -19,6 +20,7 @@ function SkillInlineText(props: {
   threadRef: ScopedThreadRef | undefined;
   environmentId: EnvironmentId | null;
 }) {
+  const panePlacement = usePanePlacement();
   const chips: Array<{ start: number; end: number; node: ReactNode }> = [];
   for (const { start, end, skill, rawText } of matchInlineSkills(props.text, props.skills)) {
     chips.push({
@@ -30,7 +32,7 @@ function SkillInlineText(props: {
           label={formatProviderSkillDisplayName(skill)}
           description={skillPopoverDescription(skill)}
           copyMarkdown={rawText}
-          onViewInstructions={skillInstructionsOpener(props.threadRef, skill)}
+          onViewInstructions={skillInstructionsOpener(props.threadRef, skill, panePlacement)}
         />
       ),
     });
@@ -115,10 +117,12 @@ export function skillPopoverDescription(
 export function skillInstructionsOpener(
   threadRef: ScopedThreadRef | null | undefined,
   skill: Pick<ProviderMentionSkill, "path"> | undefined,
+  placement?: SurfacePlacement,
 ) {
   const path = skill?.path;
   if (!threadRef || !path) return undefined;
-  return () => useRightPanelStore.getState().openFile(threadRef, path);
+  return () =>
+    withSurfacePlacement(placement, () => useRightPanelStore.getState().openFile(threadRef, path));
 }
 
 export function SkillChipPopover(props: {
