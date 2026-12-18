@@ -42,11 +42,7 @@ const makeDrawnHost = Effect.tap(DesktopBrowserHost.make, (host) =>
   Effect.sync(() => host.setCaptureDrawn(key, true)),
 );
 /** Sends a page command whose id the fake debugger records as it receives it. */
-const command = (
-  host: DesktopBrowserHost.DesktopBrowserHost["Service"],
-  id: number,
-  method: string,
-) =>
+const command = (host: DesktopBrowserHost.BrowserChannel, id: number, method: string) =>
   host.handleCommandLine(
     encodeJson({
       type: "cdp",
@@ -66,7 +62,7 @@ const makeDebuggee = (
     readonly capturesStall?: () => boolean;
     readonly refuse?: (method: string, sessionId: string | undefined) => boolean;
     /** Answers a command at once with this value, unless it returns undefined. */
-    readonly answer?: (method: string, sessionId: string | undefined) => unknown;
+    readonly answer?: (method: string, sessionId: string | undefined, params: unknown) => unknown;
   } = {},
 ) => {
   const emitter = new NodeEvents.EventEmitter();
@@ -99,7 +95,7 @@ const makeDebuggee = (
           else resolve({});
           return;
         }
-        const answer = options.answer?.(method, sessionId);
+        const answer = options.answer?.(method, sessionId, params);
         if (answer !== undefined) {
           resolve(answer);
           return;
@@ -193,7 +189,7 @@ const takeEvents = (host: DesktopBrowserHost.DesktopBrowserHost["Service"], coun
  * go to `frames` by the session they were sent to.
  */
 const watchReplies = (
-  host: DesktopBrowserHost.DesktopBrowserHost["Service"],
+  host: DesktopBrowserHost.BrowserChannel,
   frames: Array<string | undefined> = [],
   downloads: string[] = [],
 ) =>
@@ -216,7 +212,7 @@ const watchReplies = (
   });
 
 const enableDownloadEvents = (
-  host: DesktopBrowserHost.DesktopBrowserHost["Service"],
+  host: DesktopBrowserHost.BrowserChannel,
   replies: Queue.Queue<number>,
 ) =>
   Effect.gen(function* () {
@@ -262,6 +258,58 @@ const watchViewerSizes = (host: DesktopBrowserHost.DesktopBrowserHost["Service"]
   });
 
 describe("DesktopBrowserHost", () => {
+  it.effect("keeps matching tab IDs, file transfers and replies on their owning backend", () =>
+    Effect.gen(function* () {
+      const host = yield* makeDrawnHost;
+      const wsl = { backendId: "wsl:default", runningDistro: "Ubuntu Dev" };
+      const channel = host.forWsl(wsl);
+      const calls: unknown[] = [];
+      const ubuntu = makeDebuggee({
+        answer: (method, _, params) => {
+          if (method === "DOM.setFileInputFiles") calls.push(params);
+          return {};
+        },
+      });
+      const windows = makeDebuggee({ answer: () => ({}) });
+      host.attach(key, windows.tab);
+      host.attach({ ...key, wsl }, ubuntu.tab);
+      const windowsReplies = yield* watchReplies(host);
+      const ubuntuReplies = yield* watchReplies(channel);
+      yield* enableDownloadEvents(channel, ubuntuReplies);
+      const upload = (id: number, path: string) =>
+        channel.handleCommandLine(
+          encodeJson({
+            type: "cdp",
+            ...key,
+            message: encodeJson({
+              id,
+              method: "DOM.setFileInputFiles",
+              params: { files: [path] },
+              sessionId: "t3-preview-page",
+            }),
+          }),
+        );
+      yield* upload(3, "/home/me/report.csv");
+      expect(yield* Queue.take(ubuntuReplies)).toBe(3);
+      yield* upload(4, "C:\\private.txt");
+      expect(yield* Queue.take(ubuntuReplies)).toBe(4);
+      expect(calls).toEqual([
+        { files: [String.raw`\\wsl.localhost\Ubuntu Dev\home\me\report.csv`] },
+      ]);
+      const paths: string[] = [];
+      const item = {
+        setSavePath: (path: string) => paths.push(path),
+      } as unknown as Electron.DownloadItem;
+      ubuntu.emit("Page.downloadWillBegin", { guid: "guid-1" });
+      expect(host.placeDownload(ubuntu.tab.webContents, item)).toBe(true);
+      expect(paths).toEqual([String.raw`\\wsl.localhost\Ubuntu Dev\srv\downloads\guid-1`]);
+      host.detach({ ...key, wsl });
+      yield* command(channel, 5, "DOM.enable");
+      yield* command(host, 6, "DOM.enable");
+      expect(yield* Queue.take(windowsReplies)).toBe(6);
+    }),
+  );
+
   it.effect("announces tabs already attached to a backend that starts later", () =>
     Effect.gen(function* () {
       const host = yield* makeDrawnHost;

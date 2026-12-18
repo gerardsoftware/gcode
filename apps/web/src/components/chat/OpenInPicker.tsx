@@ -111,7 +111,7 @@ export const OpenInPicker = memo(function OpenInPicker({
   const environmentLabel = useEnvironment(environmentId)?.label ?? null;
   // Remote editors run on the viewing machine; only desktop can probe that PATH.
   const effectiveEditors = remote.mode === "local-exec" ? availableEditors : remoteCapableEditors;
-  const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors);
+  const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors, environmentId);
   const isEditorUnavailable = (editor: EditorId | null) =>
     editor === "file-manager" && fileManagerAction === "unavailable";
 
@@ -133,7 +133,7 @@ export const OpenInPicker = memo(function OpenInPicker({
       const opened = await openRemoteEditorUrl(url);
       if (!opened) return false;
       markRemoteHintSeen();
-      setPreferredEditor(editor);
+      if (editorId !== null) setPreferredEditor(editor);
       return true;
     }
     if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
@@ -146,8 +146,9 @@ export const OpenInPicker = memo(function OpenInPicker({
         ...(fileManagerAction === "reveal" && editor === "file-manager" ? { reveal: true } : {}),
       },
     });
-    setPreferredEditor(editor);
-    return (await result)._tag === "Success";
+    if ((await result)._tag !== "Success") return false;
+    if (editorId !== null) setPreferredEditor(editor);
+    return true;
   };
 
   const openFavoriteEditorShortcutLabel = shortcutLabelForCommand(
@@ -230,7 +231,7 @@ export const OpenInPicker = memo(function OpenInPicker({
           <MenuItem
             density={presentation === "menu" ? "touch" : "default"}
             disabled={!openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)}
-            onClick={() => openInEditor(preferredEditor)}
+            onClick={() => openInEditor(null)}
           >
             <primaryOption.Icon className={cn("size-4", getOpenInIconClass(primaryOption.kind))} />
             <MenuItemLabel>
@@ -273,7 +274,7 @@ export const OpenInPicker = memo(function OpenInPicker({
       onClick={() => {
         if (!preferredEditor) return;
         const label = editorLabelForPlatform(preferredEditor, navigator.platform, messages);
-        void openInEditor(preferredEditor).then((opened) => {
+        void openInEditor(null).then((opened) => {
           if (opened) announce(gt`Opened in ${{ editor: label }}`);
         });
       }}

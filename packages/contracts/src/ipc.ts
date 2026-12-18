@@ -14,7 +14,7 @@ import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
-import type { EditorId } from "./editor.ts";
+import { type EditorId, LaunchEditorInput } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
 
 import type {
@@ -392,12 +392,26 @@ export const DesktopUpdateCheckResultSchema = Schema.Struct({
 
 export const PRIMARY_LOCAL_ENVIRONMENT_ID = "primary";
 
+export const DesktopWslTarget = Schema.Struct({
+  backendId: TrimmedNonEmptyString,
+  runningDistro: TrimmedNonEmptyString,
+});
+export type DesktopWslTarget = typeof DesktopWslTarget.Type;
+
+export const DesktopWslEditorInput = Schema.Struct({
+  environmentId: EnvironmentId,
+  target: DesktopWslTarget,
+  input: LaunchEditorInput,
+});
+export type DesktopWslEditorInput = typeof DesktopWslEditorInput.Type;
+
 export interface DesktopEnvironmentBootstrap {
   // Stable backend identity used to reopen routed projects.
   id: string;
   label: string;
   // Actual distro for this run; id stays wsl:default when tracking the default.
   runningDistro?: string | null;
+  wslRequiresTunnel?: boolean;
   httpBaseUrl: string | null;
   wsBaseUrl: string | null;
   bootstrapToken?: string;
@@ -407,6 +421,7 @@ export const DesktopEnvironmentBootstrapSchema = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   runningDistro: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  wslRequiresTunnel: Schema.optionalKey(Schema.Boolean),
   httpBaseUrl: Schema.NullOr(Schema.String),
   wsBaseUrl: Schema.NullOr(Schema.String),
   bootstrapToken: Schema.optionalKey(Schema.String),
@@ -990,14 +1005,18 @@ export const DesktopPreviewCreateTabInputSchema = Schema.Struct({
   zoomFactor: Schema.optional(Schema.Number.check(Schema.isGreaterThan(0))),
   colorScheme: Schema.optional(DesktopPreviewColorSchemeSchema),
   serverTab: Schema.optional(
-    Schema.Struct({ threadId: TrimmedNonEmptyString, tabId: TrimmedNonEmptyString }),
+    Schema.Struct({
+      threadId: TrimmedNonEmptyString,
+      tabId: TrimmedNonEmptyString,
+      wsl: Schema.optionalKey(DesktopWslTarget),
+    }),
   ),
 });
 
 export interface DesktopPreviewTabDefaults {
   readonly zoomFactor?: number | undefined;
   readonly colorScheme?: DesktopPreviewColorScheme | undefined;
-  readonly serverTab?: { readonly threadId: string; readonly tabId: string } | undefined;
+  readonly serverTab?: (typeof DesktopPreviewCreateTabInputSchema.Type)["serverTab"];
 }
 
 export const DesktopPreviewRegisterWebviewInputSchema = Schema.Struct({
@@ -1008,6 +1027,15 @@ export const DesktopPreviewRegisterWebviewInputSchema = Schema.Struct({
 export const DesktopPreviewNavigateInputSchema = Schema.Struct({
   tabId: DesktopPreviewTabIdSchema,
   url: Schema.String,
+});
+
+export const DesktopWslPreviewInput = Schema.Struct({
+  environmentId: EnvironmentId,
+  wsl: DesktopWslTarget,
+  threadId: TrimmedNonEmptyString,
+  tabId: TrimmedNonEmptyString,
+  port: Schema.NullOr(PortSchema),
+  route: Schema.Literals(["direct", "tunnel", "blocked"]),
 });
 
 export const DesktopPreviewConfigInputSchema = Schema.Struct({
@@ -1236,6 +1264,7 @@ export interface DesktopBridge {
   pickFolder: (options?: PickFolderOptions) => Promise<string | null>;
   /** Maps a Windows path to the one a local backend (`primary` or `wsl:…`) sees; null when it cannot. */
   toLocalBackendPath: (backendId: string, windowsPath: string) => Promise<string | null>;
+  toWindowsPath: (target: DesktopWslTarget, linuxPath: string) => Promise<string | null>;
   pickProjectFavicon: (initialPath?: string) => Promise<string | null>;
   pickThemeFiles: () => Promise<readonly PickedThemeFile[] | null>;
   setTheme: (theme: DesktopTheme) => Promise<void>;
@@ -1246,7 +1275,11 @@ export interface DesktopBridge {
   ) => Promise<T | null>;
   receiveProviderAuthCallback: (authorizationUrl: string) => Promise<string>;
   cancelProviderAuthCallback: (authorizationUrl: string) => Promise<void>;
-  startFileDrag: (input: { environmentId: EnvironmentId; path: string }) => Promise<boolean>;
+  startFileDrag: (input: {
+    environmentId: EnvironmentId;
+    path: string;
+    wsl?: DesktopWslTarget;
+  }) => Promise<boolean>;
   openExternal: (url: string) => Promise<boolean>;
   /** Reads http(s) media in the main process, outside renderer CORS and CSP; null on network failure. */
   readMedia: (url: string) => Promise<DesktopMediaRead | null>;
@@ -1255,6 +1288,7 @@ export interface DesktopBridge {
   openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
   checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
   probeRemoteEditors: () => Promise<readonly EditorId[]>;
+  openWslEditor: (request: DesktopWslEditorInput) => Promise<boolean>;
   /**
    * Pastes the clipboard in the focused page of the main window, or of the thread pop-out
    * `threadPopoutName`. Does nothing when another window has the keyboard by then.
@@ -1382,6 +1416,7 @@ export const DesktopPreviewPickElementInputSchema = Schema.Struct({
 });
 
 export interface DesktopPreviewBridge {
+  canHostWslTab: (input: typeof DesktopWslPreviewInput.Type) => Promise<boolean>;
   setForwardedShortcuts: (shortcuts: ReadonlyArray<PreviewForwardedShortcut>) => Promise<void>;
   createTab: (tabId: string, defaults?: DesktopPreviewTabDefaults) => Promise<void>;
   closeTab: (tabId: string) => Promise<void>;

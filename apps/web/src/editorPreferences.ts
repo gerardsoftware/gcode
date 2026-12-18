@@ -16,7 +16,7 @@ import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { useMessages, msg } from "gt-react";
-import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
+import { getLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
 import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
@@ -60,35 +60,31 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
   }
 }
 
-export function usePreferredEditor(availableEditors: ReadonlyArray<EditorId>) {
-  const [lastEditor, setLastEditor] = useLocalStorage(LAST_EDITOR_KEY, null, EditorId);
+const editorKey = (environmentId: EnvironmentId | null) =>
+  environmentId === null ? LAST_EDITOR_KEY : `${LAST_EDITOR_KEY}:${environmentId}`;
 
-  const effectiveEditor =
-    lastEditor && availableEditors.includes(lastEditor)
-      ? lastEditor
-      : (EDITORS.find((editor) => availableEditors.includes(editor.id))?.id ?? null);
-
-  return [effectiveEditor, setLastEditor] as const;
-}
-
-function resolveAndPersistPreferredEditor(availableEditors: readonly EditorId[]): EditorId | null {
-  const availableEditorIds = new Set(availableEditors);
-  let stored: EditorId | null = null;
+function readStoredEditor(key: string): EditorId | null {
   try {
-    stored = getLocalStorageItem(LAST_EDITOR_KEY, EditorId);
+    return getLocalStorageItem(key, EditorId);
   } catch (error) {
     console.warn("Could not read the preferred editor.", error);
+    return null;
   }
-  if (stored && availableEditorIds.has(stored)) return stored;
-  const editor = EDITORS.find((editor) => availableEditorIds.has(editor.id))?.id ?? null;
-  if (editor) {
-    try {
-      setLocalStorageItem(LAST_EDITOR_KEY, editor, EditorId);
-    } catch (error) {
-      console.warn("Could not save the preferred editor.", error);
-    }
-  }
-  return editor ?? null;
+}
+
+function preferredEditor(available: readonly EditorId[], stored: EditorId | null) {
+  const selected = stored ?? readStoredEditor(LAST_EDITOR_KEY);
+  return selected && available.includes(selected)
+    ? selected
+    : (EDITORS.find((editor) => available.includes(editor.id))?.id ?? null);
+}
+
+export function usePreferredEditor(
+  availableEditors: readonly EditorId[],
+  environmentId: EnvironmentId | null,
+) {
+  const [stored, setLastEditor] = useLocalStorage(editorKey(environmentId), null, EditorId);
+  return [preferredEditor(availableEditors, stored), setLastEditor] as const;
 }
 
 export function useOpenInPreferredEditor(
@@ -133,7 +129,7 @@ export function useOpenInPreferredEditor(
         ),
       );
     }
-    const editor = resolveAndPersistPreferredEditor(availableEditors);
+    const editor = preferredEditor(availableEditors, readStoredEditor(editorKey(environmentId)));
     if (!editor) {
       return AsyncResult.failure(
         Cause.fail(

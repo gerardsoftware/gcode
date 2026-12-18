@@ -23526,6 +23526,8 @@
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
   "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
+  "de2c358d80b82274": "Linux-Pfad kopieren",
+  "b104b71705cc7fc0": "Windows-Pfad kopieren",
   "beb80f02dc0a80b9": [
     "G Code kann den Relay-Client unter ",
     ["platform"],
