@@ -775,7 +775,7 @@ index 62ebe0a66d4fda7c278d1cd29c237d6d4d1b9c7e..40d6901e8c2714ded28faa8336ca1be2
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index a16168a5c506ef9959d92da7cadb2366a3d7d5e7..3c55168a461d3d897491d19a845e007dc2ef4b17 100644
+index 065ca742f343cef8d0a0b9404545b4884742cfde..268c9ccd9716ef1791bf1a97d1385d3f3d0f7449 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -107,6 +107,8 @@ import {
@@ -828,7 +828,7 @@ index a16168a5c506ef9959d92da7cadb2366a3d7d5e7..3c55168a461d3d897491d19a845e007d
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -4656,6 +4685,54 @@ const layerWsRpc = (
+@@ -4655,6 +4684,54 @@ const layerWsRpc = (
                    }),
                ),
              ),
@@ -1458,15 +1458,15 @@ index d87ebca44f4fe25f4005568156658f3f6221dfe7..4ab3105d28fda465bbf39ca71db666fd
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 539fd818e2aae64a1abed4a5bce225aca5fc971e..9eef9b4893ff3bb382620ea07606e13b65b88421 100644
+index 01912e4a8fc547a536529a4c06f2b24aad1ad6c9..7d5947e28aee5ae75addfb3ff7b177819b295a88 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23784,5 +23784,49 @@
-     " erneut über die Update-Schaltfläche."
-   ],
-   "c0c3e4ea794510a1": "G Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
--  "6df104e7c86210ec": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du G Code gegeben hast."
-+  "6df104e7c86210ec": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du G Code gegeben hast.",
+@@ -23811,5 +23811,49 @@
+     ") unter ",
+     ["path"],
+     " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `gcode` auszuführen."
+-  ]
++  ],
 +  "f59693ffa2e05532": "Der Ordner konnte nicht erstellt werden. Versuche es erneut.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Neuer Ordner",
@@ -1513,15 +1513,15 @@ index 539fd818e2aae64a1abed4a5bce225aca5fc971e..9eef9b4893ff3bb382620ea07606e13b
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 63dd9adf120a0ae82380492766b3dff833d9ff23..ac7b87fbd3fd6758cbd03c9fd0348fa0f6351688 100644
+index fb5b20f9a06445b79b16485b3599939289083794..e74ebfb5928d9418ded46a6f95f7684f23e63b2b 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23409,5 +23409,49 @@
-     " again from the update button."
-   ],
-   "c0c3e4ea794510a1": "G Code reads these from each agent, system-wide. Pick which agents to allow.",
--  "6df104e7c86210ec": "Asks Grok Build for your account's usage, using the API key you gave G Code."
-+  "6df104e7c86210ec": "Asks Grok Build for your account's usage, using the API key you gave G Code.",
+@@ -23432,5 +23432,49 @@
+     ") at ",
+     ["path"],
+     ", which is not on your PATH yet. Add its folder to your PATH to run `gcode`."
+-  ]
++  ],
 +  "f59693ffa2e05532": "Could not create folder. Try again.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "New folder",
@@ -1568,15 +1568,15 @@ index 63dd9adf120a0ae82380492766b3dff833d9ff23..ac7b87fbd3fd6758cbd03c9fd0348fa0
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 2e2cf84cf7edb7d5b0fe340cbbb5ea68d9917214..b7b1640b1d8dff9f82970b6870cb5a4040eef621 100644
+index 1524e43d0535752868167581b11ec8e31b27058a..c40bbc82decdcbd0167d4f886fa339c4a19822f1 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23714,5 +23714,49 @@
-     " desde el botón de actualizar."
-   ],
-   "c0c3e4ea794510a1": "G Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
--  "6df104e7c86210ec": "Consulta a Grok Build el uso de tu cuenta con la clave de API que diste a G Code."
-+  "6df104e7c86210ec": "Consulta a Grok Build el uso de tu cuenta con la clave de API que diste a G Code.",
+@@ -23741,5 +23741,49 @@
+     ") en ",
+     ["path"],
+     ", que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `gcode`."
+-  ]
++  ],
 +  "f59693ffa2e05532": "No se pudo crear la carpeta. Inténtalo de nuevo.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Nueva carpeta",
@@ -1623,15 +1623,15 @@ index 2e2cf84cf7edb7d5b0fe340cbbb5ea68d9917214..b7b1640b1d8dff9f82970b6870cb5a40
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 5edc1f70cf701959636a6e90962df9684c995b03..3e3904e7c27abc8f643af6fefd72d3e67b56d048 100644
+index 02fc94637311b4ae17acf9eef0f73c1ec55f254f..dbf6f44156675dfc87512f59cfe547f4e0460fd2 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23822,5 +23822,49 @@
-     " depuis le bouton de mise à jour."
-   ],
-   "c0c3e4ea794510a1": "G Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
--  "6df104e7c86210ec": "Demande à Grok Build l’utilisation de votre compte, avec la clé d’API fournie à G Code."
-+  "6df104e7c86210ec": "Demande à Grok Build l’utilisation de votre compte, avec la clé d’API fournie à G Code.",
+@@ -23849,5 +23849,49 @@
+     ") dans ",
+     ["path"],
+     ", qui n’est pas encore dans votre PATH. Ajoutez son dossier à votre PATH pour exécuter `gcode`."
+-  ]
++  ],
 +  "f59693ffa2e05532": "Impossible de créer le dossier. Réessayez.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Nouveau dossier",
@@ -1678,15 +1678,15 @@ index 5edc1f70cf701959636a6e90962df9684c995b03..3e3904e7c27abc8f643af6fefd72d3e6
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index fb66b0e9f8335af41fce4c4c5a8608f336757865..4f1b985a864326946f30da958c3e0709e6a63a63 100644
+index 69e0f48e1167dce84a93042723b163f8931c6f27..55fceee367365e38848eaa4968f988fbb992ee3e 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22647,5 +22647,49 @@
-     " をインストールしてください。"
-   ],
-   "c0c3e4ea794510a1": "G Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
--  "6df104e7c86210ec": "G Code に設定した API キーを使って、Grok Build にアカウントの使用状況を問い合わせます。"
-+  "6df104e7c86210ec": "G Code に設定した API キーを使って、Grok Build にアカウントの使用状況を問い合わせます。",
+@@ -22674,5 +22674,49 @@
+     ") の ",
+     ["path"],
+     " にインストールしましたが、まだ PATH に含まれていません。`gcode` を実行するには、そのフォルダーを PATH に追加してください。"
+-  ]
++  ],
 +  "f59693ffa2e05532": "フォルダーを作成できませんでした。もう一度お試しください。",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "新しいフォルダー",
@@ -1733,15 +1733,15 @@ index fb66b0e9f8335af41fce4c4c5a8608f336757865..4f1b985a864326946f30da958c3e0709
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index dff64d71c36dfb4f434fd6ecb396b454cdc3d4bd..0235be8782b3ed6c8eb0606b53c2e4c77bb304b3 100644
+index fa70f5bcdb8bed0562b6654de857f26031ba133b..9b5e4dab795f5d2ee0c58ddf8359629526229e37 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22465,5 +22465,49 @@
-     "을(를) 다시 설치하세요."
-   ],
-   "c0c3e4ea794510a1": "G Code는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
--  "6df104e7c86210ec": "G Code에 입력한 API 키로 Grok Build에 계정 사용량을 조회합니다."
-+  "6df104e7c86210ec": "G Code에 입력한 API 키로 Grok Build에 계정 사용량을 조회합니다.",
+@@ -22492,5 +22492,49 @@
+     ")의 ",
+     ["path"],
+     "에 설치되었지만 아직 PATH에 없습니다. `gcode`를 실행하려면 해당 폴더를 PATH에 추가하세요."
+-  ]
++  ],
 +  "f59693ffa2e05532": "폴더를 만들 수 없습니다. 다시 시도하세요.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "새 폴더",
@@ -1788,15 +1788,15 @@ index dff64d71c36dfb4f434fd6ecb396b454cdc3d4bd..0235be8782b3ed6c8eb0606b53c2e4c7
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 94e274558ca268d04e1ac2a73326d1605f6baa4f..35ff09f00e9528b6b2f68c151d8d2c2e19f09cf3 100644
+index dade415d7b9ffe6a545319a1d357c82101214494..3ea55d5d1839e7215c328aa994dc24fc07397a89 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25412,5 +25412,49 @@
-     " ponownie z przycisku aktualizacji."
-   ],
-   "c0c3e4ea794510a1": "G Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
--  "6df104e7c86210ec": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w G Code."
-+  "6df104e7c86210ec": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w G Code.",
+@@ -25439,5 +25439,49 @@
+     ") w ",
+     ["path"],
+     ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `gcode`."
+-  ]
++  ],
 +  "f59693ffa2e05532": "Nie udało się utworzyć folderu. Spróbuj ponownie.",
 +  "19c50f5a7f009a73": "Nie udało się utworzyć pliku. Spróbuj ponownie.",
 +  "052cfecdebf6081d": "Nowy folder",
@@ -1843,15 +1843,15 @@ index 94e274558ca268d04e1ac2a73326d1605f6baa4f..35ff09f00e9528b6b2f68c151d8d2c2e
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index bf3c9bc876795c86a7ab4176e12876ad3dd29ccc..3206b1a8132eeeed2e3767cc1f5810e7e8fa5517 100644
+index 0bf143c57805adde110989156a4d0c3a42f96848..431b5cc71d70fa95f906b65bfc960576bf2c9a0a 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23723,5 +23723,49 @@
-     " novamente pelo botão de atualização."
-   ],
-   "c0c3e4ea794510a1": "O G Code lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
--  "6df104e7c86210ec": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao G Code."
-+  "6df104e7c86210ec": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao G Code.",
+@@ -23750,5 +23750,49 @@
+     ") em ",
+     ["path"],
+     ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `gcode`."
+-  ]
++  ],
 +  "f59693ffa2e05532": "Não foi possível criar a pasta. Tente novamente.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Nova pasta",
@@ -1898,15 +1898,15 @@ index bf3c9bc876795c86a7ab4176e12876ad3dd29ccc..3206b1a8132eeeed2e3767cc1f5810e7
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index fe8e57672833513d1b47f1029cea9d2d262d7b69..51a07072f7af1d1b62716ef7ad7ca72aa052031a 100644
+index 7d04ad89778ad24dcedfdca1e79e203c7767d56c..fb178ebb109b6fd7e73425fa29a6804daff748a8 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25257,5 +25257,49 @@
-     " снова с помощью кнопки обновления."
-   ],
-   "c0c3e4ea794510a1": "G Code читает это у каждого агента по всей системе. Выберите, каким агентам это разрешить.",
--  "6df104e7c86210ec": "Запрашивает у Grok Build использование вашего аккаунта с API-ключом, который вы указали в G Code."
-+  "6df104e7c86210ec": "Запрашивает у Grok Build использование вашего аккаунта с API-ключом, который вы указали в G Code.",
+@@ -25284,5 +25284,49 @@
+     ") в ",
+     ["path"],
+     ", но этот путь ещё не в PATH. Добавьте его папку в PATH, чтобы запускать `gcode`."
+-  ]
++  ],
 +  "f59693ffa2e05532": "Не удалось создать папку. Попробуйте ещё раз.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Новая папка",
@@ -1953,15 +1953,15 @@ index fe8e57672833513d1b47f1029cea9d2d262d7b69..51a07072f7af1d1b62716ef7ad7ca72a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 0106e18092da8fb40557056a80bc0ffedc16f052..43d3a61da799c22a419a6ca327d91c443a0106ed 100644
+index 212a5225de10d7d65082ab47378c7da47c5e48c5..e086f63948bec0fd0ce633577bb797ada8f7e624 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23551,5 +23551,49 @@
-     " igen med uppdateringsknappen."
-   ],
-   "c0c3e4ea794510a1": "G Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
--  "6df104e7c86210ec": "Frågar Grok Build om kontots användning med API-nyckeln du gav G Code."
-+  "6df104e7c86210ec": "Frågar Grok Build om kontots användning med API-nyckeln du gav G Code.",
+@@ -23578,5 +23578,49 @@
+     ") i ",
+     ["path"],
+     ", som inte finns i din PATH än. Lägg till mappen i din PATH för att köra `gcode`."
+-  ]
++  ],
 +  "f59693ffa2e05532": "Det gick inte att skapa mappen. Försök igen.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Ny mapp",
@@ -2008,15 +2008,15 @@ index 0106e18092da8fb40557056a80bc0ffedc16f052..43d3a61da799c22a419a6ca327d91c44
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 83969e7b53b45b6f64bdb847dfc998e8d4bf8d3d..00caac8aae038cb013f7a869f43f3e7d3295f777 100644
+index 4d4735f709db33b2b30ffd89634f73cca564d759..8145c6e422109b1749a27a7e99e0caec3f5fe8c3 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -22076,5 +22076,49 @@
-   ],
-   "f1e31738c36b770a": ["G Code 仍为 ", ["current"], "。请通过更新按钮重新安装 ", ["version"], "。"],
-   "c0c3e4ea794510a1": "G Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
--  "6df104e7c86210ec": "使用你提供给 G Code 的 API 密钥，向 Grok Build 查询你账户的用量。"
-+  "6df104e7c86210ec": "使用你提供给 G Code 的 API 密钥，向 Grok Build 查询你账户的用量。",
+@@ -22099,5 +22099,49 @@
+     ") 的 ",
+     ["path"],
+     "，但它尚未在你的 PATH 中。请将其所在文件夹添加到 PATH 以运行 `gcode`。"
+-  ]
++  ],
 +  "f59693ffa2e05532": "无法创建文件夹。请重试。",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "新建文件夹",
@@ -2087,10 +2087,10 @@ index 3e12be58f5795500e84f5b9e7bb8ec0307ad64f7..1bb20c803d1825714bcb2e0dff631013
  
  Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
 diff --git a/docs/user/remote-access.md b/docs/user/remote-access.md
-index 0bc763c266ccbeb583c3eec9c8b6ca867a59c52e..6bc9baddc844d21edfcaedfe03afe9a5b3f9a1a6 100644
+index 97430bf326c413c62cfb93c02c122a298b12c501..e77180affdb1102060edbc84e1599e78b2a138f4 100644
 --- a/docs/user/remote-access.md
 +++ b/docs/user/remote-access.md
-@@ -142,6 +142,8 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
+@@ -146,6 +146,8 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
  
  Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
  
@@ -2477,7 +2477,7 @@ index 7b4ddb7cf58d67b9ee0cdd77c6677ad852fe952b..98f1e3ee2e30a9bd6eacbe95c5b147b5
    projectId: ProjectId,
  });
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index e7d495ddb3e1b52174b86e327459d4cf3b8c3e70..56412df0c23df8f465df40454f2ca9524364bcfe 100644
+index 45377a7b9d3549d98cbba5aa5410317aadd0e3af..337f98e29be4df70aaae2178db7b4072c461f675 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
 @@ -342,6 +342,12 @@ import {
@@ -2504,7 +2504,7 @@ index e7d495ddb3e1b52174b86e327459d4cf3b8c3e70..56412df0c23df8f465df40454f2ca952
    projectsMutate: "projects.mutate",
    projectsEnsureScratch: "projects.ensureScratch",
    projectsCreateNew: "projects.createNew",
-@@ -1846,6 +1856,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
+@@ -1849,6 +1859,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
    error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
  });
  
@@ -2534,7 +2534,7 @@ index e7d495ddb3e1b52174b86e327459d4cf3b8c3e70..56412df0c23df8f465df40454f2ca952
  const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
    payload: ProjectMutation,
    success: Project,
-@@ -2944,6 +2977,10 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2947,6 +2980,10 @@ export const WsRpcGroup = RpcGroup.make(
    WsProjectsCreateFromThreadRpc,
    WsThreadsMoveWorkspaceRpc,
    WsProjectsWriteFileRpc,

@@ -19,7 +19,7 @@ index 396889e8b25ffbcb72acb1e89fe4720317d7d2b2..f87f636a6f888c35784d5c292ad676a9
              isBrowserPartition: () => {
                throw new Error("unexpected browser partition lookup");
 diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
-index 3063257797f70c32d868d4985a725efc84c0bd09..ae6cc9c799d2f5e0c27dcf28feea7287162dd16b 100644
+index a43f80ec1b1a7672c63c5a8f49f67e54b8e60987..7444cc96eb6d4febd9f05df408981c181c69329b 100644
 --- a/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
 +++ b/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
 @@ -16,7 +16,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -111,7 +111,19 @@ index 3063257797f70c32d868d4985a725efc84c0bd09..ae6cc9c799d2f5e0c27dcf28feea7287
            assert.notInclude(config.args, "/usr/bin/node");
            assert.equal(config.wslRuntimeId, `sha256-${archiveHash}`);
            assert.equal(config.wslT3Home, t3Home);
-@@ -575,7 +597,7 @@ describe("DesktopBackendConfiguration", () => {
+@@ -510,9 +532,9 @@ describe("DesktopBackendConfiguration", () => {
+             wslLaunches.push("wslpath");
+             return Option.some("/mnt/c/app");
+           },
+-          getDistroIp: () => {
++          getNetwork: () => {
+             wslLaunches.push("hostname -I");
+-            return Option.some("172.27.0.99");
++            return { ip: "172.27.0.99", mode: "nat" };
+           },
+         }),
+       },
+@@ -602,7 +624,7 @@ describe("DesktopBackendConfiguration", () => {
                DesktopWslEnvironment.layerTest({
                  isAvailable: true,
                  windowsToWslPath: () => Option.some("/mnt/c/repo/apps/server/src/index.ts"),
@@ -120,7 +132,7 @@ index 3063257797f70c32d868d4985a725efc84c0bd09..ae6cc9c799d2f5e0c27dcf28feea7287
                }),
              ),
              Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),
-@@ -624,7 +646,7 @@ describe("DesktopBackendConfiguration", () => {
+@@ -651,7 +673,7 @@ describe("DesktopBackendConfiguration", () => {
                DesktopWslEnvironment.layerTest({
                  isAvailable: true,
                  windowsToWslPath: () => Option.some("/mnt/c/repo/apps/server/src/index.ts"),
@@ -130,7 +142,7 @@ index 3063257797f70c32d868d4985a725efc84c0bd09..ae6cc9c799d2f5e0c27dcf28feea7287
              ),
              Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),
 diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
-index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea65fae53d3 100644
+index bae29852375cf957ce5d694c2984864ede8c6aff..aa89e9efe168db27ae1b25f01645fa2a215f8c85 100644
 --- a/apps/desktop/src/backend/DesktopBackendConfiguration.ts
 +++ b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
 @@ -124,6 +124,12 @@ const WSL_FORWARDED_ENV_NAMES = [
@@ -146,7 +158,7 @@ index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea6
  
  const nodeBinDirOf = (nodePath: string): string => {
    const lastSlash = nodePath.lastIndexOf("/");
-@@ -496,7 +502,6 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
+@@ -487,7 +493,6 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
    } as const;
  });
  
@@ -154,7 +166,7 @@ index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea6
  const isLocalHostIpv4 = (ip: string): boolean => {
    const interfaces = NodeOS.networkInterfaces();
    for (const list of Object.values(interfaces)) {
-@@ -629,6 +634,8 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+@@ -620,6 +625,8 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
      desktopBootstrapToken: input.bootstrapToken,
      desktopBootstrapSecret: input.bootstrapSecret,
      desktopReadinessSecret: input.readiness.secret,
@@ -163,11 +175,13 @@ index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea6
      // PortSchema rejects 0 even when Tailscale Serve is disabled.
      tailscaleServeEnabled: false,
      tailscaleServePort: 443,
-@@ -674,14 +681,10 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+@@ -673,16 +680,12 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
    const runningDistro = preflight._tag === "Ready" ? preflight.runningDistro : null;
    const distroForConfig = runningDistro ?? input.distro;
  
--  const distroIp = yield* wslEnvironment.getDistroIp(distroForConfig);
+-  const distroIp = wslAvailable
+-    ? yield* wslEnvironment.getDistroIp(distroForConfig)
+-    : Option.none<string>();
 -  const usesSharedNetworkStack = Option.match(distroIp, {
 -    onNone: () => false,
 -    onSome: (ip) => isLocalHostIpv4(ip),
@@ -175,14 +189,16 @@ index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea6
 -  const rendererHost = usesSharedNetworkStack
 -    ? "127.0.0.1"
 -    : Option.getOrElse(distroIp, () => "127.0.0.1");
-+  const { mode, ip } = yield* wslEnvironment.getNetwork(distroForConfig);
++  const { mode, ip } = wslAvailable
++    ? yield* wslEnvironment.getNetwork(distroForConfig)
++    : { mode: null, ip: null };
 +  // VirtioProxy and older WSL releases without wslinfo can also share a Windows address.
 +  const shared = mode === "mirrored" || (ip !== null && isLocalHostIpv4(ip));
 +  const rendererHost = shared || ip === null ? "127.0.0.1" : ip;
    const httpBaseUrl = new URL(`http://${rendererHost}:${input.port}`);
  
    const distroArgs = distroForConfig ? ["-d", distroForConfig] : [];
-@@ -718,7 +721,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+@@ -719,7 +722,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
      bootstrap,
      bootstrapDelivery: "stdin" as const,
      httpBaseUrl,
@@ -191,7 +207,7 @@ index f06ccc7576b24bd14a2ab450f8f03dfe9ed43b5b..61bad9dc872bb153cdea3544c17b6ea6
      readinessProbe: input.readiness.probe,
      ...(input.hostTailscaleServe === undefined
        ? {}
-@@ -766,12 +769,16 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+@@ -767,12 +770,16 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
        "--cd",
        "~",
        "--exec",
@@ -806,7 +822,7 @@ index 8493170a88b03174fb6d20f8d11cfd0d08666049..b1f33c38fac733846e61750419296a8d
    forwardPort,
    stopPortForward,
 diff --git a/apps/desktop/src/ipc/methods/window.test.ts b/apps/desktop/src/ipc/methods/window.test.ts
-index c0cb20000d9ede06620b06180a4e1ee83bc7f666..43015a8e3562e06f4c872fd2e1c58185617cda81 100644
+index 2e6908a48ba30f7b4d7a6a2d571dde9308d37987..136e8752aefc338fe1e7560da20590e3bc5b0762 100644
 --- a/apps/desktop/src/ipc/methods/window.test.ts
 +++ b/apps/desktop/src/ipc/methods/window.test.ts
 @@ -33,6 +33,7 @@ import * as ElectronDialog from "../../electron/ElectronDialog.ts";
@@ -849,16 +865,16 @@ index c0cb20000d9ede06620b06180a4e1ee83bc7f666..43015a8e3562e06f4c872fd2e1c58185
  describe("getLocalEnvironmentBootstraps", () => {
    it.effect("hands out the current window's token to a backend launched with the secret", () =>
      Effect.gen(function* () {
-@@ -186,6 +205,8 @@ describe("pickFolder", () => {
-           // Debian became the Windows default after wsl:default started on Ubuntu.
+@@ -187,6 +206,8 @@ describe("pickFolder", () => {
            DesktopWslEnvironment.layerTest({
              isAvailable: true,
+             recheckAvailability: () => wslInstalled,
 +            windowsToWslPath: (distro) =>
 +              Option.some(distro === "Ubuntu" ? "/drives/c/repo" : "/mnt/c/repo"),
              distros: [
                { name: "Ubuntu", isDefault: false, version: 2 },
                { name: "Debian", isDefault: true, version: 2 },
-@@ -199,6 +220,7 @@ describe("pickFolder", () => {
+@@ -200,6 +221,7 @@ describe("pickFolder", () => {
      Effect.gen(function* () {
        const debian = "\\\\wsl$\\Debian\\tmp\\demo";
        const spaced = "\\\\wsl$\\Debian Dev\\tmp\\demo";
@@ -866,7 +882,7 @@ index c0cb20000d9ede06620b06180a4e1ee83bc7f666..43015a8e3562e06f4c872fd2e1c58185
        assert.strictEqual(yield* pick("wsl:default", debian), debian);
        assert.strictEqual(yield* pick("wsl:default", spaced), spaced);
        assert.strictEqual(
-@@ -223,6 +245,37 @@ describe("pickFolder", () => {
+@@ -226,6 +248,37 @@ describe("pickFolder", () => {
    );
  });
  
@@ -904,7 +920,7 @@ index c0cb20000d9ede06620b06180a4e1ee83bc7f666..43015a8e3562e06f4c872fd2e1c58185
  describe("toLocalBackendPath", () => {
    const { runningDistro: _, ...windowsConfig } = readyWslConfig;
    it.effect("converts paths through wslpath only for backends running in WSL", () =>
-@@ -237,6 +290,8 @@ describe("toLocalBackendPath", () => {
+@@ -240,6 +293,8 @@ describe("toLocalBackendPath", () => {
          "/home/me/repo",
        );
        assert.strictEqual(yield* convert("wsl:default", "\\\\wsl$\\Debian\\home\\me\\repo"), null);
@@ -914,7 +930,7 @@ index c0cb20000d9ede06620b06180a4e1ee83bc7f666..43015a8e3562e06f4c872fd2e1c58185
          yield* convert("primary", "\\\\wsl$\\Debian\\home\\me\\repo"),
          "\\\\wsl$\\Debian\\home\\me\\repo",
 diff --git a/apps/desktop/src/ipc/methods/window.ts b/apps/desktop/src/ipc/methods/window.ts
-index d21311ce05998fb0731cb7ef73b71604c32febe9..71407f7b297dbcd3cbbcf3f5fc53bf8fd0260ada 100644
+index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c951998c5b653 100644
 --- a/apps/desktop/src/ipc/methods/window.ts
 +++ b/apps/desktop/src/ipc/methods/window.ts
 @@ -6,6 +6,7 @@ import {
@@ -1020,10 +1036,10 @@ index d21311ce05998fb0731cb7ef73b71604c32febe9..71407f7b297dbcd3cbbcf3f5fc53bf8f
 +        : targetId;
 +    const wslDistro = backendId ? yield* runningWslDistro(backendId) : null;
 +    const useWsl = wslDistro !== null;
-     const defaultPath = useWsl
-       ? Option.fromNullishOr(
-           resolveWslPickFolderDefaultPath(
-@@ -341,7 +311,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+     // The target can outlive WSL itself; without WSL the lookups below run its install stub.
+     if (useWsl && !(yield* wslEnvironment.recheckAvailability)) {
+       return null;
+@@ -345,7 +315,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
              Option.getOrNull(yield* wslEnvironment.getUserHome(wslDistro)),
            ),
          )
@@ -1034,7 +1050,7 @@ index d21311ce05998fb0731cb7ef73b71604c32febe9..71407f7b297dbcd3cbbcf3f5fc53bf8f
      const selectedPath = yield* dialog.pickFolder({
        owner: yield* electronWindow.focusedMainOrFirst,
        defaultPath,
-@@ -349,15 +321,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+@@ -353,15 +325,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
      if (Option.isNone(selectedPath)) {
        return null;
      }
@@ -1054,7 +1070,7 @@ index d21311ce05998fb0731cb7ef73b71604c32febe9..71407f7b297dbcd3cbbcf3f5fc53bf8f
      }
      const converted = yield* windowsPathToWsl(wslDistro, selectedPath.value);
      return Option.getOrElse(converted, () => selectedPath.value);
-@@ -382,6 +352,15 @@ export const toLocalBackendPath = DesktopIpc.makeIpcMethod({
+@@ -386,6 +356,15 @@ export const toLocalBackendPath = DesktopIpc.makeIpcMethod({
    }),
  });
  
@@ -1727,7 +1743,7 @@ index 7d57d08a56ebcc260c7dd83085cbbac55965e965..a2289c04af6653a9ce6d4f333d6620c0
      },
    );
 diff --git a/apps/desktop/src/wsl/DesktopWslBackend.ts b/apps/desktop/src/wsl/DesktopWslBackend.ts
-index 4ca0021e15822d61f028261e4280af36179974fe..a94c812ce3a7ebde4a694762385116342f55496e 100644
+index 129111f18057f899e65d167f8686e6df5798cf75..507f2815526cb9c097e7d4831c87739cddb55bd6 100644
 --- a/apps/desktop/src/wsl/DesktopWslBackend.ts
 +++ b/apps/desktop/src/wsl/DesktopWslBackend.ts
 @@ -15,7 +15,7 @@ import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
@@ -1767,19 +1783,19 @@ index 4ca0021e15822d61f028261e4280af36179974fe..a94c812ce3a7ebde4a69476238511634
          Effect.asSome,
          Effect.catch((error) =>
 diff --git a/apps/desktop/src/wsl/DesktopWslEnvironment.test.ts b/apps/desktop/src/wsl/DesktopWslEnvironment.test.ts
-index 4250e95e10d72f16d210d82bd6e7710a014414b8..48652febd7e9e23387ebc6cae2ddfadebee258c1 100644
+index 7b1307c50fb52a87e93d30cef0dd90bf6798e8a8..fa39d44ee5b5b2d6b7c11fa5fa09d78fc12b2a03 100644
 --- a/apps/desktop/src/wsl/DesktopWslEnvironment.test.ts
 +++ b/apps/desktop/src/wsl/DesktopWslEnvironment.test.ts
-@@ -20,7 +20,7 @@ import {
+@@ -21,7 +21,7 @@ import {
    buildWslRuntimeProbeScript,
    parseResolvedPath,
    parseWslRuntimeRoot,
 -  windowsToWslPathImpl,
 +  runWslPath,
+   WslServiceRegistry,
+   type WslServiceRegistryReader,
  } from "./DesktopWslEnvironment.ts";
- 
- // The install script only fails the way this file cares about when a real shell
-@@ -332,7 +332,7 @@ describe("makeIsAvailable", () => {
+@@ -441,7 +441,7 @@ describe("makeIsAvailable", () => {
    );
  });
  
@@ -1788,7 +1804,7 @@ index 4250e95e10d72f16d210d82bd6e7710a014414b8..48652febd7e9e23387ebc6cae2ddfade
    it.effect("runs wslpath without a shell so folder names stay one literal argument", () =>
      Effect.gen(function* () {
        const spawned: Array<ChildProcess.Command> = [];
-@@ -357,7 +357,7 @@ describe("windowsToWslPathImpl", () => {
+@@ -466,7 +466,7 @@ describe("windowsToWslPathImpl", () => {
          );
        });
  
@@ -1798,10 +1814,10 @@ index 4250e95e10d72f16d210d82bd6e7710a014414b8..48652febd7e9e23387ebc6cae2ddfade
        );
  
 diff --git a/apps/desktop/src/wsl/DesktopWslEnvironment.ts b/apps/desktop/src/wsl/DesktopWslEnvironment.ts
-index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804155775b6 100644
+index cfff0258ce801b04cb833b7eed99239c42ee8658..53401b5e7299b93d7233eb082301706a6400271c 100644
 --- a/apps/desktop/src/wsl/DesktopWslEnvironment.ts
 +++ b/apps/desktop/src/wsl/DesktopWslEnvironment.ts
-@@ -103,9 +103,13 @@ export class DesktopWslEnvironment extends Context.Service<
+@@ -107,9 +107,13 @@ export class DesktopWslEnvironment extends Context.Service<
        distro: string | null,
        windowsPath: string,
      ) => Effect.Effect<Option.Option<string>>;
@@ -1817,7 +1833,7 @@ index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804
      // A null t3Home means the distro's login shell has no absolute T3CODE_HOME, so ~/.t3 applies.
      readonly prepareRuntime: (
        distro: string | null,
-@@ -1013,19 +1017,20 @@ const preWarmImpl = (
+@@ -1025,19 +1029,20 @@ const preWarmImpl = (
      }),
    ).pipe(Effect.timeoutOption(PRE_WARM_TIMEOUT), Effect.ignore);
  
@@ -1842,7 +1858,7 @@ index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804
          {
            stdin: "ignore",
            stdout: "pipe",
-@@ -1050,36 +1055,42 @@ export const windowsToWslPathImpl = (
+@@ -1062,36 +1067,42 @@ export const windowsToWslPathImpl = (
  
  const IPV4_PATTERN = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
  
@@ -1913,7 +1929,7 @@ index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804
    );
  
  const getUserHomeImpl = (
-@@ -1190,8 +1201,10 @@ export interface DesktopWslEnvironmentTestStub {
+@@ -1281,8 +1292,10 @@ export interface DesktopWslEnvironmentTestStub {
    readonly distros?: ReadonlyArray<WslDistro>;
    readonly distroListError?: DesktopWslDistroListError;
    readonly windowsToWslPath?: (distro: string | null, windowsPath: string) => Option.Option<string>;
@@ -1925,7 +1941,7 @@ index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804
    readonly prepareRuntime?: (
      distro: string | null,
      archive: WslRuntimeArchive,
-@@ -1227,11 +1240,19 @@ export const layerTest = (stub: DesktopWslEnvironmentTestStub = {}) => {
+@@ -1321,11 +1334,19 @@ export const layerTest = (stub: DesktopWslEnvironmentTestStub = {}) => {
            return Effect.succeed(stub.windowsToWslPath?.(distro, windowsPath) ?? Option.none());
          },
        ),
@@ -1947,8 +1963,8 @@ index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804
        }),
        prepareRuntime: Effect.fn("DesktopWslEnvironment.prepareRuntime")(
          function (distro, archive, t3Home) {
-@@ -1300,7 +1321,7 @@ export const layer = Layer.effect(
-     const isAvailable = Effect.succeed(wslAvailable);
+@@ -1394,7 +1415,7 @@ export const layer = Layer.effect(
+     const isAvailable = Effect.succeed(yield* recheckAvailability);
  
      const windowsToWslPath = (distro: string | null, windowsPath: string) =>
 -      provideSpawner(windowsToWslPathImpl(distro, windowsPath)).pipe(
@@ -1956,7 +1972,7 @@ index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804
          Effect.withSpan("desktop.wsl.windowsToWslPath"),
        );
  
-@@ -1314,9 +1335,6 @@ export const layer = Layer.effect(
+@@ -1408,9 +1429,6 @@ export const layer = Layer.effect(
        return resolved;
      });
  
@@ -1966,7 +1982,7 @@ index 4eeb9aeee21e3a4d1e817b9bb25cbbaa1f34e84a..d772d54b12ac11d2b34c3360f6b31804
      const probeDistros = provideSpawner(probeWslDistros).pipe(
        Effect.withSpan("desktop.wsl.probeDistros"),
      );
-@@ -1332,8 +1350,16 @@ export const layer = Layer.effect(
+@@ -1427,8 +1445,16 @@ export const layer = Layer.effect(
          return provideSpawner(preWarmImpl(distro));
        }),
        windowsToWslPath,
@@ -3025,7 +3041,7 @@ index ba06df4bd3cfbf41af024771ae49176677281a63..da5840d40b45405100368534cdf9ba69
    const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
    const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 09952b1a4732431daa24e04fbb0946be866c5040..a4892399245adfec8ddaa6687b6e539ab75f18b2 100644
+index 06060aec0c34efa8ea5e54a63d55eb8dca91765b..c40d45efe1658e788f81fb5103c05920f5ee6896 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -329,7 +329,6 @@ import {
@@ -3476,10 +3492,10 @@ index 32026b46302399c30e9f9b6d6739088441d8ef8d..f3cd4fdae5bf7f6ae3f966227130864e
            case "copy-branch":
              if (thread.branch) {
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 78f157b1ef13a0d55f96b6cc7e5d324705012e37..fccfc479f58a429bb5a22d97819a6c455a0e7eab 100644
+index a77e2aeb59e825174801e90db2047260fa0be67b..e532585fedf741f60afad45750b2dc6c8446f4b9 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -3895,14 +3895,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -3898,14 +3898,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      const target = resolveFolderTarget();
      if (!pickFolder || target === "remote") return;
      const draftKey = attachmentTargetKeyRef.current;
@@ -4710,12 +4726,12 @@ index 592fdee03f8ca1ebf87b8d5ec32a62f1247e3874..1fff114c4cc1c3368ea3c3faac2798c9
          }
          case "copy-branch":
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 92cb6d46466482435ad2c4cafb0a2e30f63e8429..be53cc284c3abe7f584b1aab11c2fd84682d2df2 100644
+index 3c35d48d095d0fb66237e97c599d1b711abb3bbf..f2d23c1939ae6dab73827410a800cad0d8e1b9a4 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23526,6 +23526,8 @@
-   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
-   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
+@@ -23539,6 +23539,8 @@
+   "73002d07c97d5cdf": "Gemeinsame Panelbreite auf Standard zurücksetzen",
+   "7617d40445b3d64c": "In jedem Thread dieselbe Breite für das rechte Panel verwenden",
    "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
 +  "de2c358d80b82274": "Linux-Pfad kopieren",
 +  "b104b71705cc7fc0": "Windows-Pfad kopieren",
@@ -4723,12 +4739,12 @@ index 92cb6d46466482435ad2c4cafb0a2e30f63e8429..be53cc284c3abe7f584b1aab11c2fd84
      "G Code kann den Relay-Client unter ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index a94dbbc2cd0d3243a207e6131066f146098c8337..18f725c3e66e20952d7318fcf3b744b623201176 100644
+index d817ada065c7b3131059a916c630ce3dfdb0be45..3f73afb9245ae1a3468c990b528ae879266ad6a6 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23152,6 +23152,8 @@
-   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
-   "3f03e263cdc77407": "Send again once they appear in the draft.",
+@@ -23165,6 +23165,8 @@
+   "1774ab1bf4f8947d": "Shared panel width",
+   "0a29678f5952bd2d": "right side panel diff changes browser resize size every all threads",
    "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
 +  "de2c358d80b82274": "Copy Linux path",
 +  "b104b71705cc7fc0": "Copy Windows path",
@@ -4736,10 +4752,10 @@ index a94dbbc2cd0d3243a207e6131066f146098c8337..18f725c3e66e20952d7318fcf3b744b6
      "G Code cannot install the relay client automatically on ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index ff31e6df5e23ff29f542167f4baece75fa7a2c18..02ad304f2222d4bcb997ce876bd46c8209a8798e 100644
+index 6243e71d7c776164e198e6e6c2732bfa7503fc39..4117bb96a7eb16ec820f2abfe0f96e4f1e22504c 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23460,6 +23460,8 @@
+@@ -23473,6 +23473,8 @@
      ["version"],
      " manualmente en este equipo."
    ],
@@ -4749,10 +4765,10 @@ index ff31e6df5e23ff29f542167f4baece75fa7a2c18..02ad304f2222d4bcb997ce876bd46c82
      "G Code no puede instalar automáticamente el cliente del relay en ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index d6203fd7e7f875e435982071c6a28bf243cfbbbf..2af323d52c01981a9249d976624e6eabe2574ecd 100644
+index b754c3fb64a7193f65121db9cc6527b48ecc35ec..e4b9283141998896e0ed0729ea0fdb10ab61855a 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23563,6 +23563,8 @@
+@@ -23576,6 +23576,8 @@
      ["version"],
      "."
    ],
@@ -4762,12 +4778,12 @@ index d6203fd7e7f875e435982071c6a28bf243cfbbbf..2af323d52c01981a9249d976624e6eab
      "G Code ne peut pas installer automatiquement le client relais sur ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 41f89ebea475078bb020228a23986c1ab57c32e0..cdc7b036f83a47807f853ae7d72c096ce9202ca7 100644
+index bba991d9cd64256a0e4fcf9b3fd67b42e5ec02ac..4bd2ed96bfd70f59236bc7465d8e60489e00512c 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22389,6 +22389,8 @@
-   "215ec8bfe5df602c": "スキルの指示をまだこのメッセージに挿入しています。",
-   "3f03e263cdc77407": "下書きに表示されたら、もう一度送信してください。",
+@@ -22402,6 +22402,8 @@
+   "73002d07c97d5cdf": "パネル幅の共有をデフォルトにリセット",
+   "7617d40445b3d64c": "すべてのスレッドで同じ右パネルの幅を使用する",
    "90c955fe97fc870f": ["このマシンで G Code を手動で ", ["version"], " に更新してください。"],
 +  "de2c358d80b82274": "Linux パスをコピー",
 +  "b104b71705cc7fc0": "Windows パスをコピー",
@@ -4775,12 +4791,12 @@ index 41f89ebea475078bb020228a23986c1ab57c32e0..cdc7b036f83a47807f853ae7d72c096c
      "G Code は ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index e7ed5e86041e6fd42464aa1d8c20715124a7b5f1..91c762601ea3ca78a53ec55fa5e966f9f91f266c 100644
+index b556083d24d76dc26dda96972c8fb597c0ed6e18..a2008981774881db445fcbb4ebd47a826990fb43 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22207,6 +22207,8 @@
-   "215ec8bfe5df602c": "스킬 지침을 아직 이 메시지에 삽입하는 중입니다.",
-   "3f03e263cdc77407": "초안에 표시되면 다시 보내세요.",
+@@ -22220,6 +22220,8 @@
+   "73002d07c97d5cdf": "공유 패널 너비 기본값으로 재설정",
+   "7617d40445b3d64c": "모든 스레드에서 동일한 오른쪽 패널 너비 사용",
    "90c955fe97fc870f": ["이 컴퓨터에서 G Code를 ", ["version"], " 버전으로 수동 업데이트하세요."],
 +  "de2c358d80b82274": "Linux 경로 복사",
 +  "b104b71705cc7fc0": "Windows 경로 복사",
@@ -4788,12 +4804,12 @@ index e7ed5e86041e6fd42464aa1d8c20715124a7b5f1..91c762601ea3ca78a53ec55fa5e966f9
      "G Code는 ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index ecd564b95f412b30227956550de85b80f66f433d..cd93dd71dd910d9e333eb142822dfd082dc3a8f5 100644
+index e75530ad50c65d7a5d41c60b61be586bd24713a7..739c55416068fa4bf9582e330b7f8fcc1c0bf4d4 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25154,6 +25154,8 @@
-   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-   "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
+@@ -25167,6 +25167,8 @@
+   "73002d07c97d5cdf": "Przywróć domyślną wspólną szerokość panelu",
+   "7617d40445b3d64c": "Używaj tej samej szerokości prawego panelu w każdym wątku",
    "90c955fe97fc870f": ["Zaktualizuj ręcznie G Code do wersji ", ["version"], " na tym komputerze."],
 +  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
 +  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
@@ -4801,10 +4817,10 @@ index ecd564b95f412b30227956550de85b80f66f433d..cd93dd71dd910d9e333eb142822dfd08
      "G Code nie może automatycznie zainstalować klienta relay na ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index ea76c0db7e223243563a11b4f14f39cc40307346..dfe6a7a331c1099995641d31c0581bc1b8ac048f 100644
+index c85594b609ab00c3ceea7bd1ed8c5f3c8255f15e..d065649c448d170239d2c9fbc912fcf594d8f654 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23460,6 +23460,8 @@
+@@ -23473,6 +23473,8 @@
      ["version"],
      " nesta máquina."
    ],
@@ -4814,12 +4830,12 @@ index ea76c0db7e223243563a11b4f14f39cc40307346..dfe6a7a331c1099995641d31c0581bc1
      "O G Code não consegue instalar o cliente do relay automaticamente em ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index a11e22952efe9c6942f7a19462acc13af75885da..13dfb62bb8ebab156399d9ee306247ee03a5963a 100644
+index 5e6d75b35ed5e7721d13d98a9a1da0cbc3b3212c..b6fd1e0d8f8b15a6275ef5ed2a17e7497c817bf7 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -24995,6 +24995,8 @@
-   "215ec8bfe5df602c": "Инструкции навыка ещё вставляются в сообщение.",
-   "3f03e263cdc77407": "Отправьте снова, когда они появятся в черновике.",
+@@ -25008,6 +25008,8 @@
+   "73002d07c97d5cdf": "Сбросить общую ширину панели к значению по умолчанию",
+   "7617d40445b3d64c": "Использовать одинаковую ширину правой панели во всех тредах",
    "90c955fe97fc870f": ["Обновите G Code до версии ", ["version"], " на этом компьютере вручную."],
 +  "de2c358d80b82274": "Копировать путь Linux",
 +  "b104b71705cc7fc0": "Копировать путь Windows",
@@ -4827,12 +4843,12 @@ index a11e22952efe9c6942f7a19462acc13af75885da..13dfb62bb8ebab156399d9ee306247ee
      "G Code не может автоматически установить клиент relay на ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index cda5d04d6619b965acce472b12cfe01c42afcb5d..112f0f6d0a08375cd1a6a9c82509dae583ba8b0d 100644
+index 85081de26e0cb42a38ca228b4ab6ee1cf5dc1eeb..f118ea32f7890d11560e8b61068ba8c1f556f0a2 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23298,6 +23298,8 @@
-   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
-   "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
+@@ -23311,6 +23311,8 @@
+   "73002d07c97d5cdf": "Återställ delad panelbredd till standard",
+   "7617d40445b3d64c": "Använd samma bredd för högerpanelen i varje tråd",
    "90c955fe97fc870f": ["Uppdatera G Code till ", ["version"], " manuellt på den här datorn."],
 +  "de2c358d80b82274": "Kopiera Linux-sökväg",
 +  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
@@ -4840,12 +4856,12 @@ index cda5d04d6619b965acce472b12cfe01c42afcb5d..112f0f6d0a08375cd1a6a9c82509dae5
      "G Code kan inte installera reläklienten automatiskt på ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 23be182b38a6c563a2161b291c85c29777598716..82b4f96a1cfc822c952236cbc52e7dfb286ca1dd 100644
+index 0d7474650b8cfc8e95292b859f905f2cfcd30cf0..e41bf3691bc1d1f154d27149b66a4f50e7f73bb8 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21834,6 +21834,8 @@
-   "215ec8bfe5df602c": "仍在把技能说明插入这条消息。",
-   "3f03e263cdc77407": "说明出现在草稿中后请再次发送。",
+@@ -21847,6 +21847,8 @@
+   "73002d07c97d5cdf": "重置共享面板宽度为默认值",
+   "7617d40445b3d64c": "在所有会话中使用相同的右侧面板宽度",
    "90c955fe97fc870f": ["请在这台设备上手动将 G Code 更新到 ", ["version"], " 版本。"],
 +  "de2c358d80b82274": "复制 Linux 路径",
 +  "b104b71705cc7fc0": "复制 Windows 路径",
@@ -5034,10 +5050,10 @@ index 54dac8d4efc7d55c6b016f4dafd3931c2b4953ed..20db3e51fccd18f66891cb7d927fbdae
    const allowed = config([], true);
    const sessionConfig = Atom.make<ServerConfig | null>(allowed);
 diff --git a/apps/web/src/state/server.ts b/apps/web/src/state/server.ts
-index 70c61ce450606b3c9ed8cc184d207e64df63b8cd..87d91ec75fdb232873ba0c913f77cc6eb87a5190 100644
+index d8393d1a992cfdb6679b23c76f5ad1a3fc96ba8d..833d1b1ea6131f8cad88f7678e7cbecf665eeace 100644
 --- a/apps/web/src/state/server.ts
 +++ b/apps/web/src/state/server.ts
-@@ -24,15 +24,20 @@ import { AsyncResult, Atom } from "effect/reactivity";
+@@ -24,6 +24,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
  import { isConnectedWithConfig } from "../components/settings/scopedSettings";
  import { environmentCatalog } from "../connection/catalog";
  import { connectionAtomRuntime } from "../connection/runtime";
@@ -5045,7 +5061,9 @@ index 70c61ce450606b3c9ed8cc184d207e64df63b8cd..87d91ec75fdb232873ba0c913f77cc6e
  import { environmentAtomList } from "./environmentAtomList";
  import { primaryEnvironmentIdAtom, localEnvironmentIdAtom } from "./primaryEnvironment";
  import { environmentSession } from "./session";
- import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
+@@ -33,10 +34,14 @@ import {
+   type ProviderUpdateCandidate,
+ } from "../components/ProviderUpdateLaunchNotification.logic";
  
 -export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
 +const serverAtoms = createServerEnvironmentAtoms(connectionAtomRuntime, {
@@ -5409,15 +5427,15 @@ index 7b23d4ca20e8609efec0d412864194b93bad626a..ac878e4dfedcac3e4fc67c7c728552b8
 +  return exact ? { ...parsed, environmentId: exact.environmentId } : null;
  }
 diff --git a/docs/user/install.md b/docs/user/install.md
-index c4960dac8f2955f72a408634fb0d2604b3e39c27..c62cb855c67b8967ab64702c55884dfec1c2cf9d 100644
+index a9166501ff63ec33fbb24481bf96aef95eb1d863..be3c18797d90ed6017efe334b7043e9a178c20b5 100644
 --- a/docs/user/install.md
 +++ b/docs/user/install.md
 @@ -71,7 +71,13 @@ The desktop app bundles `t3` and sets it up on first launch (manage anytime unde
  
  ### Windows Subsystem for Linux
  
--Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T3 Code manages its own server runtime inside WSL automatically.
-+On Windows, choose your distribution in **Settings → Sharing & access**. You can use Windows and WSL side by side or use only WSL. Install provider CLIs inside the distribution. G Code manages the server runtime there.
+-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T3 Code manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
++On Windows, choose your distribution in **Settings → Sharing & access**. You can use Windows and WSL side by side or use only WSL. Install provider CLIs inside the distribution. G Code manages the server runtime there. With **WSL only** on, the `gcode` command installs inside that distribution and uses the same server and data as the app.
 +
 +For a WSL project, choose **Open in** to use Windows File Explorer or an installed editor. Install the WSL extension in VS Code or VS Code Insiders to open the project in the running distribution. Each environment remembers your preferred editor.
 +
@@ -5487,7 +5505,7 @@ index b7c3981f9ee0bb72aab2b4070255957cd2a0dae6..753583321e5696a3cffca56953b447db
    Schema.Struct({ type: Schema.Literal("detached"), ...TabKey }),
    Schema.Struct({ type: Schema.Literal("cdp"), ...TabKey, message: Schema.String }),
 diff --git a/packages/contracts/src/ipc.ts b/packages/contracts/src/ipc.ts
-index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17f7d97b16 100644
+index f968ebe67abfee375e5b54b5d629eb8deba932f7..0161d6f3c138daa60f96fec5d203131c99ae2c95 100644
 --- a/packages/contracts/src/ipc.ts
 +++ b/packages/contracts/src/ipc.ts
 @@ -14,7 +14,7 @@ import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
@@ -5499,7 +5517,7 @@ index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17
  import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
  
  import type {
-@@ -392,12 +392,26 @@ export const DesktopUpdateCheckResultSchema = Schema.Struct({
+@@ -394,12 +394,26 @@ export const DesktopUpdateCheckResultSchema = Schema.Struct({
  
  export const PRIMARY_LOCAL_ENVIRONMENT_ID = "primary";
  
@@ -5526,7 +5544,7 @@ index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17
    httpBaseUrl: string | null;
    wsBaseUrl: string | null;
    bootstrapToken?: string;
-@@ -407,6 +421,7 @@ export const DesktopEnvironmentBootstrapSchema = Schema.Struct({
+@@ -409,6 +423,7 @@ export const DesktopEnvironmentBootstrapSchema = Schema.Struct({
    id: Schema.String,
    label: Schema.String,
    runningDistro: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -5534,7 +5552,7 @@ index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17
    httpBaseUrl: Schema.NullOr(Schema.String),
    wsBaseUrl: Schema.NullOr(Schema.String),
    bootstrapToken: Schema.optionalKey(Schema.String),
-@@ -990,14 +1005,18 @@ export const DesktopPreviewCreateTabInputSchema = Schema.Struct({
+@@ -992,14 +1007,18 @@ export const DesktopPreviewCreateTabInputSchema = Schema.Struct({
    zoomFactor: Schema.optional(Schema.Number.check(Schema.isGreaterThan(0))),
    colorScheme: Schema.optional(DesktopPreviewColorSchemeSchema),
    serverTab: Schema.optional(
@@ -5555,7 +5573,7 @@ index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17
  }
  
  export const DesktopPreviewRegisterWebviewInputSchema = Schema.Struct({
-@@ -1010,6 +1029,15 @@ export const DesktopPreviewNavigateInputSchema = Schema.Struct({
+@@ -1012,6 +1031,15 @@ export const DesktopPreviewNavigateInputSchema = Schema.Struct({
    url: Schema.String,
  });
  
@@ -5571,7 +5589,7 @@ index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17
  export const DesktopPreviewConfigInputSchema = Schema.Struct({
    environmentId: EnvironmentId,
    /** Main must derive the partition to ensure its session has UA rewrites and permission handlers. */
-@@ -1236,6 +1264,7 @@ export interface DesktopBridge {
+@@ -1238,6 +1266,7 @@ export interface DesktopBridge {
    pickFolder: (options?: PickFolderOptions) => Promise<string | null>;
    /** Maps a Windows path to the one a local backend (`primary` or `wsl:…`) sees; null when it cannot. */
    toLocalBackendPath: (backendId: string, windowsPath: string) => Promise<string | null>;
@@ -5579,7 +5597,7 @@ index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17
    pickProjectFavicon: (initialPath?: string) => Promise<string | null>;
    pickThemeFiles: () => Promise<readonly PickedThemeFile[] | null>;
    setTheme: (theme: DesktopTheme) => Promise<void>;
-@@ -1246,7 +1275,11 @@ export interface DesktopBridge {
+@@ -1248,7 +1277,11 @@ export interface DesktopBridge {
    ) => Promise<T | null>;
    receiveProviderAuthCallback: (authorizationUrl: string) => Promise<string>;
    cancelProviderAuthCallback: (authorizationUrl: string) => Promise<void>;
@@ -5592,7 +5610,7 @@ index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17
    openExternal: (url: string) => Promise<boolean>;
    /** Reads http(s) media in the main process, outside renderer CORS and CSP; null on network failure. */
    readMedia: (url: string) => Promise<DesktopMediaRead | null>;
-@@ -1255,6 +1288,7 @@ export interface DesktopBridge {
+@@ -1257,6 +1290,7 @@ export interface DesktopBridge {
    openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
    checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
    probeRemoteEditors: () => Promise<readonly EditorId[]>;
@@ -5600,7 +5618,7 @@ index 0356662b2a3be7fac3ed9ed1824c1c2b519c30cc..0a27a6d489c4e6d6fa59afb573a53e17
    /**
     * Pastes the clipboard in the focused page of the main window, or of the thread pop-out
     * `threadPopoutName`. Does nothing when another window has the keyboard by then.
-@@ -1382,6 +1416,7 @@ export const DesktopPreviewPickElementInputSchema = Schema.Struct({
+@@ -1384,6 +1418,7 @@ export const DesktopPreviewPickElementInputSchema = Schema.Struct({
  });
  
  export interface DesktopPreviewBridge {
