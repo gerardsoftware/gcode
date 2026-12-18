@@ -3898,14 +3898,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const target = resolveFolderTarget();
     if (!pickFolder || target === "remote") return;
     const draftKey = attachmentTargetKeyRef.current;
-    // gitCwd is a path on the backend; it only names a folder here when no WSL conversion applies.
-    const initialPath = target === "local" ? gitCwd : null;
-    const path = await pickFolder(initialPath ? { initialPath } : undefined).catch(() => {
+    const options = {
+      ...(gitCwd ? { initialPath: gitCwd } : {}),
+      ...(target !== "local" ? { targetEnvironmentId: target.wslBackendId } : {}),
+    };
+    const path = await pickFolder(options).catch(() => {
       toastManager.add({ type: "error", title: gt`Couldn't open the folder picker` });
       return null;
     });
     if (path === null) return;
-    addFolderPaths([{ name: path, path }], target, draftKey);
+    // A WSL-targeted picker already converted the selected folder. A different distro stays UNC.
+    addFolderPaths([{ name: path, path }], path.startsWith("/") ? "local" : target, draftKey);
   };
   const pickComposerFolderStable = useStableCallback(pickComposerFolder);
 

@@ -23473,6 +23473,8 @@
     ["version"],
     " manualmente en este equipo."
   ],
+  "de2c358d80b82274": "Copiar ruta de Linux",
+  "b104b71705cc7fc0": "Copiar ruta de Windows",
   "beb80f02dc0a80b9": [
     "G Code no puede instalar automáticamente el cliente del relay en ",
     ["platform"],
