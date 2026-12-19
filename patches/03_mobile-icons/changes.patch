@@ -1,5 +1,5 @@
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 86f7e2c00bd0ca5e2763d9a303378f43c7b07ff0..ab4141b7b7c17e93223db876ad8c4645580eb24c 100644
+index 397142dd34f277946618d97aa1931acbce66014f..16cb59c89ce3b42b29a8813be0a90c93f418414a 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
 @@ -74,6 +74,8 @@
@@ -1792,12 +1792,12 @@ index 268c9ccd9716ef1791bf1a97d1385d3f3d0f7449..4ee85295449c1d387523d61893770c4b
                      ? { projectFaviconPath: project.value.faviconPath }
                      : {}),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 22fecfd9868c42bec6292f3fb94729a2269fcc42..7a49174a1720038d639b1cdb5030980e3c2758ff 100644
+index d96ae29561afa0904759bd2a2976486123826678..ced94603786da816a85a7f1a91453f129f2a66ee 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
-@@ -76,7 +76,7 @@
-     "jsonc-parser": "3.3.1",
-     "jszip": "3.10.1",
+@@ -66,7 +66,7 @@
+     "html-url-attributes": "^3.0.1",
+     "jszip": "catalog:",
      "katex": "^0.18.2",
 -    "lucide-react": "^0.564.0",
 +    "lucide-react": "catalog:",
@@ -1857,10 +1857,10 @@ index 98f1e3ee2e30a9bd6eacbe95c5b147b544d6b3ab..2c9c334a64ff38cb34e8da18b39120f5
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 30cc1f9cd2d2f71a2df57ccdcdb78c409a4db93a..ae160cd05b06961524c7bbded0b012525375d299 100644
+index 19bfc9952de3c01094c3f40fa49a61b25df226a6..898914f60bfa97bbaca4bc309a41e6916aa8211f 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -766,6 +766,10 @@
+@@ -798,6 +798,10 @@
        "types": "./src/threadFindBlockTags.ts",
        "import": "./src/threadFindBlockTags.ts"
      },
@@ -1871,10 +1871,10 @@ index 30cc1f9cd2d2f71a2df57ccdcdb78c409a4db93a..ae160cd05b06961524c7bbded0b01252
      "./assistantInsights": {
        "types": "./src/assistantInsights.ts",
        "import": "./src/assistantInsights.ts"
-@@ -791,6 +795,7 @@
-     "get-east-asian-width": "^1.6.0",
-     "gt-i18n": "12.0.0-samsara.21",
+@@ -826,6 +830,7 @@
      "hast-util-sanitize": "^5.0.2",
+     "jsonc-parser": "catalog:",
+     "jszip": "catalog:",
 +    "lucide-react": "catalog:",
      "mdast-util-directive": "catalog:",
      "mdast-util-to-hast": "^13.2.1",
@@ -1912,20 +1912,20 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index f20b173947719a2c5521d2832cca3c68f0554772..8022af83e1b03b530c9559dfdaaf63c84cf7b85e 100644
+index 51b95565d4434b2e5a0828815f1a7893481ce4c2..f5437da2a3eba5e769e0d6ed8486fec0f4248835 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -264,6 +264,9 @@ catalogs:
-     jsonc-parser:
-       specifier: 3.3.1
-       version: 3.3.1
+@@ -270,6 +270,9 @@ catalogs:
+     jszip:
+       specifier: 3.10.1
+       version: 3.10.1
 +    lucide-react:
 +      specifier: ^0.564.0
 +      version: 0.564.0
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1232,6 +1235,12 @@ importers:
+@@ -1240,6 +1243,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -1938,7 +1938,7 @@ index f20b173947719a2c5521d2832cca3c68f0554772..8022af83e1b03b530c9559dfdaaf63c8
        saxes:
          specifier: 6.0.0
          version: 6.0.0
-@@ -1525,7 +1534,7 @@ importers:
+@@ -1503,7 +1512,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -1947,10 +1947,10 @@ index f20b173947719a2c5521d2832cca3c68f0554772..8022af83e1b03b530c9559dfdaaf63c8
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2478,6 +2487,9 @@ importers:
-       hast-util-sanitize:
-         specifier: ^5.0.2
-         version: 5.0.2
+@@ -2501,6 +2510,9 @@ importers:
+       jszip:
+         specifier: 'catalog:'
+         version: 3.10.1
 +      lucide-react:
 +        specifier: 'catalog:'
 +        version: 0.564.0(react@19.3.0)
@@ -1958,12 +1958,12 @@ index f20b173947719a2c5521d2832cca3c68f0554772..8022af83e1b03b530c9559dfdaaf63c8
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 6efbb7737b9daedff69a44114d21707789a99f4e..4eebd9c8cc119d360432ef9ccebd0ca4143b7dd3 100644
+index dd2b75462d736031baa14ff9ee01386475921934..1f3f7f3fb51e6bfab23713e33052fa153fd23a69 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -85,6 +85,7 @@ catalog:
-   jose: 6.2.2
+@@ -88,6 +88,7 @@ catalog:
    jsonc-parser: 3.3.1
+   jszip: 3.10.1
    lightningcss: 1.33.0
 +  lucide-react: ^0.564.0
    objc-js: 1.5.0
