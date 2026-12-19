@@ -270,8 +270,22 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(
         persisted.filter((rule) => rule.key.endsWith("+tab")),
         [
-          { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
-          { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+          {
+            key: "ctrl+tab",
+            command: "tab.next",
+            when: "surfaceTabNavigation && !modelPickerOpen",
+          },
+          {
+            key: "ctrl+shift+tab",
+            command: "tab.previous",
+            when: "surfaceTabNavigation && !modelPickerOpen",
+          },
+          { key: "ctrl+tab", command: "thread.next", when: "isDesktop && !surfaceTabNavigation" },
+          {
+            key: "ctrl+shift+tab",
+            command: "thread.previous",
+            when: "isDesktop && !surfaceTabNavigation",
+          },
         ],
       );
       assert.deepEqual(
@@ -282,7 +296,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       // A user can opt back into recent threads after upgrading.
       yield* keybindings.upsertKeybindingRule({
         ...recent,
-        replace: { ...recent, command: "thread.next" },
+        replace: { ...recent, command: "thread.next", when: "isDesktop && !surfaceTabNavigation" },
       });
       yield* keybindings.syncDefaultKeybindingsOnStartup;
       assert.deepEqual((yield* readKeybindingsConfig(keybindingsConfigPath)).at(-1), recent);
