@@ -129,7 +129,7 @@ index bb6c7b0a26d172661f3d376ceb88cf1781a5d88c..24bab8d5e13141b2e6710510f5e00cc4
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.test.ts b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-index 64af1fba21980280f3fe0aaaa24ea07cfcac982d..484a71846b10b1666e840d84c00aabdad0615a65 100644
+index 21cbda808fd8d22f426fdb3c4c45792477bb6d62..a640abb132c91defbc2d5ceb3f38a01b63668ab0 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 @@ -14,6 +14,14 @@ import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -147,7 +147,7 @@ index 64af1fba21980280f3fe0aaaa24ea07cfcac982d..484a71846b10b1666e840d84c00aabda
  const whitespaceFilePaths =
    HostProcess.Platform.defaultValue() === "win32"
      ? [" report.txt"]
-@@ -393,6 +401,322 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
+@@ -417,6 +425,322 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
      );
    });
  
@@ -1429,10 +1429,10 @@ index d82f725e0c9b20135820331c57aaf1830783b5b0..976068c6fbf4fa4df4a68ab9e6e369a1
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index d87ebca44f4fe25f4005568156658f3f6221dfe7..4ab3105d28fda465bbf39ca71db666fd31902a3c 100644
+index 22fd9273fc7d422b08313198e9d3b5c2d25e3e65..81cd02fdfe3d31d5b82f6c2f2ffad4e909fc43b9 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -191,6 +191,7 @@ interface FilePreviewPanelProps {
+@@ -192,6 +192,7 @@ interface FilePreviewPanelProps {
    revealLine: number | null;
    revealRequestId: number;
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -1440,7 +1440,7 @@ index d87ebca44f4fe25f4005568156658f3f6221dfe7..4ab3105d28fda465bbf39ca71db666fd
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1495,6 +1496,7 @@ function FilePreviewPanelContent({
+@@ -1496,6 +1497,7 @@ function FilePreviewPanelContent({
    revealLine,
    revealRequestId,
    onOpenFile,
@@ -1448,7 +1448,7 @@ index d87ebca44f4fe25f4005568156658f3f6221dfe7..4ab3105d28fda465bbf39ca71db666fd
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2270,6 +2272,8 @@ function FilePreviewPanelContent({
+@@ -2280,6 +2282,8 @@ function FilePreviewPanelContent({
                    setRenderMarkdownPreferred(true);
                    onOpenFile(path);
                  }}
@@ -1458,10 +1458,10 @@ index d87ebca44f4fe25f4005568156658f3f6221dfe7..4ab3105d28fda465bbf39ca71db666fd
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 01912e4a8fc547a536529a4c06f2b24aad1ad6c9..7d5947e28aee5ae75addfb3ff7b177819b295a88 100644
+index 7f2c2e52250b392371ccc8940ed76c0e582ce9b7..a7e9a0eea75e1c05be68b388df89361c1f83780b 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23811,5 +23811,49 @@
+@@ -23851,5 +23851,49 @@
      ") unter ",
      ["path"],
      " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `gcode` auszuführen."
@@ -1513,10 +1513,10 @@ index 01912e4a8fc547a536529a4c06f2b24aad1ad6c9..7d5947e28aee5ae75addfb3ff7b17781
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index fb5b20f9a06445b79b16485b3599939289083794..e74ebfb5928d9418ded46a6f95f7684f23e63b2b 100644
+index 199c05a903dd02fafe9fce9516699bc4fdc01c7e..b7376e194f2908eabf2e43ac5bf28c2edba37f89 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23432,5 +23432,49 @@
+@@ -23472,5 +23472,49 @@
      ") at ",
      ["path"],
      ", which is not on your PATH yet. Add its folder to your PATH to run `gcode`."
@@ -1568,10 +1568,10 @@ index fb5b20f9a06445b79b16485b3599939289083794..e74ebfb5928d9418ded46a6f95f7684f
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 1524e43d0535752868167581b11ec8e31b27058a..c40bbc82decdcbd0167d4f886fa339c4a19822f1 100644
+index dae7860132f9fa2332879709dfb0782a72cf72e9..3fd2c8c5a32951e85a602da7c725231da97deb51 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23741,5 +23741,49 @@
+@@ -23781,5 +23781,49 @@
      ") en ",
      ["path"],
      ", que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `gcode`."
@@ -1623,10 +1623,10 @@ index 1524e43d0535752868167581b11ec8e31b27058a..c40bbc82decdcbd0167d4f886fa339c4
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 02fc94637311b4ae17acf9eef0f73c1ec55f254f..dbf6f44156675dfc87512f59cfe547f4e0460fd2 100644
+index c7d9f77b0a21897d2c5d80bc13c0ccb6062512d4..a3fbbb67b9db22efa8bd344a8ae1294a52dd1ba8 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23849,5 +23849,49 @@
+@@ -23889,5 +23889,49 @@
      ") dans ",
      ["path"],
      ", qui n’est pas encore dans votre PATH. Ajoutez son dossier à votre PATH pour exécuter `gcode`."
@@ -1678,10 +1678,10 @@ index 02fc94637311b4ae17acf9eef0f73c1ec55f254f..dbf6f44156675dfc87512f59cfe547f4
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 69e0f48e1167dce84a93042723b163f8931c6f27..55fceee367365e38848eaa4968f988fbb992ee3e 100644
+index 27e8a0131a1d88d6a910b27606458124b3d076e3..eca4b7caf487e68c06f745a660bb6b937af9840a 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22674,5 +22674,49 @@
+@@ -22714,5 +22714,49 @@
      ") の ",
      ["path"],
      " にインストールしましたが、まだ PATH に含まれていません。`gcode` を実行するには、そのフォルダーを PATH に追加してください。"
@@ -1733,10 +1733,10 @@ index 69e0f48e1167dce84a93042723b163f8931c6f27..55fceee367365e38848eaa4968f988fb
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index fa70f5bcdb8bed0562b6654de857f26031ba133b..9b5e4dab795f5d2ee0c58ddf8359629526229e37 100644
+index 7d739468faca3eacd5b32743e2f61636b2c5402f..340d7b124a8834dee149ba8d3cfde7b2815dfdcf 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22492,5 +22492,49 @@
+@@ -22532,5 +22532,49 @@
      ")의 ",
      ["path"],
      "에 설치되었지만 아직 PATH에 없습니다. `gcode`를 실행하려면 해당 폴더를 PATH에 추가하세요."
@@ -1788,10 +1788,10 @@ index fa70f5bcdb8bed0562b6654de857f26031ba133b..9b5e4dab795f5d2ee0c58ddf83596295
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index dade415d7b9ffe6a545319a1d357c82101214494..3ea55d5d1839e7215c328aa994dc24fc07397a89 100644
+index 8d42bc3a894684d60112e4d3dc92d8ad2c5cd88f..a501e148f45435f365be649e6ec204a55197fba2 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25439,5 +25439,49 @@
+@@ -25479,5 +25479,49 @@
      ") w ",
      ["path"],
      ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `gcode`."
@@ -1843,10 +1843,10 @@ index dade415d7b9ffe6a545319a1d357c82101214494..3ea55d5d1839e7215c328aa994dc24fc
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 0bf143c57805adde110989156a4d0c3a42f96848..431b5cc71d70fa95f906b65bfc960576bf2c9a0a 100644
+index f57d0e5a8f13079c0fca38fdce3d397336b682a4..3994d8e0d33258cc6dfddfb5006c16c402108c52 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23750,5 +23750,49 @@
+@@ -23790,5 +23790,49 @@
      ") em ",
      ["path"],
      ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `gcode`."
@@ -1898,10 +1898,10 @@ index 0bf143c57805adde110989156a4d0c3a42f96848..431b5cc71d70fa95f906b65bfc960576
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 7d04ad89778ad24dcedfdca1e79e203c7767d56c..fb178ebb109b6fd7e73425fa29a6804daff748a8 100644
+index c883f87dccfb3e0aae9cbdc89d2d01b173fdc88f..3b660a7d3d6ddbcdd1432a520e0d20d5deea03d4 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25284,5 +25284,49 @@
+@@ -25324,5 +25324,49 @@
      ") в ",
      ["path"],
      ", но этот путь ещё не в PATH. Добавьте его папку в PATH, чтобы запускать `gcode`."
@@ -1953,10 +1953,10 @@ index 7d04ad89778ad24dcedfdca1e79e203c7767d56c..fb178ebb109b6fd7e73425fa29a6804d
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 212a5225de10d7d65082ab47378c7da47c5e48c5..e086f63948bec0fd0ce633577bb797ada8f7e624 100644
+index 4a98913ed1546f44532de34060f77e84a0e3f5ec..a52e4f3e53acb298380ab91dd5a9e81968fde942 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23578,5 +23578,49 @@
+@@ -23618,5 +23618,49 @@
      ") i ",
      ["path"],
      ", som inte finns i din PATH än. Lägg till mappen i din PATH för att köra `gcode`."
@@ -2008,10 +2008,10 @@ index 212a5225de10d7d65082ab47378c7da47c5e48c5..e086f63948bec0fd0ce633577bb797ad
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 4d4735f709db33b2b30ffd89634f73cca564d759..8145c6e422109b1749a27a7e99e0caec3f5fe8c3 100644
+index 3455c98a355688cc615ab2f48a237f17bab0ada3..9c73acf2a16e9ce745407455d7487f3a9708bcec 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -22099,5 +22099,49 @@
+@@ -22132,5 +22132,49 @@
      ") 的 ",
      ["path"],
      "，但它尚未在你的 PATH 中。请将其所在文件夹添加到 PATH 以运行 `gcode`。"
@@ -2063,10 +2063,10 @@ index 4d4735f709db33b2b30ffd89634f73cca564d759..8145c6e422109b1749a27a7e99e0caec
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index 3e12be58f5795500e84f5b9e7bb8ec0307ad64f7..1bb20c803d1825714bcb2e0dff6310134d661760 100644
+index 1e42bb06669d4994d6574fbdb4dd6efd8a90d068..157a90b7b07353dd65e1e7988f26b77aad99d79a 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
-@@ -210,6 +210,19 @@ Select an image or video attachment or link to preview it.
+@@ -211,6 +211,19 @@ Select an image or video attachment or link to preview it.
  
  File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
  
