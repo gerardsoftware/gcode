@@ -80,7 +80,7 @@ import { OpenInPicker } from "~/components/chat/OpenInPicker";
 import { fileManagerActionForPath } from "~/components/chat/OpenInPicker.logic";
 import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
 import { MediaActions, type MediaActionSource } from "~/components/media/MediaActions";
-import { useRemoteOpenState } from "~/remoteOpen";
+import { useRemoteOpenResolution } from "~/remoteOpen";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -100,8 +100,7 @@ import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewComme
 import { assetEnvironment } from "~/state/assets";
 import { useFileDownload } from "./useFileDownload";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
-import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
-import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { previewEnvironment } from "~/state/preview";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
@@ -1533,9 +1532,7 @@ function FilePreviewPanelContent({
   const [wordWrapOverride, setWordWrapOverride] = useState<boolean | null>(null);
   const wordWrap = wordWrapOverride ?? defaultWordWrap;
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
-  const remoteOpenState = useRemoteOpenState(environmentId);
+  const remoteOpen = useRemoteOpenResolution(environmentId);
   const canRevealInFileManager = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.shellRevealInFileManager === true,
@@ -1924,10 +1921,7 @@ function FilePreviewPanelContent({
               />
             </div>
           </ScrollArea>
-          {absolutePath &&
-          (environmentId === primaryEnvironmentId ||
-            environmentId === hostEnvironmentId ||
-            remoteOpenState.mode !== "local-exec") ? (
+          {absolutePath && remoteOpen.isResolved ? (
             <OpenInPicker
               environmentId={environmentId}
               openFavoriteEditorShortcutLabel={shortcutLabelForCommand(

@@ -4,6 +4,8 @@ import {
   DesktopBrowserCommand,
   DesktopBrowserEvent,
   type DesktopBrowserEvent as DesktopBrowserEventType,
+  type DesktopPreviewTabDefaults,
+  type DesktopWslTarget,
   type PreviewAutomationLoadError,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -16,6 +18,7 @@ import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { wslLinuxPathToUncPath } from "../wsl/wslPathParsing.ts";
 import { createCdpRelayConnection, type CdpRelayConnection } from "./CdpRelay.ts";
 import {
   type FrameDetachWatch,
@@ -53,10 +56,7 @@ const FIRST_PAGE_TIMEOUT = "5 seconds";
 const DOWNLOAD_COPY_TIMEOUT = "30 seconds";
 const ERR_ABORTED = -3;
 
-export interface DesktopBrowserTabKey {
-  readonly threadId: string;
-  readonly tabId: string;
-}
+export type DesktopBrowserTabKey = NonNullable<DesktopPreviewTabDefaults["serverTab"]>;
 
 export interface DesktopBrowserTabDebugger {
   readonly webContents: Electron.WebContents;
@@ -69,7 +69,35 @@ export interface DesktopBrowserTabDebugger {
   readonly flattenScreenshot?: (pngBase64: string) => string;
 }
 
-const keyOf = ({ threadId, tabId }: DesktopBrowserTabKey) => `${threadId}\u0000${tabId}`;
+// A default-distro change can reuse the same backend ID, including "primary" in WSL-only mode.
+const ownerOf = (wsl?: DesktopWslTarget) =>
+  wsl ? JSON.stringify([wsl.backendId, wsl.runningDistro]) : "";
+export const keyOf = ({ wsl, threadId, tabId }: DesktopBrowserTabKey) =>
+  `${ownerOf(wsl)}\u0000${threadId}\u0000${tabId}`;
+
+function desktopFilePath(wsl: DesktopWslTarget, path: unknown): string {
+  const unc = typeof path === "string" && wslLinuxPathToUncPath(wsl.runningDistro, path);
+  if (!unc) throw new Error("The preview file path cannot be represented in Windows.");
+  return unc;
+}
+
+function desktopFileParams(
+  wsl: DesktopWslTarget | undefined,
+  method: string,
+  params: Record<string, unknown>,
+) {
+  if (!wsl) return params;
+  if (method === "DOM.setFileInputFiles" && Array.isArray(params["files"])) {
+    return { ...params, files: params["files"].map((path: unknown) => desktopFilePath(wsl, path)) };
+  }
+  if (
+    (method === "Page.setDownloadBehavior" || method === "Browser.setDownloadBehavior") &&
+    params["downloadPath"] !== undefined
+  ) {
+    return { ...params, downloadPath: desktopFilePath(wsl, params["downloadPath"]) };
+  }
+  return params;
+}
 
 const trackFrameSession = (
   tab: {
@@ -212,11 +240,16 @@ interface AttachedTab {
   stopWaiting: (() => void) | null;
 }
 
+export interface BrowserChannel {
+  readonly events: Stream.Stream<Uint8Array>;
+  readonly handleCommandLine: (line: string) => Effect.Effect<void>;
+}
+
 export class DesktopBrowserHost extends Context.Service<
   DesktopBrowserHost,
-  {
-    readonly events: Stream.Stream<Uint8Array>;
-    readonly handleCommandLine: (line: string) => Effect.Effect<void>;
+  BrowserChannel & {
+    readonly decline: (key: DesktopBrowserTabKey) => void;
+    readonly forWsl: (target: DesktopWslTarget) => BrowserChannel;
     readonly attach: (key: DesktopBrowserTabKey, debuggee: DesktopBrowserTabDebugger) => void;
     readonly detach: (key: DesktopBrowserTabKey) => void;
     readonly loadFailed: (key: DesktopBrowserTabKey, failure: PreviewAutomationLoadError) => void;
@@ -251,7 +284,8 @@ export class DesktopBrowserHost extends Context.Service<
 >()("@t3tools/desktop/preview/DesktopBrowserHost") {}
 
 export const make = Effect.gen(function* () {
-  const outbox = yield* PubSub.unbounded<DesktopBrowserEventType>();
+  type Send = (event: DesktopBrowserEventType) => void;
+  const outboxes = new Map<string, Send>();
   const pointers = yield* PubSub.sliding<{
     readonly key: DesktopBrowserTabKey;
     readonly phase: "move" | "click";
@@ -269,14 +303,15 @@ export const make = Effect.gen(function* () {
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   const tabs = new Map<string, AttachedTab>();
   /** Threads whose agent turn runs, by the server's account. */
-  const agentTurns = new Set<string>();
+  const agentTurns = new Map<string, Set<string>>();
   // Kept apart from attachment: the renderer can show a webview before its debugger attaches,
   // and the server forgets `shown` on detach, for example while DevTools holds the debugger.
   const shownTabs = new Map<string, boolean>();
   const isShown = (key: DesktopBrowserTabKey) => shownTabs.get(keyOf(key)) === true;
   const drawnTabs = new Set<string>();
   const drawWaiters = new Map<string, Set<() => void>>();
-  const emit = (event: DesktopBrowserEventType) => runFork(PubSub.publish(outbox, event));
+  const emit = (event: DesktopBrowserEventType & { readonly wsl?: DesktopWslTarget }) =>
+    outboxes.get(ownerOf(event.wsl))?.(event);
 
   const nextScreenshot = (tab: AttachedTab) => {
     tab.screenshotTurn = null;
@@ -378,7 +413,7 @@ export const make = Effect.gen(function* () {
           return;
         }
         // The agent pauses to think between steps; its tab stays focused until the turn ends.
-        if (tab.agentUsed && agentTurns.has(tab.key.threadId)) return;
+        if (tab.agentUsed && agentTurns.get(ownerOf(tab.key.wsl))?.has(tab.key.threadId)) return;
         tab.agentUsed = false;
         if (tabs.get(keyOf(tab.key)) === tab) setFocusEmulation(tab, false);
       }),
@@ -534,6 +569,8 @@ export const make = Effect.gen(function* () {
 
   const dropRelay = (tab: AttachedTab) => {
     tab.relay = null;
+    tab.downloadDirectory = null;
+    tab.pendingDownloadGuid = null;
     tab.downloadCompletions.clear();
     tab.screencasts.clear();
     tab.agentUsed = false;
@@ -570,10 +607,10 @@ export const make = Effect.gen(function* () {
    * may never settle; the turn's end ends every focus hold. The agent also sends on its own extra
    * session, so this cannot spare other sessions; a viewer's screencast still holds.
    */
-  const endAgentTurn = (threadId: string) => {
-    agentTurns.delete(threadId);
+  const endAgentTurn = (owner: string, threadId: string) => {
+    agentTurns.get(owner)?.delete(threadId);
     for (const tab of tabs.values()) {
-      if (tab.key.threadId !== threadId) continue;
+      if (tab.key.threadId !== threadId || ownerOf(tab.key.wsl) !== owner) continue;
       tab.agentUsed = false;
       // Still sent in turn, so the queue keeps moving, but no longer kept focused.
       for (const waiting of tab.waitingScreenshots) waiting.held = false;
@@ -654,7 +691,7 @@ export const make = Effect.gen(function* () {
             webContents,
             debuggee,
             method,
-            params,
+            desktopFileParams(tab.key.wsl, method, params),
             sessionId,
             routeMouse,
             checkInput,
@@ -769,7 +806,10 @@ export const make = Effect.gen(function* () {
         title: () => webContents.getTitle(),
         userAgent: () => webContents.getUserAgent(),
         setDownloadDirectory: (directory) => {
-          tab.downloadDirectory = directory;
+          if (tab.relay !== relay) return;
+          tab.downloadDirectory = null;
+          tab.downloadDirectory =
+            directory && tab.key.wsl ? desktopFilePath(tab.key.wsl, directory) : directory;
         },
       },
       (message) => {
@@ -811,7 +851,8 @@ export const make = Effect.gen(function* () {
     );
     const guid = tab?.pendingDownloadGuid;
     if (!tab?.downloadDirectory || !guid) return false;
-    item.setSavePath(NodePath.join(tab.downloadDirectory, guid));
+    const path = tab.key.wsl ? NodePath.win32 : NodePath;
+    item.setSavePath(path.join(tab.downloadDirectory, guid));
     tab.pendingDownloadGuid = null;
     if (copy) {
       tab.downloadCompletions.set(guid, null);
@@ -1028,20 +1069,23 @@ export const make = Effect.gen(function* () {
     if (tabs.has(keyOf(key))) emit({ type: "loadFailed", ...key, ...failure });
   };
 
-  const handleCommandLine = (line: string) =>
+  const handleCommandLine = (line: string, owner: string, wsl?: DesktopWslTarget) =>
     Effect.sync(() => {
       const command = decodeCommand(line);
       if (Option.isNone(command)) return;
       if (command.value.type === "turn") {
-        if (command.value.active) agentTurns.add(command.value.threadId);
-        else endAgentTurn(command.value.threadId);
+        if (command.value.active) {
+          const turns = agentTurns.get(owner) ?? new Set<string>();
+          agentTurns.set(owner, turns.add(command.value.threadId));
+        } else endAgentTurn(owner, command.value.threadId);
         return;
       }
-      const tab = tabs.get(keyOf(command.value));
+      const { threadId, tabId } = command.value;
+      const tab = tabs.get(keyOf({ threadId, tabId, ...(wsl ? { wsl } : {}) }));
       if (!tab) return;
       if (command.value.type === "pointer") {
-        const { threadId, tabId, phase, x, y } = command.value;
-        runFork(PubSub.publish(pointers, { key: { threadId, tabId }, phase, x, y }));
+        const { phase, x, y } = command.value;
+        runFork(PubSub.publish(pointers, { key: tab.key, phase, x, y }));
         return;
       }
       if (command.value.type === "release") {
@@ -1066,49 +1110,56 @@ export const make = Effect.gen(function* () {
     return tab !== undefined && performance.now() - tab.agentLedAt <= AGENT_INPUT_WINDOW_MS;
   };
 
-  const announceAll = Effect.suspend(() => {
-    // A new backend: the old one's turns ended without telling us.
-    agentTurns.clear();
-    return Effect.forEach(
-      [...tabs.values()],
-      (tab) => {
+  // The launch owns its pipe. A command cannot select a different backend by naming it.
+  const channel = (wsl?: DesktopWslTarget): BrowserChannel => {
+    const owner = ownerOf(wsl);
+    let connected: Send | undefined;
+    const reset = (send?: Send) => {
+      agentTurns.delete(owner);
+      for (const tab of tabs.values()) {
+        if (ownerOf(tab.key.wsl) !== owner) continue;
         dropRelay(tab);
-        // Announced once its first page is up.
-        if (tab.stopWaiting !== null) return Effect.void;
+        if (!send || tab.stopWaiting !== null) continue;
         const shown = shownTabs.get(keyOf(tab.key));
-        return PubSub.publish(outbox, { type: "attached", ...tab.key }).pipe(
-          Effect.andThen(
-            shown !== undefined
-              ? PubSub.publish(outbox, { type: "shown", ...tab.key, shown })
-              : Effect.void,
-          ),
+        send({ type: "attached", ...tab.key });
+        if (shown !== undefined) send({ type: "shown", ...tab.key, shown });
+      }
+    };
+    const events = Stream.unwrap(
+      Effect.gen(function* () {
+        const outbox = yield* PubSub.unbounded<DesktopBrowserEventType>();
+        const subscription = yield* PubSub.subscribe(outbox);
+        const send: Send = (event) => runFork(PubSub.publish(outbox, event));
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            if (outboxes.get(owner) !== send) return;
+            outboxes.delete(owner);
+            connected = undefined;
+            reset();
+          }),
         );
-      },
-      { discard: true },
-    );
-  });
+        connected = send;
+        outboxes.set(owner, send);
+        reset(send);
+        return Stream.fromSubscription(subscription);
+      }),
+    ).pipe(Stream.map((event) => lineEncoder.encode(`${encodeEvent(event)}\n`)));
+    return {
+      events,
+      handleCommandLine: (line) =>
+        wsl && (!connected || outboxes.get(owner) !== connected)
+          ? Effect.void
+          : handleCommandLine(line, owner, wsl),
+    };
+  };
 
   return DesktopBrowserHost.of({
     pointers: Stream.fromPubSub(pointers),
     painting: Stream.fromPubSub(painting),
     viewerSizes: Stream.fromPubSub(viewerSizes),
-    // Subscribes before announcing, so no attach falls between the two.
-    events: Stream.unwrap(
-      Effect.gen(function* () {
-        const subscription = yield* PubSub.subscribe(outbox);
-        yield* announceAll;
-        return Stream.fromSubscription(subscription);
-      }),
-    ).pipe(
-      Stream.map((event) => lineEncoder.encode(`${encodeEvent(event)}\n`)),
-      // The backend that asked for these sizes has gone.
-      Stream.ensuring(
-        Effect.sync(() => {
-          for (const tab of tabs.values()) setViewerSize(tab, null);
-        }),
-      ),
-    ),
-    handleCommandLine,
+    ...channel(),
+    forWsl: channel,
+    decline: (key) => emit({ type: "declined", ...key }),
     attach,
     detach,
     loadFailed,

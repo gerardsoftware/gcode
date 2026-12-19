@@ -950,7 +950,7 @@ function useChatMarkdownState(
         ? issueTrackerEnvironment.connections({ environmentId, input: {} })
         : null,
     ).data ?? undefined;
-  const [preferredEditor] = usePreferredEditor(availableEditors);
+  const [preferredEditor] = usePreferredEditor(availableEditors, environmentId);
   const preferredEditorMenuLabel = openInEditorMenuLabel(preferredEditor, messages);
   const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {

@@ -71,7 +71,13 @@ The desktop app bundles `t3` and sets it up on first launch (manage anytime unde
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T3 Code manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
+On Windows, choose your distribution in **Settings → Sharing & access**. You can use Windows and WSL side by side or use only WSL. Install provider CLIs inside the distribution. G Code manages the server runtime there. With **WSL only** on, the `gcode` command installs inside that distribution and uses the same server and data as the app.
+
+For a WSL project, choose **Open in** to use Windows File Explorer or an installed editor. Install the WSL extension in VS Code or VS Code Insiders to open the project in the running distribution. Each environment remembers your preferred editor.
+
+Drag a WSL folder from File Explorer into the sidebar or paste its path when adding a project. The distribution in the path must match the one running in G Code. Use **Copy Windows path** for Windows applications and **Copy Linux path** for your WSL terminal.
+
+The integrated browser checks Windows access when you or an agent opens a WSL development server. It can use a shared localhost port or the preview tunnel. If the Windows port belongs to another application or the desktop cannot take the tab, the browser runs in WSL.
 
 ## Mobile app
 

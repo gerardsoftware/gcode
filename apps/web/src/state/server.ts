@@ -24,6 +24,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { isConnectedWithConfig } from "../components/settings/scopedSettings";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { withDesktopEditors } from "./desktopEditors";
 import { environmentAtomList } from "./environmentAtomList";
 import { primaryEnvironmentIdAtom, localEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentSession } from "./session";
@@ -33,10 +34,14 @@ import {
   type ProviderUpdateCandidate,
 } from "../components/ProviderUpdateLaunchNotification.logic";
 
-export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
+const serverAtoms = createServerEnvironmentAtoms(connectionAtomRuntime, {
   initialConfigValueAtom: environmentSession.initialConfigValueAtom,
   omitRefreshedProviders: true,
 });
+export const serverEnvironment = {
+  ...serverAtoms,
+  configValueAtom: withDesktopEditors(serverAtoms.configValueAtom),
+};
 export const environmentUpdateStatesAtom = environmentAtomList(
   "web-environment-update-states",
   serverEnvironment.updateStateAtom,

@@ -22442,6 +22442,8 @@
   "d474542c17ada902": "上書きを追加",
   "8077d6efcae6cf94": "Issue 一覧を読み込んでいます",
   "90c955fe97fc870f": ["このマシンで G Code を手動で ", ["version"], " に更新してください。"],
+  "de2c358d80b82274": "Linux パスをコピー",
+  "b104b71705cc7fc0": "Windows パスをコピー",
   "beb80f02dc0a80b9": [
     "G Code は ",
     ["platform"],

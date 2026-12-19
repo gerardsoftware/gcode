@@ -25207,6 +25207,8 @@
   "d474542c17ada902": "Dodaj nadpisanie",
   "8077d6efcae6cf94": "Wczytywanie zgłoszeń",
   "90c955fe97fc870f": ["Zaktualizuj ręcznie G Code do wersji ", ["version"], " na tym komputerze."],
+  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
+  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
   "beb80f02dc0a80b9": [
     "G Code nie może automatycznie zainstalować klienta relay na ",
     ["platform"],

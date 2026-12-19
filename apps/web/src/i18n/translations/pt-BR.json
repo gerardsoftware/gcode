@@ -23513,6 +23513,8 @@
     ["version"],
     " nesta máquina."
   ],
+  "de2c358d80b82274": "Copiar caminho do Linux",
+  "b104b71705cc7fc0": "Copiar caminho do Windows",
   "beb80f02dc0a80b9": [
     "O G Code não consegue instalar o cliente do relay automaticamente em ",
     ["platform"],
