@@ -775,7 +775,7 @@ index 62ebe0a66d4fda7c278d1cd29c237d6d4d1b9c7e..40d6901e8c2714ded28faa8336ca1be2
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 065ca742f343cef8d0a0b9404545b4884742cfde..268c9ccd9716ef1791bf1a97d1385d3f3d0f7449 100644
+index 147d56183598d0ea6da93a35bceef83f7cc96bbf..1e2efe5625adc411fd67e1b807d03d327744fb6d 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -107,6 +107,8 @@ import {
@@ -787,7 +787,7 @@ index 065ca742f343cef8d0a0b9404545b4884742cfde..268c9ccd9716ef1791bf1a97d1385d3f
    ProjectMutationError,
    ProviderUploadFeedbackError,
    ProviderSetupError,
-@@ -1206,6 +1208,30 @@ function projectFileFailureContext(
+@@ -1209,6 +1211,30 @@ function projectFileFailureContext(
    }
  }
  
@@ -818,7 +818,7 @@ index 065ca742f343cef8d0a0b9404545b4884742cfde..268c9ccd9716ef1791bf1a97d1385d3f
  const PROVIDER_STATUS_DEBOUNCE_MS = 200;
  
  // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
-@@ -2416,6 +2442,9 @@ export const layerServerConfigWsRpc = (options: {
+@@ -2419,6 +2445,9 @@ export const layerServerConfigWsRpc = (options: {
            shellThreadFamilies: true,
            threadLinkMetadata: true,
            shellOlderSettled: true,
@@ -828,7 +828,7 @@ index 065ca742f343cef8d0a0b9404545b4884742cfde..268c9ccd9716ef1791bf1a97d1385d3f
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -4655,6 +4684,54 @@ const layerWsRpc = (
+@@ -4663,6 +4692,54 @@ const layerWsRpc = (
                    }),
                ),
              ),
@@ -884,19 +884,19 @@ index 065ca742f343cef8d0a0b9404545b4884742cfde..268c9ccd9716ef1791bf1a97d1385d3f
              workspaceFileSystem.writeFile(input).pipe(
                Effect.mapError(
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index c22532acd91be379cf1e7d9cfa1d9874b828fa10..df559dcf7ebcaa764ed122951817097437ffd1b3 100644
+index 7205dadf3b78bfb9ff0e29e7d0fa4910c8bd3002..eca636cfc9bfbda9607775c85a4d54c2b39b3544 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-@@ -337,6 +337,9 @@ export function RightPanelSurfaceContent(props: {
-             revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
-             onOpenFile={files.onOpenFile}
-             onAttachFile={files.onAttachFile}
-+            onClearSelection={() =>
-+              useRightPanelStore.getState().navigateFolder(threadRef, surface.id, "", "")
-+            }
-             onNavigateFolder={(relativePath, folderTrail, keepSource) =>
-               useRightPanelStore
-                 .getState()
+@@ -237,6 +237,9 @@ function FilePanel(
+       revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
+       onOpenFile={files.onOpenFile}
+       onAttachFile={files.onAttachFile}
++      onClearSelection={() =>
++        useRightPanelStore.getState().navigateFolder(threadRef, surface.id, "", "")
++      }
+       onNavigateFolder={(relativePath, folderTrail, keepSource) =>
+         useRightPanelStore
+           .getState()
 diff --git a/apps/web/src/components/files/CreateEntryDialog.tsx b/apps/web/src/components/files/CreateEntryDialog.tsx
 new file mode 100644
 index 0000000000000000000000000000000000000000..23391a7d9a6d4e3d85c454575f865c02fa63881c
@@ -1429,10 +1429,10 @@ index d82f725e0c9b20135820331c57aaf1830783b5b0..976068c6fbf4fa4df4a68ab9e6e369a1
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 22fd9273fc7d422b08313198e9d3b5c2d25e3e65..81cd02fdfe3d31d5b82f6c2f2ffad4e909fc43b9 100644
+index 4c324f60518e38945a68a7a531067eb06cc3dd32..03555a4bd9044099874f782e5defe53bd3d0a59e 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -192,6 +192,7 @@ interface FilePreviewPanelProps {
+@@ -198,6 +198,7 @@ interface FilePreviewPanelProps {
    revealLine: number | null;
    revealRequestId: number;
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -1440,7 +1440,7 @@ index 22fd9273fc7d422b08313198e9d3b5c2d25e3e65..81cd02fdfe3d31d5b82f6c2f2ffad4e9
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1496,6 +1497,7 @@ function FilePreviewPanelContent({
+@@ -1542,6 +1543,7 @@ function FilePreviewPanelContent({
    revealLine,
    revealRequestId,
    onOpenFile,
@@ -1448,7 +1448,7 @@ index 22fd9273fc7d422b08313198e9d3b5c2d25e3e65..81cd02fdfe3d31d5b82f6c2f2ffad4e9
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2280,6 +2282,8 @@ function FilePreviewPanelContent({
+@@ -2371,6 +2373,8 @@ function FilePreviewPanelContent({
                    setRenderMarkdownPreferred(true);
                    onOpenFile(path);
                  }}
@@ -1458,10 +1458,10 @@ index 22fd9273fc7d422b08313198e9d3b5c2d25e3e65..81cd02fdfe3d31d5b82f6c2f2ffad4e9
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 7f2c2e52250b392371ccc8940ed76c0e582ce9b7..a7e9a0eea75e1c05be68b388df89361c1f83780b 100644
+index f2165b329b71bf1d1537fa4b5a3f03d7c7f114c5..8036cce7b6e9ab425c4820c03a3b1c0ac85b447c 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23851,5 +23851,49 @@
+@@ -23848,5 +23848,49 @@
      ") unter ",
      ["path"],
      " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `gcode` auszuführen."
@@ -1513,10 +1513,10 @@ index 7f2c2e52250b392371ccc8940ed76c0e582ce9b7..a7e9a0eea75e1c05be68b388df89361c
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 199c05a903dd02fafe9fce9516699bc4fdc01c7e..b7376e194f2908eabf2e43ac5bf28c2edba37f89 100644
+index b2bbe5c4b03f8e818ce32c2106aff86eca03054d..b3fd6fbb84dfe595ec72acfeed93476b457ccbe0 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23472,5 +23472,49 @@
+@@ -23469,5 +23469,49 @@
      ") at ",
      ["path"],
      ", which is not on your PATH yet. Add its folder to your PATH to run `gcode`."
@@ -1568,10 +1568,10 @@ index 199c05a903dd02fafe9fce9516699bc4fdc01c7e..b7376e194f2908eabf2e43ac5bf28c2e
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index dae7860132f9fa2332879709dfb0782a72cf72e9..3fd2c8c5a32951e85a602da7c725231da97deb51 100644
+index 7ce69cc46389e9a058b1938089314e423761315e..5faedea32736e8d2f0fa490e29eaba42944a8faf 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23781,5 +23781,49 @@
+@@ -23778,5 +23778,49 @@
      ") en ",
      ["path"],
      ", que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `gcode`."
@@ -1623,10 +1623,10 @@ index dae7860132f9fa2332879709dfb0782a72cf72e9..3fd2c8c5a32951e85a602da7c725231d
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index c7d9f77b0a21897d2c5d80bc13c0ccb6062512d4..a3fbbb67b9db22efa8bd344a8ae1294a52dd1ba8 100644
+index 94a07cfcf228bab2d0f91cea3c7288042c3edb67..4602eb60f5d737c63297807420fab6bd452bcb0c 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23889,5 +23889,49 @@
+@@ -23886,5 +23886,49 @@
      ") dans ",
      ["path"],
      ", qui n’est pas encore dans votre PATH. Ajoutez son dossier à votre PATH pour exécuter `gcode`."
@@ -1678,10 +1678,10 @@ index c7d9f77b0a21897d2c5d80bc13c0ccb6062512d4..a3fbbb67b9db22efa8bd344a8ae1294a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 27e8a0131a1d88d6a910b27606458124b3d076e3..eca4b7caf487e68c06f745a660bb6b937af9840a 100644
+index 9a2a801853016065bd7c5bdfa38d5340a9019591..168c2e799cde7db618d9be0a6b99bc20e420dc21 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22714,5 +22714,49 @@
+@@ -22710,5 +22710,49 @@
      ") の ",
      ["path"],
      " にインストールしましたが、まだ PATH に含まれていません。`gcode` を実行するには、そのフォルダーを PATH に追加してください。"
@@ -1733,10 +1733,10 @@ index 27e8a0131a1d88d6a910b27606458124b3d076e3..eca4b7caf487e68c06f745a660bb6b93
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 7d739468faca3eacd5b32743e2f61636b2c5402f..340d7b124a8834dee149ba8d3cfde7b2815dfdcf 100644
+index 49035ec382440c3a86f430aba0bf2e34de2717c1..b945cec7e0439d929f5d36b372360f51a39ed45b 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22532,5 +22532,49 @@
+@@ -22530,5 +22530,49 @@
      ")의 ",
      ["path"],
      "에 설치되었지만 아직 PATH에 없습니다. `gcode`를 실행하려면 해당 폴더를 PATH에 추가하세요."
@@ -1788,10 +1788,10 @@ index 7d739468faca3eacd5b32743e2f61636b2c5402f..340d7b124a8834dee149ba8d3cfde7b2
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 8d42bc3a894684d60112e4d3dc92d8ad2c5cd88f..a501e148f45435f365be649e6ec204a55197fba2 100644
+index c087ea366994f850123ab05972645e79067cc380..bac1238d2d3ffeaef70f2dde3284bc63002c2995 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25479,5 +25479,49 @@
+@@ -25478,5 +25478,49 @@
      ") w ",
      ["path"],
      ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `gcode`."
@@ -1843,10 +1843,10 @@ index 8d42bc3a894684d60112e4d3dc92d8ad2c5cd88f..a501e148f45435f365be649e6ec204a5
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index f57d0e5a8f13079c0fca38fdce3d397336b682a4..3994d8e0d33258cc6dfddfb5006c16c402108c52 100644
+index 49982cec78186be175ec16bca7cbcd8f72cd36b2..ffd29bc3e5e297b64fcc6052ae6e7edf2b7724f3 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23790,5 +23790,49 @@
+@@ -23787,5 +23787,49 @@
      ") em ",
      ["path"],
      ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `gcode`."
@@ -1898,10 +1898,10 @@ index f57d0e5a8f13079c0fca38fdce3d397336b682a4..3994d8e0d33258cc6dfddfb5006c16c4
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index c883f87dccfb3e0aae9cbdc89d2d01b173fdc88f..3b660a7d3d6ddbcdd1432a520e0d20d5deea03d4 100644
+index 1731639b140a5bbec2db1bfc3ac2a6289069952e..e1f76f44873629c9ac8adc9cf98f19c8d2592686 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25324,5 +25324,49 @@
+@@ -25323,5 +25323,49 @@
      ") в ",
      ["path"],
      ", но этот путь ещё не в PATH. Добавьте его папку в PATH, чтобы запускать `gcode`."
@@ -1953,10 +1953,10 @@ index c883f87dccfb3e0aae9cbdc89d2d01b173fdc88f..3b660a7d3d6ddbcdd1432a520e0d20d5
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 4a98913ed1546f44532de34060f77e84a0e3f5ec..a52e4f3e53acb298380ab91dd5a9e81968fde942 100644
+index 781b105b637656c6181831ede0905bcf8eeea8cc..3301a33368d4911e6d4a0277e7939a13b0eb1767 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23618,5 +23618,49 @@
+@@ -23615,5 +23615,49 @@
      ") i ",
      ["path"],
      ", som inte finns i din PATH än. Lägg till mappen i din PATH för att köra `gcode`."
@@ -2008,10 +2008,10 @@ index 4a98913ed1546f44532de34060f77e84a0e3f5ec..a52e4f3e53acb298380ab91dd5a9e819
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 3455c98a355688cc615ab2f48a237f17bab0ada3..9c73acf2a16e9ce745407455d7487f3a9708bcec 100644
+index 6a179789c7a119c4b3a4115c7bae31b49a8eba1e..72c1bb592959b6411d58d5197b37abe6f3767422 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -22132,5 +22132,49 @@
+@@ -22128,5 +22128,49 @@
      ") 的 ",
      ["path"],
      "，但它尚未在你的 PATH 中。请将其所在文件夹添加到 PATH 以运行 `gcode`。"
@@ -2477,7 +2477,7 @@ index 7b4ddb7cf58d67b9ee0cdd77c6677ad852fe952b..98f1e3ee2e30a9bd6eacbe95c5b147b5
    projectId: ProjectId,
  });
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index 45377a7b9d3549d98cbba5aa5410317aadd0e3af..337f98e29be4df70aaae2178db7b4072c461f675 100644
+index 4d540be841db9765abd443b01d013742dda990c7..6d7bc199668814b93833d4954eb67b3150caff15 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
 @@ -342,6 +342,12 @@ import {
@@ -2534,7 +2534,7 @@ index 45377a7b9d3549d98cbba5aa5410317aadd0e3af..337f98e29be4df70aaae2178db7b4072
  const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
    payload: ProjectMutation,
    success: Project,
-@@ -2947,6 +2980,10 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2953,6 +2986,10 @@ export const WsRpcGroup = RpcGroup.make(
    WsProjectsCreateFromThreadRpc,
    WsThreadsMoveWorkspaceRpc,
    WsProjectsWriteFileRpc,
@@ -2546,10 +2546,10 @@ index 45377a7b9d3549d98cbba5aa5410317aadd0e3af..337f98e29be4df70aaae2178db7b4072
    WsShellOpenInEditorRpc,
    WsFilesystemBrowseRpc,
 diff --git a/packages/contracts/src/server.ts b/packages/contracts/src/server.ts
-index 646598659ef76fedd67550f32a84ba23e8b51e85..afbad360aea3c009a023a11b746fc5861ba20522 100644
+index c278dbbc57641b9d388c46e2fa78e973813218d0..84a93d630b5da5805d9e1d93cfaf5a99884f0bb9 100644
 --- a/packages/contracts/src/server.ts
 +++ b/packages/contracts/src/server.ts
-@@ -1143,6 +1143,9 @@ export const ServerConfig = Schema.Struct({
+@@ -1148,6 +1148,9 @@ export const ServerConfig = Schema.Struct({
     * `getOlderSettledThreads` serves them. Only servers that also advertise `shellThreadFamilies`.
     */
    shellOlderSettled: Schema.optionalKey(Schema.Boolean),
