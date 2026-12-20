@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/app/DesktopApp.test.ts b/apps/desktop/src/app/DesktopApp.test.ts
-index 396889e8b25ffbcb72acb1e89fe4720317d7d2b2..f87f636a6f888c35784d5c292ad676a9cd99035f 100644
+index 5a4475965f2224e13520d8c563f059e5ac9a9f75..c31c6378f18b6006774d5c02b3940e9ea9f46b5f 100644
 --- a/apps/desktop/src/app/DesktopApp.test.ts
 +++ b/apps/desktop/src/app/DesktopApp.test.ts
 @@ -78,6 +78,7 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
@@ -226,10 +226,10 @@ index bae29852375cf957ce5d694c2984864ede8c6aff..aa89e9efe168db27ae1b25f01645fa2a
      ],
      preflightFailure: Option.none(),
 diff --git a/apps/desktop/src/backend/DesktopBackendManager.test.ts b/apps/desktop/src/backend/DesktopBackendManager.test.ts
-index a1820a4987cf3f87258cd9635c6b4126597cb805..060fabb6e0066096943e686161084d8e5ecedabe 100644
+index 24d282f60f647472b7c9d292354c64552153d785..b6b778c2d39402a3cc2d91f132c85a84a06c9a82 100644
 --- a/apps/desktop/src/backend/DesktopBackendManager.test.ts
 +++ b/apps/desktop/src/backend/DesktopBackendManager.test.ts
-@@ -82,7 +82,7 @@ const readyLine = encodeDesktopTelemetryControl({ version: 1, type: "serverReady
+@@ -83,7 +83,7 @@ const readyLine = encodeDesktopTelemetryControl({ version: 1, type: "serverReady
  const readyControlChannel: ChildProcessSpawner.ChildProcessHandle["getOutputFd"] = (fd) =>
    fd === 5 ? Stream.encodeText(Stream.make(`${readyLine}\n`)) : Stream.empty;
  
@@ -238,7 +238,7 @@ index a1820a4987cf3f87258cd9635c6b4126597cb805..060fabb6e0066096943e686161084d8e
  const { desktopTelemetryControlFd: _controlFd, ...pollingBootstrap } = baseConfig.bootstrap;
  const pollingConfig: DesktopBackendManager.DesktopBackendStartConfig = {
    ...baseConfig,
-@@ -398,6 +398,43 @@ describe("DesktopBackendManager", () => {
+@@ -399,6 +399,43 @@ describe("DesktopBackendManager", () => {
      }),
    );
  
@@ -282,7 +282,7 @@ index a1820a4987cf3f87258cd9635c6b4126597cb805..060fabb6e0066096943e686161084d8e
    it.effect("reports child exit before waiting for trailing output to drain", () =>
      Effect.gen(function* () {
        const exitObserved = yield* Deferred.make<void>();
-@@ -526,10 +563,14 @@ describe("DesktopBackendManager", () => {
+@@ -527,10 +564,14 @@ describe("DesktopBackendManager", () => {
          httpClientLayer,
        );
        yield* Effect.gen(function* () {
@@ -297,7 +297,7 @@ index a1820a4987cf3f87258cd9635c6b4126597cb805..060fabb6e0066096943e686161084d8e
            readinessProbe: Effect.succeed({
              path: "/launch-proof",
              accept: (body) => Effect.succeed(body === "current launch"),
-@@ -539,6 +580,7 @@ describe("DesktopBackendManager", () => {
+@@ -540,6 +581,7 @@ describe("DesktopBackendManager", () => {
          }).pipe(Effect.scoped, Effect.forkChild);
          yield* Deferred.await(firstLoopbackProbe);
          yield* TestClock.adjust(Duration.seconds(11));
@@ -306,10 +306,10 @@ index a1820a4987cf3f87258cd9635c6b4126597cb805..060fabb6e0066096943e686161084d8e
          yield* Ref.set(forwarding, true);
          yield* TestClock.adjust(Duration.seconds(1));
 diff --git a/apps/desktop/src/backend/DesktopBackendManager.ts b/apps/desktop/src/backend/DesktopBackendManager.ts
-index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb3310da4c 100644
+index bee168a6a63e4eeaee8fd7739cce6b3adae09bd3..9f7b844b82783a21839df570f203664048a8c5f5 100644
 --- a/apps/desktop/src/backend/DesktopBackendManager.ts
 +++ b/apps/desktop/src/backend/DesktopBackendManager.ts
-@@ -107,6 +107,7 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
+@@ -108,6 +108,7 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
      readonly tailscaleServePort: number;
    };
    readonly runningDistro?: string;
@@ -317,7 +317,7 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
    readonly wslRuntimeId?: string;
    readonly wslT3Home?: string | null;
  }
-@@ -234,7 +235,7 @@ interface RunBackendProcessOptions extends DesktopBackendStartConfig {
+@@ -235,7 +236,7 @@ interface RunBackendProcessOptions extends DesktopBackendStartConfig {
    readonly trackProcess?: TrackBackendProcess;
    readonly onStarted?: (pid: number) => Effect.Effect<void>;
    readonly onExitObserved?: () => Effect.Effect<void>;
@@ -326,7 +326,7 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
    readonly onReadinessFailure?: (error: BackendReadinessTimeoutError) => Effect.Effect<void>;
    readonly onOutput?: (
      streamName: BackendProcessOutputStream,
-@@ -489,6 +490,9 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -531,6 +532,9 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
    );
    const onOutput = options.onOutput ?? (() => Effect.void);
    const bootstrapStream = Stream.encodeText(Stream.make(`${bootstrapJson}\n`));
@@ -336,7 +336,7 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
    const additionalFds: Record<`fd${number}`, ChildProcess.AdditionalFdConfig> = {};
    if (options.bootstrapDelivery === "fd3") {
      additionalFds.fd3 = {
-@@ -523,12 +527,16 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -565,12 +569,16 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
      cwd: options.cwd,
      env: options.env,
      extendEnv: options.extendEnv,
@@ -356,7 +356,7 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
      ...(options.bootstrapDelivery === "fd3" ? { additionalFds } : {}),
    });
  
-@@ -596,16 +604,14 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -638,16 +646,14 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
    ) {
      const browserFd = options.bootstrap.desktopBrowserControlFd;
      const handleCommand = options.onDesktopBrowserCommand;
@@ -377,7 +377,7 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
        ),
        Effect.forkScoped,
      );
-@@ -619,14 +625,19 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -661,14 +667,19 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
        pid: Number(handle.pid),
      };
      const onOutputFailure = options.onOutputFailure ?? (() => Effect.void);
@@ -404,7 +404,7 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
        yield* drainBackendOutput(
          outputContext,
          "stderr",
-@@ -668,10 +679,25 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -710,10 +721,25 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
                ),
            }),
          );
@@ -431,7 +431,7 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
        Effect.as(true),
        Effect.catchTags({
          BackendReadinessTimeoutError: (error) =>
-@@ -688,22 +714,15 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+@@ -730,22 +756,15 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
      hostServe === undefined || hostServeScope === undefined
        ? Effect.void
        : Effect.gen(function* () {
@@ -457,7 +457,7 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
              }),
            );
            yield* manageTailscaleServe({
-@@ -1086,12 +1105,19 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
+@@ -1128,12 +1147,19 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
              );
            });
  
@@ -479,55 +479,77 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
              onDesktopTelemetryControl: (message) =>
                desktopTelemetryPublisher.handleControlForSource(spec.id, message),
              onStarted: Effect.fn("desktop.backendInstance.onStarted")(function* (pid) {
-@@ -1112,40 +1138,45 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
+@@ -1154,54 +1180,59 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                  ...run,
                  exitObserved: true,
                })),
 -            onReady: Effect.fn("desktop.backendInstance.onReady")(function* (pid) {
--              const isCurrentRun = yield* SubscriptionRef.modify(state, (latest) => {
--                const activeRun = Option.getOrUndefined(latest.active);
--                if (activeRun?.id !== runId) {
--                  return [false, latest] as const;
--                }
+-              // Hold mutex across spec.onReady so stop/finalizeRun cannot run onShutdown before it fires.
+-              const becameReady = yield* mutex.withPermits(1)(
+-                Effect.gen(function* () {
+-                  const isCurrentRun = yield* SubscriptionRef.modify(state, (latest) => {
+-                    const activeRun = Option.getOrUndefined(latest.active);
+-                    if (
+-                      activeRun?.id !== runId ||
+-                      !latest.desiredRunning ||
+-                      activeRun.stopRequested ||
+-                      activeRun.exitObserved
+-                    ) {
+-                      return [false, latest] as const;
+-                    }
 +            onReady: Effect.fn("desktop.backendInstance.onReady")(
 +              function* (pid, wslRequiresTunnel) {
-+                const isCurrentRun = yield* SubscriptionRef.modify(state, (latest) => {
-+                  const activeRun = Option.getOrUndefined(latest.active);
-+                  if (activeRun?.id !== runId) {
-+                    return [false, latest] as const;
-+                  }
++                // Hold mutex across spec.onReady so stop/finalizeRun cannot run onShutdown before it fires.
++                const becameReady = yield* mutex.withPermits(1)(
++                  Effect.gen(function* () {
++                    const isCurrentRun = yield* SubscriptionRef.modify(state, (latest) => {
++                      const activeRun = Option.getOrUndefined(latest.active);
++                      if (
++                        activeRun?.id !== runId ||
++                        !latest.desiredRunning ||
++                        activeRun.stopRequested ||
++                        activeRun.exitObserved
++                      ) {
++                        return [false, latest] as const;
++                      }
  
--                return [
--                  true,
--                  {
--                    ...latest,
--                    restartAttempt: 0,
--                    ready: true,
--                  },
--                ] as const;
--              });
--              if (!isCurrentRun) {
+-                    return [
+-                      true,
+-                      {
+-                        ...latest,
+-                        restartAttempt: 0,
+-                        ready: true,
+-                      },
+-                    ] as const;
+-                  });
+-                  if (!isCurrentRun) {
+-                    return false;
+-                  }
++                      return [
++                        true,
++                        {
++                          ...latest,
++                          restartAttempt: 0,
++                          ready: true,
++                          config: wslRequiresTunnel
++                            ? Option.some({ ...config.value, wslRequiresTunnel })
++                            : config,
++                        },
++                      ] as const;
++                    });
++                    if (!isCurrentRun) {
++                      return false;
++                    }
+ 
+-                  yield* Ref.set(migrationProgress, null);
+-                  yield* spec.onMigrationProgress?.(null) ?? Effect.void;
+-                  yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
+-                  return true;
+-                }),
+-              );
+-              if (!becameReady) {
 -                return;
 -              }
-+                  return [
-+                    true,
-+                    {
-+                      ...latest,
-+                      restartAttempt: 0,
-+                      ready: true,
-+                      config: wslRequiresTunnel
-+                        ? Option.some({ ...config.value, wslRequiresTunnel })
-+                        : config,
-+                    },
-+                  ] as const;
-+                });
-+                if (!isCurrentRun) {
-+                  return;
-+                }
- 
--              yield* Ref.set(migrationProgress, null);
--              yield* spec.onMigrationProgress?.(null) ?? Effect.void;
--              yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
 -              if (
 -                config.value.runningDistro !== undefined &&
 -                config.value.wslRuntimeId !== undefined
@@ -536,12 +558,17 @@ index 08b7e8dd6f5aa892bfecdfb39c571abf179722d7..0e411c8e45e684ce420e61e6df4d3bcb
 -                  config.value.runningDistro,
 -                  config.value.wslRuntimeId,
 -                  config.value.wslT3Home ?? null,
--                );
++                    yield* Ref.set(migrationProgress, null);
++                    yield* spec.onMigrationProgress?.(null) ?? Effect.void;
++                    yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
++                    return true;
++                  }),
+                 );
 -              }
 -            }),
-+                yield* Ref.set(migrationProgress, null);
-+                yield* spec.onMigrationProgress?.(null) ?? Effect.void;
-+                yield* spec.onReady?.(config.value.httpBaseUrl, pid) ?? Effect.void;
++                if (!becameReady) {
++                  return;
++                }
 +                if (
 +                  config.value.runningDistro !== undefined &&
 +                  config.value.wslRuntimeId !== undefined
@@ -1235,7 +1262,7 @@ index 8b11918b68029c8b3de374fa423265055627ed67..3673bd55e9a67e90895d91babb52eb19
        ipcRenderer.invoke(IpcChannels.PREVIEW_GET_CONFIG_CHANNEL, {
          environmentId,
 diff --git a/apps/desktop/src/preview/CdpRelay.ts b/apps/desktop/src/preview/CdpRelay.ts
-index bafcb3767b6d7ec7a152d0659306a997da07b3a4..733944f97933d549994c0d7be8438a6020940d0c 100644
+index 93a9ef7fd090e3543694c4e9f4aa3bdaeb2f1595..59ef769c7d93de067067d1b17f826dccec558670 100644
 --- a/apps/desktop/src/preview/CdpRelay.ts
 +++ b/apps/desktop/src/preview/CdpRelay.ts
 @@ -20,7 +20,7 @@ export interface CdpRelayTarget {
@@ -3028,10 +3055,10 @@ index b6ea93b878e409182560a4fbb9a3514fe46259e7..8f6b2a67c33f48c30915938427303309
    };
    const workspaceIcon = (
 diff --git a/apps/web/src/components/ChatMarkdown.tsx b/apps/web/src/components/ChatMarkdown.tsx
-index add47f56916ea4dd650daca3b38afa257c0bb76e..7d74a069f05cd4eef9677db3a40add2d7c6feaa1 100644
+index b04ec9d0ae0164dc9d7a8a49862a2972ed28f627..7bfce8ad374cd4645207fecd91c01d0d1d37794a 100644
 --- a/apps/web/src/components/ChatMarkdown.tsx
 +++ b/apps/web/src/components/ChatMarkdown.tsx
-@@ -950,7 +950,7 @@ function useChatMarkdownState(
+@@ -955,7 +955,7 @@ function useChatMarkdownState(
          ? issueTrackerEnvironment.connections({ environmentId, input: {} })
          : null,
      ).data ?? undefined;
@@ -3041,10 +3068,10 @@ index add47f56916ea4dd650daca3b38afa257c0bb76e..7d74a069f05cd4eef9677db3a40add2d
    const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
    const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 14818fec88e51ca5501a72d9391129f94dc54f19..d97a3f1e6576521ade1f6a3fb1c6a140905846e3 100644
+index 73bf499fc84ae3e5f56c6154d1dac997e15e79b7..228e8b1c69c74a9e7b676e7391a90d7a649ac4a1 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -335,7 +335,6 @@ import {
+@@ -337,7 +337,6 @@ import {
    serverEnvironment,
  } from "../state/server";
  import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
@@ -3052,7 +3079,7 @@ index 14818fec88e51ca5501a72d9391129f94dc54f19..d97a3f1e6576521ade1f6a3fb1c6a140
  import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
  import { environmentThreadDetails, threadEnvironment } from "../state/threads";
  import {
-@@ -400,8 +399,7 @@ import { ChatHeader } from "./chat/ChatHeader";
+@@ -402,8 +401,7 @@ import { ChatHeader } from "./chat/ChatHeader";
  import { useSideChat } from "./chat/useSideChat";
  import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
  import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -3062,7 +3089,7 @@ index 14818fec88e51ca5501a72d9391129f94dc54f19..d97a3f1e6576521ade1f6a3fb1c6a140
  import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
  import {
    PanelLayoutControls,
-@@ -2188,15 +2186,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2198,15 +2196,8 @@ export default function ChatView(props: ChatViewProps) {
    const openInEnvironmentId = activeThread?.environmentId ?? environmentId;
    const availableEditors =
      environmentById.get(openInEnvironmentId)?.serverConfig?.availableEditors ?? [];
@@ -3400,7 +3427,7 @@ index 570d19401185c927b1f618ced0744a85172abe80..69b3b4ffebc82380c539481048e12998
        mode="none"
        items={resultRows.itemValues}
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1a3194b7c 100644
+index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351ed6bc1b3 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -1,3 +1,5 @@
@@ -3409,7 +3436,7 @@ index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
  import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
-@@ -1413,11 +1415,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1414,11 +1416,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        const api = readLocalApi();
        if (!api) return;
        void (async () => {
@@ -3424,7 +3451,7 @@ index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1
                ...(canPinProject(group)
                  ? [
                      group.pinned
-@@ -1436,6 +1440,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1437,6 +1441,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            case "new-thread":
              startThreadInProjectFolder(group);
              return;
@@ -3434,7 +3461,7 @@ index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1
            case "copy-path":
              copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
              return;
-@@ -3290,10 +3297,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3296,10 +3303,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          const workspacePath =
            session.worktreePath ??
            projectByKey.get(`${session.environmentId}:${session.projectId}`)?.workspaceRoot;
@@ -3447,7 +3474,7 @@ index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1
                  hasPath: Boolean(workspacePath),
                  hasBranch: Boolean(session.branch),
                  hasProject: projectGroup != null,
-@@ -3313,6 +3322,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3319,6 +3328,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                  projectId: session.projectId,
                });
              return;
@@ -3457,7 +3484,7 @@ index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1
            case "copy-path":
              if (workspacePath) copyPathToClipboard(workspacePath, { path: workspacePath });
              return;
-@@ -3373,10 +3385,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3379,10 +3391,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          );
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
@@ -3470,7 +3497,7 @@ index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1
                  canOperate: readEnvironmentScope(
                    threadRef.environmentId,
                    AuthOrchestrationOperateScope,
-@@ -3519,6 +3533,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3525,6 +3539,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            case "mark-unread":
              markThreadUnread(threadRef);
              return;
@@ -3478,7 +3505,7 @@ index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1
            case "copy-path":
              if (!threadWorkspacePath) {
                toastManager.add(
-@@ -3530,7 +3545,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3536,7 +3551,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                );
                return;
              }
@@ -3492,10 +3519,10 @@ index e4ca785c2c3e78b14c94fb2c7a4ff8e759fd8123..161a07b7f51eab5399a32cb5e60defd1
            case "copy-branch":
              if (thread.branch) {
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 3347cfac0198e4c109bb97735986bbc6323fb814..06e000a96546016933f462852705760db2674da0 100644
+index 4ed0de543e1b11973a1e7189bb398ea43d06f162..a18b636b61bf34689884e97fc5988db70c17b7e9 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -3916,14 +3916,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -3939,14 +3939,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      const target = resolveFolderTarget();
      if (!pickFolder || target === "remote") return;
      const draftKey = attachmentTargetKeyRef.current;
@@ -3684,10 +3711,10 @@ index 976068c6fbf4fa4df4a68ab9e6e369a1bb50d0a5..6fcc8fda9ea99de8f91f967175eb7308
              { id: "add-to-chat", label: gt`Add to chat` },
            ],
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 99568c2692cf2b4d49b68479e637188613958674..77f6c8097dde4e55146c01164af54fe04ab93b22 100644
+index 1ead7713b4a8013aca49a7be55f81c388b902306..b3c460d8d4754262e1d79fd221b0e3d729949669 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -80,7 +80,7 @@ import { OpenInPicker } from "~/components/chat/OpenInPicker";
+@@ -81,7 +81,7 @@ import { OpenInPicker } from "~/components/chat/OpenInPicker";
  import { fileManagerActionForPath } from "~/components/chat/OpenInPicker.logic";
  import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
  import { MediaActions, type MediaActionSource } from "~/components/media/MediaActions";
@@ -3696,7 +3723,7 @@ index 99568c2692cf2b4d49b68479e637188613958674..77f6c8097dde4e55146c01164af54fe0
  import { useClientSettings } from "~/hooks/useSettings";
  import { useTheme } from "~/hooks/useTheme";
  import { useStableCallback } from "~/hooks/useStableCallback";
-@@ -100,8 +100,7 @@ import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewComme
+@@ -101,8 +101,7 @@ import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewComme
  import { assetEnvironment } from "~/state/assets";
  import { useFileDownload } from "./useFileDownload";
  import { usePreviewAvailable } from "~/browser/previewRuntime";
@@ -3706,7 +3733,7 @@ index 99568c2692cf2b4d49b68479e637188613958674..77f6c8097dde4e55146c01164af54fe0
  import { previewEnvironment } from "~/state/preview";
  import { serverEnvironment } from "~/state/server";
  import { useEnvironmentScope } from "~/state/session";
-@@ -1533,9 +1532,7 @@ function FilePreviewPanelContent({
+@@ -1579,9 +1578,7 @@ function FilePreviewPanelContent({
    const [wordWrapOverride, setWordWrapOverride] = useState<boolean | null>(null);
    const wordWrap = wordWrapOverride ?? defaultWordWrap;
    const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
@@ -3717,7 +3744,7 @@ index 99568c2692cf2b4d49b68479e637188613958674..77f6c8097dde4e55146c01164af54fe0
    const canRevealInFileManager = useAtomValue(
      serverEnvironment.configValueAtom(environmentId),
      (config) => config?.shellRevealInFileManager === true,
-@@ -1924,10 +1921,7 @@ function FilePreviewPanelContent({
+@@ -1972,10 +1969,7 @@ function FilePreviewPanelContent({
                />
              </div>
            </ScrollArea>
@@ -3730,23 +3757,19 @@ index 99568c2692cf2b4d49b68479e637188613958674..77f6c8097dde4e55146c01164af54fe0
                environmentId={environmentId}
                openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
 diff --git a/apps/web/src/components/preview/PreviewView.tsx b/apps/web/src/components/preview/PreviewView.tsx
-index 93bbf3a7dd5f4abfcea965fb6fafe461d35a8f0a..58adcaaf50043ecd6c2d6424ba0c9780a81554fe 100644
+index 3f0e5115d0955b1c009e10a6cd674f8817207fee..15f6adb439738483806150cef7a0cd66d9f0fa83 100644
 --- a/apps/web/src/components/preview/PreviewView.tsx
 +++ b/apps/web/src/components/preview/PreviewView.tsx
-@@ -57,11 +57,7 @@ import {
-   resolveExternalServerUrl,
+@@ -58,7 +58,7 @@ import {
  } from "~/browser/browserTargetResolver";
+ import { environmentCatalog } from "~/connection/catalog";
  import { useEnvironmentSupportsServerBrowser } from "~/state/entities";
--import {
--  useEnvironment,
--  useEnvironmentHttpBaseUrl,
--  usePrimaryEnvironmentId,
--} from "~/state/environments";
-+import { useEnvironment, useEnvironmentHttpBaseUrl } from "~/state/environments";
+-import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
++import { useEnvironmentHttpBaseUrl } from "~/state/environments";
  import { previewEnvironment } from "~/state/preview";
  import { usePreviewStreamAccess } from "~/state/previewStream";
  import { useAtomCommand } from "~/state/use-atom-command";
-@@ -96,6 +92,7 @@ import { Badge } from "~/components/ui/badge";
+@@ -93,6 +93,7 @@ import { Badge } from "~/components/ui/badge";
  import { BrowserSurfaceSlot } from "~/browser/BrowserSurfaceSlot";
  import {
    alternatePreviewRuntime,
@@ -3754,16 +3777,16 @@ index 93bbf3a7dd5f4abfcea965fb6fafe461d35a8f0a..58adcaaf50043ecd6c2d6424ba0c9780
    useDesktopLoadsLoopback,
    useRendersServerTabNatively,
  } from "~/browser/previewRuntime";
-@@ -226,7 +223,7 @@ export function PreviewView({
-   const open = useAtomCommand(previewEnvironment.open);
-   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
-   const environmentLabel = useEnvironment(threadRef.environmentId)?.label ?? null;
+@@ -226,7 +227,7 @@ export function PreviewView({
+     environmentCatalog.catalogValueAtom,
+     (catalog) => catalog.entries.get(threadRef.environmentId)?.target.label ?? null,
+   );
 -  const primaryEnvironmentId = usePrimaryEnvironmentId();
 +  const desktopEnvironments = useAtomValue(desktopBrowserEnvironmentIdsAtom);
    const serverBrowser = useEnvironmentSupportsServerBrowser(threadRef.environmentId);
    const desktopLoadsLoopback = useDesktopLoadsLoopback(threadRef.environmentId);
    const adjust = useAtomCommand(previewEnvironment.adjust, "preview appearance or zoom");
-@@ -488,7 +485,7 @@ export function PreviewView({
+@@ -488,7 +489,7 @@ export function PreviewView({
  
    const moveTarget = alternatePreviewRuntime(
      threadRef.environmentId,
@@ -4016,10 +4039,10 @@ index 67aee61eabd8cfda550b3c5df3b4b56aff4c876b..e4ed2572dfd904e801b842bf48f107cd
      { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
      {
 diff --git a/apps/web/src/components/workflows/WorkflowsPage.tsx b/apps/web/src/components/workflows/WorkflowsPage.tsx
-index bd8c201a3db18a0ec978698295062c57dcdb394b..feb9a3ba5eb1d733ebfc6f688f36206c8cb5054f 100644
+index 5e0400bb171f65e41b998435d5878d8b59254478..abf5616a7ef1deeadd24e9f6c2cd883e7698ee0a 100644
 --- a/apps/web/src/components/workflows/WorkflowsPage.tsx
 +++ b/apps/web/src/components/workflows/WorkflowsPage.tsx
-@@ -164,11 +164,20 @@ export function WorkflowsPage() {
+@@ -166,11 +166,20 @@ export function WorkflowsPage() {
        filePath: search.file,
        workspaceRoot: directory,
      };
@@ -4671,7 +4694,7 @@ index 07873f0f2b799e8bbc2e9b0c15c69534d185b8bd..bfcba5380b1a4d47c77b7cccfee3e9e1
          findProjectByPath(
            readProjects().filter((project) => project.environmentId === environmentId),
 diff --git a/apps/web/src/hooks/useThreadActionMenu.test.ts b/apps/web/src/hooks/useThreadActionMenu.test.ts
-index a24ab57be428640fae365272052d1a38e6f06912..e3d47c4a57493dd30c7bb9431149037e650cd14d 100644
+index a728b167d468ea6b209e4940e5926394ee2b0717..949f05fb7e7db62114a0fdf4f4ea49b2adc6133e 100644
 --- a/apps/web/src/hooks/useThreadActionMenu.test.ts
 +++ b/apps/web/src/hooks/useThreadActionMenu.test.ts
 @@ -52,6 +52,8 @@ vi.mock("react", () => ({
@@ -4684,7 +4707,7 @@ index a24ab57be428640fae365272052d1a38e6f06912..e3d47c4a57493dd30c7bb9431149037e
  vi.mock("@tanstack/react-router", () => ({
    useRouter: () => ({ navigate: async () => recordEffect("project-settings") }),
 diff --git a/apps/web/src/hooks/useThreadActionMenu.ts b/apps/web/src/hooks/useThreadActionMenu.ts
-index 592fdee03f8ca1ebf87b8d5ec32a62f1247e3874..1fff114c4cc1c3368ea3c3faac2798c9c8ac6577 100644
+index 967430213f3c68d1f627ee3e3fceab2b27e7cea4..4cb8cd6de30c40a086629e41c09bea6235e8b763 100644
 --- a/apps/web/src/hooks/useThreadActionMenu.ts
 +++ b/apps/web/src/hooks/useThreadActionMenu.ts
 @@ -1,3 +1,5 @@
@@ -4704,7 +4727,7 @@ index 592fdee03f8ca1ebf87b8d5ec32a62f1247e3874..1fff114c4cc1c3368ea3c3faac2798c9
          canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
          canTriage: threadTriagePermitted(threadRef.environmentId),
          canFind: onFind !== undefined,
-@@ -362,6 +366,7 @@ export function useThreadActionMenu(input: {
+@@ -359,6 +363,7 @@ export function useThreadActionMenu(input: {
            }
            return;
          }
@@ -4712,7 +4735,7 @@ index 592fdee03f8ca1ebf87b8d5ec32a62f1247e3874..1fff114c4cc1c3368ea3c3faac2798c9
          case "copy-path": {
            const workspacePath = thread.worktreePath ?? projectCwd;
            if (!workspacePath) {
-@@ -374,7 +379,11 @@ export function useThreadActionMenu(input: {
+@@ -371,7 +376,11 @@ export function useThreadActionMenu(input: {
              );
              return;
            }
@@ -4726,12 +4749,12 @@ index 592fdee03f8ca1ebf87b8d5ec32a62f1247e3874..1fff114c4cc1c3368ea3c3faac2798c9
          }
          case "copy-branch":
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index c41078ff5e168bd1cf2cd7f4250dbcbca6c1cfef..08b7f44e7b705aee0b13447ca7e029977d6defad 100644
+index c720868fce6d7494ea0093c6bb48e50386a9ed43..f85c1c73b8e9b71f9f4ab55ab3384ee5cbc8a99a 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23579,6 +23579,8 @@
-   "d474542c17ada902": "Überschreibung hinzufügen",
+@@ -23576,6 +23576,8 @@
    "8077d6efcae6cf94": "Issues werden geladen",
+   "cd87cdd348f8dc82": "Issues konnten nicht geladen werden",
    "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
 +  "de2c358d80b82274": "Linux-Pfad kopieren",
 +  "b104b71705cc7fc0": "Windows-Pfad kopieren",
@@ -4739,12 +4762,12 @@ index c41078ff5e168bd1cf2cd7f4250dbcbca6c1cfef..08b7f44e7b705aee0b13447ca7e02997
      "G Code kann den Relay-Client unter ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index fa6be5033678da7d830b70bcd61a4f405d597501..5aa43fecbc07e53abe709dc14525fea1d14f26e4 100644
+index 1cc56593f39a77ed562df0b3f220787c8237fc21..5f12f0a1b07731bf4e231af0d307d46e9f50de48 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23205,6 +23205,8 @@
-   "d474542c17ada902": "Add override",
+@@ -23202,6 +23202,8 @@
    "8077d6efcae6cf94": "Loading issues",
+   "cd87cdd348f8dc82": "Could not load issues",
    "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
 +  "de2c358d80b82274": "Copy Linux path",
 +  "b104b71705cc7fc0": "Copy Windows path",
@@ -4752,10 +4775,10 @@ index fa6be5033678da7d830b70bcd61a4f405d597501..5aa43fecbc07e53abe709dc14525fea1
      "G Code cannot install the relay client automatically on ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index f0bd1c2958fb53e59597d7c53d1bef7c545c56f9..8dcfb0308b60bd3ad3317dc92a4e24f92ade26e4 100644
+index b0d49c4ab1f18389389efe5646a1c11ece2490ba..b23de03419f6c2623e997f86cb1c1972f8cd23c3 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23513,6 +23513,8 @@
+@@ -23510,6 +23510,8 @@
      ["version"],
      " manualmente en este equipo."
    ],
@@ -4765,10 +4788,10 @@ index f0bd1c2958fb53e59597d7c53d1bef7c545c56f9..8dcfb0308b60bd3ad3317dc92a4e24f9
      "G Code no puede instalar automáticamente el cliente del relay en ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index cd8dc61ff6d7376eb74df42608d3f71964e3fd74..e704749fb94523220b9697f096f793931f2e99d3 100644
+index 42644ccb1cbc21d4f72aa9c21dc83254cd910987..f30a7f11398d6233ac926c73e43cc99efececafe 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23616,6 +23616,8 @@
+@@ -23613,6 +23613,8 @@
      ["version"],
      "."
    ],
@@ -4778,12 +4801,12 @@ index cd8dc61ff6d7376eb74df42608d3f71964e3fd74..e704749fb94523220b9697f096f79393
      "G Code ne peut pas installer automatiquement le client relais sur ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index daf6ed7b22c13d95711308362ab8d879ce109c37..6bf5c7ff994ef411250a35369f32074f6bf8aeb7 100644
+index 2accab1c75b3e15813053ad2724cae2fce3f6f0d..109e62db25329310cbe02a055b6f0e2362df20b0 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22442,6 +22442,8 @@
-   "d474542c17ada902": "上書きを追加",
+@@ -22438,6 +22438,8 @@
    "8077d6efcae6cf94": "Issue 一覧を読み込んでいます",
+   "cd87cdd348f8dc82": "Issue 一覧を読み込めませんでした",
    "90c955fe97fc870f": ["このマシンで G Code を手動で ", ["version"], " に更新してください。"],
 +  "de2c358d80b82274": "Linux パスをコピー",
 +  "b104b71705cc7fc0": "Windows パスをコピー",
@@ -4791,12 +4814,12 @@ index daf6ed7b22c13d95711308362ab8d879ce109c37..6bf5c7ff994ef411250a35369f32074f
      "G Code は ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 77d7a1b874a4f0086af57d8a6619a7706b05d19f..7a700aac84258c7ee8e6fd5f640dca5f4b4c710d 100644
+index 0f2814fe2347388654db676ef8071ee9cd5348c4..7d0cbb75aa8c3ac9cbf620cf61ec66dbef9f70be 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22260,6 +22260,8 @@
-   "d474542c17ada902": "재정의 추가",
+@@ -22258,6 +22258,8 @@
    "8077d6efcae6cf94": "이슈 목록 불러오는 중",
+   "cd87cdd348f8dc82": "이슈 목록을 불러올 수 없습니다",
    "90c955fe97fc870f": ["이 컴퓨터에서 G Code를 ", ["version"], " 버전으로 수동 업데이트하세요."],
 +  "de2c358d80b82274": "Linux 경로 복사",
 +  "b104b71705cc7fc0": "Windows 경로 복사",
@@ -4804,12 +4827,12 @@ index 77d7a1b874a4f0086af57d8a6619a7706b05d19f..7a700aac84258c7ee8e6fd5f640dca5f
      "G Code는 ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 93bbfd2cc081c67fa95c83cc722431ee0f184488..d355b947fa594fdbf5fa84b5f9bbebe64aa5a510 100644
+index 19c6b09295b7492700583ab6c15b76ec16f78018..226893cb1fea5bd5ea109b26464e2608abbe48d7 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25207,6 +25207,8 @@
-   "d474542c17ada902": "Dodaj nadpisanie",
+@@ -25206,6 +25206,8 @@
    "8077d6efcae6cf94": "Wczytywanie zgłoszeń",
+   "cd87cdd348f8dc82": "Nie udało się wczytać zgłoszeń",
    "90c955fe97fc870f": ["Zaktualizuj ręcznie G Code do wersji ", ["version"], " na tym komputerze."],
 +  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
 +  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
@@ -4817,10 +4840,10 @@ index 93bbfd2cc081c67fa95c83cc722431ee0f184488..d355b947fa594fdbf5fa84b5f9bbebe6
      "G Code nie może automatycznie zainstalować klienta relay na ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index d8c191bc75fa82d63d6224c1e8947f2d70a25abb..d543c1365eb884842320877d9567657399c33daa 100644
+index f567a0dd0efd545a58ba840482c385d491b5d4e4..02764e66f2ab2c1ee9e1e1e87a653ce5360f6921 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23513,6 +23513,8 @@
+@@ -23510,6 +23510,8 @@
      ["version"],
      " nesta máquina."
    ],
@@ -4830,12 +4853,12 @@ index d8c191bc75fa82d63d6224c1e8947f2d70a25abb..d543c1365eb884842320877d95676573
      "O G Code não consegue instalar o cliente do relay automaticamente em ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 1bbe7e2bc7f0208967aed97256d13ca836967daf..f0717f5f9ba3eacc4f8b031dda725145c61a0d6c 100644
+index 7a2174d1f4c4f0e264eb2cecf0cd2ba65865d85b..f6d86e93aec7f773bdab164908823e8baafe829c 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25048,6 +25048,8 @@
-   "d474542c17ada902": "Добавить переопределение",
+@@ -25047,6 +25047,8 @@
    "8077d6efcae6cf94": "Загрузка issues",
+   "cd87cdd348f8dc82": "Не удалось загрузить issues",
    "90c955fe97fc870f": ["Обновите G Code до версии ", ["version"], " на этом компьютере вручную."],
 +  "de2c358d80b82274": "Копировать путь Linux",
 +  "b104b71705cc7fc0": "Копировать путь Windows",
@@ -4843,12 +4866,12 @@ index 1bbe7e2bc7f0208967aed97256d13ca836967daf..f0717f5f9ba3eacc4f8b031dda725145
      "G Code не может автоматически установить клиент relay на ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 0c8e4953f2fd9c04746e41f81f772896e26faf80..8ef213d3554ec54c10d069247202a9e1a45bc937 100644
+index d1f8faac17c6c40538ab437a238f0993c877e0cd..fcd9c0e928bbbef8de013976b8acfbd2e2907900 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23351,6 +23351,8 @@
-   "d474542c17ada902": "Lägg till åsidosättning",
+@@ -23348,6 +23348,8 @@
    "8077d6efcae6cf94": "Läser in ärenden",
+   "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
    "90c955fe97fc870f": ["Uppdatera G Code till ", ["version"], " manuellt på den här datorn."],
 +  "de2c358d80b82274": "Kopiera Linux-sökväg",
 +  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
@@ -4856,12 +4879,12 @@ index 0c8e4953f2fd9c04746e41f81f772896e26faf80..8ef213d3554ec54c10d069247202a9e1
      "G Code kan inte installera reläklienten automatiskt på ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index c5af9989ab87979812941d848af867b41b5e0672..be1cdaf3abc6146d62e060107cdc14781acebfec 100644
+index 94044885356557b5aaceeb5c20437e49c5ebfd21..14c6e3b2cb0703b994b1584b2cc83ab8fe838c48 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21880,6 +21880,8 @@
-   "d474542c17ada902": "添加覆盖",
+@@ -21876,6 +21876,8 @@
    "8077d6efcae6cf94": "正在加载 issues",
+   "cd87cdd348f8dc82": "无法加载 issues",
    "90c955fe97fc870f": ["请在这台设备上手动将 G Code 更新到 ", ["version"], " 版本。"],
 +  "de2c358d80b82274": "复制 Linux 路径",
 +  "b104b71705cc7fc0": "复制 Windows 路径",
