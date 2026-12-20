@@ -4,21 +4,53 @@ import {
   inferProjectTitleFromPath,
 } from "@t3tools/client-runtime/state/projects";
 import { useAtomValue } from "@effect/atom-react";
-import type { DesktopAppActivationRequest } from "@t3tools/contracts";
+import type { DesktopAppActivationRequest, EnvironmentId } from "@t3tools/contracts";
 import { useMessages, msg } from "gt-react";
+import { isWslSharePath } from "@t3tools/shared/path";
 
+import { readDesktopWslTarget } from "../connection/desktopWslTarget";
+import { readWslProjectSelection } from "../connection/desktopWslPaths";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
 
 import { newProjectId } from "../lib/utils";
 import { readProjects, waitForProject } from "../state/entities";
-import { useEnvironment } from "../state/environments";
+import { readEnvironment, useEnvironment } from "../state/environments";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { projectEnvironment } from "../state/projects";
-import { useEnvironmentShellHasSnapshot } from "../state/shell";
+import { environmentShell, useEnvironmentShellHasSnapshot } from "../state/shell";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { reportProjectFailure } from "./useProjectGroupUpdate";
 import { useNewThreadHandler } from "./useHandleNewThread";
+
+function readWorkspaceTarget(environmentId: EnvironmentId | undefined) {
+  const target = environmentId ? readEnvironment(environmentId) : null;
+  if (
+    target?.connection.phase !== "connected" ||
+    target.serverConfig === null ||
+    !appAtomRegistry.get(environmentShell.hasSnapshotAtom(target.environmentId))
+  ) {
+    return null;
+  }
+  return {
+    environmentId: target.environmentId,
+    platform: target.serverConfig.environment.platform.os,
+  };
+}
+
+async function resolveWslWorkspace(
+  environmentId: EnvironmentId | undefined,
+  workspaceRoot: string,
+) {
+  if (isWslSharePath(workspaceRoot)) return readWslProjectSelection(workspaceRoot);
+  const target = readDesktopWslTarget(environmentId);
+  if (!target || !environmentId) return null;
+  const linuxPath = await window.desktopBridge
+    ?.toLocalBackendPath(target.backendId, workspaceRoot)
+    .catch(() => null);
+  return linuxPath ? { environmentId, linuxPath } : null;
+}
 
 /**
  * Opens a folder on this computer as a project in this computer's environment: an
@@ -42,18 +74,10 @@ export function useOpenLocalWorkspace() {
 
   const open = (request: DesktopAppActivationRequest) =>
     handleDesktopAppActivationRequest(request, {
-      getTarget: () => {
-        if (
-          localEnvironment?.connection.phase !== "connected" ||
-          localEnvironment.serverConfig === null
-        ) {
-          return null;
-        }
-        return {
-          environmentId: localEnvironment.environmentId,
-          platform: localEnvironment.serverConfig.environment.platform.os,
-        };
-      },
+      getTarget: (environmentId) =>
+        readWorkspaceTarget(environmentId ?? localEnvironment?.environmentId),
+      resolveWslWorkspace: (workspaceRoot) =>
+        resolveWslWorkspace(localEnvironment?.environmentId, workspaceRoot),
       findProject: (environmentId, workspaceRoot) =>
         findProjectByPath(
           readProjects().filter((project) => project.environmentId === environmentId),

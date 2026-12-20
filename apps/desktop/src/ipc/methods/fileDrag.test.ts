@@ -1,8 +1,11 @@
 import { assert, it } from "@effect/vitest";
+import type { DesktopWslTarget } from "@t3tools/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import { HttpClient } from "effect/http";
+import * as Layer from "effect/Layer";
 import { vi } from "vite-plus/test";
 
 const { startDrag, getFileIcon } = vi.hoisted(() => ({
@@ -12,6 +15,8 @@ const { startDrag, getFileIcon } = vi.hoisted(() => ({
 vi.mock("electron", () => ({ app: { getFileIcon } }));
 
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
+import * as DesktopBackendPool from "../../backend/DesktopBackendPool.ts";
+import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import { startFileDrag } from "./fileDrag.ts";
 
@@ -25,18 +30,35 @@ it.effect("only drags existing absolute paths from the host environment and app 
     const filePath = path.join(stateDir, "file with spaces.txt");
     yield* fs.writeFileString(filePath, "file");
     yield* fs.writeFileString(path.join(stateDir, "environment-id"), "host\n");
-    const run = (environmentId: string, target: string, platform = "darwin", sender = 1) =>
-      startFileDrag.handler({ environmentId, path: target }, { sender: { id: sender } }).pipe(
-        Effect.provideService(DesktopEnvironment.DesktopEnvironment, {
-          path,
-          stateDir,
-          platform,
-        } as DesktopEnvironment.DesktopEnvironment["Service"]),
-        Effect.provideService(ElectronWindow.ElectronWindow, {
-          main: Effect.succeedSome({ webContents: { id: 1, startDrag } }),
-        } as unknown as ElectronWindow.ElectronWindow["Service"]),
-      );
+    const run = (
+      environmentId: string,
+      target: string,
+      platform = "darwin",
+      sender = 1,
+      wsl?: DesktopWslTarget,
+    ) =>
+      startFileDrag
+        .handler(
+          { environmentId, path: target, ...(wsl ? { wsl } : {}) },
+          { sender: { id: sender } },
+        )
+        .pipe(
+          Effect.provideService(DesktopEnvironment.DesktopEnvironment, {
+            path,
+            stateDir,
+            platform,
+          } as DesktopEnvironment.DesktopEnvironment["Service"]),
+          Effect.provideService(ElectronWindow.ElectronWindow, {
+            main: Effect.succeedSome({ webContents: { id: 1, startDrag } }),
+          } as unknown as ElectronWindow.ElectronWindow["Service"]),
+        );
     assert.isFalse(yield* run("remote", filePath));
+    assert.isFalse(
+      yield* run("remote", filePath, "win32", 1, {
+        backendId: "wsl:default",
+        runningDistro: "Ubuntu",
+      }),
+    );
     assert.isFalse(yield* run("host", "relative.txt"));
     assert.isFalse(yield* run("host", `${filePath}:12`));
     assert.isFalse(yield* run("host", filePath, "linux"));
@@ -51,5 +73,18 @@ it.effect("only drags existing absolute paths from the host environment and app 
     yield* fs.remove(path.join(stateDir, "environment-id"));
     assert.isFalse(yield* run("host", filePath));
     assert.strictEqual(startDrag.mock.calls.length, 2);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.mergeAll(
+        NodeServices.layer,
+        Layer.mock(DesktopBackendPool.DesktopBackendPool)({ get: () => Effect.succeedNone }),
+        DesktopWslEnvironment.layerTest(),
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make(() => Effect.die("unexpected HTTP request")),
+        ),
+      ),
+    ),
+  ),
 );

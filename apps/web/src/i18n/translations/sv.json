@@ -23348,6 +23348,8 @@
   "8077d6efcae6cf94": "Läser in ärenden",
   "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
   "90c955fe97fc870f": ["Uppdatera G Code till ", ["version"], " manuellt på den här datorn."],
+  "de2c358d80b82274": "Kopiera Linux-sökväg",
+  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
   "beb80f02dc0a80b9": [
     "G Code kan inte installera reläklienten automatiskt på ",
     ["platform"],

@@ -58,7 +58,7 @@ import {
 } from "~/browser/browserTargetResolver";
 import { environmentCatalog } from "~/connection/catalog";
 import { useEnvironmentSupportsServerBrowser } from "~/state/entities";
-import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { previewEnvironment } from "~/state/preview";
 import { usePreviewStreamAccess } from "~/state/previewStream";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -93,6 +93,7 @@ import { Badge } from "~/components/ui/badge";
 import { BrowserSurfaceSlot } from "~/browser/BrowserSurfaceSlot";
 import {
   alternatePreviewRuntime,
+  desktopBrowserEnvironmentIdsAtom,
   useDesktopLoadsLoopback,
   useRendersServerTabNatively,
 } from "~/browser/previewRuntime";
@@ -226,7 +227,7 @@ export function PreviewView({
     environmentCatalog.catalogValueAtom,
     (catalog) => catalog.entries.get(threadRef.environmentId)?.target.label ?? null,
   );
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const desktopEnvironments = useAtomValue(desktopBrowserEnvironmentIdsAtom);
   const serverBrowser = useEnvironmentSupportsServerBrowser(threadRef.environmentId);
   const desktopLoadsLoopback = useDesktopLoadsLoopback(threadRef.environmentId);
   const adjust = useAtomCommand(previewEnvironment.adjust, "preview appearance or zoom");
@@ -488,7 +489,7 @@ export function PreviewView({
 
   const moveTarget = alternatePreviewRuntime(
     threadRef.environmentId,
-    primaryEnvironmentId,
+    desktopEnvironments,
     serverBrowser,
     desktopLoadsLoopback,
     snapshot,
