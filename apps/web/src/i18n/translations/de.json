@@ -23709,6 +23709,8 @@
   "945d51eefb352167": "Ein Gast hat diesem Thread eine Nachricht geschickt. Sieh sie dir an, bevor du den Thread zurückstellst.",
   "1e7db752035af50b": "Dieser Thread startet noch eine Runde. Versuch es erneut, sobald er läuft.",
   "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
+  "de2c358d80b82274": "Linux-Pfad kopieren",
+  "b104b71705cc7fc0": "Windows-Pfad kopieren",
   "beb80f02dc0a80b9": [
     "G Code kann den Relay-Client unter ",
     ["platform"],

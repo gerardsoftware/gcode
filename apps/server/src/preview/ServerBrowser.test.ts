@@ -376,6 +376,8 @@ let keyCopy = "";
 let contextFailure: Error | null = null;
 let pageSetupFailure: Error | null = null;
 let initialNavigation: (() => Promise<void>) | null = null;
+let desktopAttachesLate = false;
+let desktopAttachWaiting = Promise.withResolvers<void>();
 let desktopRendersNext = false;
 let desktopPageUrl = "about:blank";
 /** Replaces the answer to the desktop page's size reads. */
@@ -431,28 +433,28 @@ const dependencies = Layer.mergeAll(
   PreviewBrowser.layer.pipe(Layer.provide(FetchHttpClient.layer)),
   Layer.succeed(DesktopChannel.DesktopBrowserChannel, {
     available: true,
-    awaitAttached: (key) => Effect.sync(() => desktopRenders(key.tabId)),
-    detached: Stream.callback<{ threadId: string; tabId: string }>((queue) =>
+    awaitAttached: (key, timeout) =>
+      !desktopAttachesLate || desktopRenders(key.tabId)
+        ? Effect.sync(() => desktopRenders(key.tabId))
+        : Effect.callback<boolean>((resume) => {
+            const onChange = (change: DesktopChannel.DesktopTabChange) => {
+              if (change.key.tabId === key.tabId && change.state !== "detached")
+                resume(Effect.succeed(change.state === "attached"));
+            };
+            desktopDetaches.on("change", onChange);
+            desktopAttachWaiting.resolve();
+            return Effect.sync(() => desktopDetaches.off("change", onChange));
+          }).pipe(Effect.timeoutOrElse({ duration: timeout, orElse: () => Effect.succeed(false) })),
+    tabChanges: Stream.callback<DesktopChannel.DesktopTabChange>((queue) =>
       Effect.acquireRelease(
         Effect.sync(() => {
-          const onDetach = (key: { threadId: string; tabId: string }) =>
-            Queue.offerUnsafe(queue, key);
-          desktopDetaches.on("detach", onDetach);
+          const onChange = (change: DesktopChannel.DesktopTabChange) =>
+            Queue.offerUnsafe(queue, change);
+          desktopDetaches.on("change", onChange);
           desktopDetachReady.resolve();
-          return onDetach;
+          return onChange;
         }),
-        (onDetach) => Effect.sync(() => desktopDetaches.off("detach", onDetach)),
-      ),
-    ),
-    attached: Stream.callback<{ threadId: string; tabId: string }>((queue) =>
-      Effect.acquireRelease(
-        Effect.sync(() => {
-          const onAttach = (key: { threadId: string; tabId: string }) =>
-            Queue.offerUnsafe(queue, key);
-          desktopDetaches.on("attach", onAttach);
-          return onAttach;
-        }),
-        (onAttach) => Effect.sync(() => desktopDetaches.off("attach", onAttach)),
+        (onChange) => Effect.sync(() => desktopDetaches.off("change", onChange)),
       ),
     ),
     isAttached: (key) => Effect.sync(() => desktopRenders(key.tabId)),
@@ -546,6 +548,8 @@ beforeEach(() => {
   initialNavigation = null;
   pageCopy = "";
   keyCopy = "";
+  desktopAttachesLate = false;
+  desktopAttachWaiting = Promise.withResolvers<void>();
   desktopTabs.clear();
   shownDesktopTabs.clear();
   desktopRendersNext = false;
@@ -718,6 +722,48 @@ it.effect("navigate fails when the page never commits within its timeout", () =>
       expect(error).toMatchObject({ _tag: "PreviewAutomationTimeoutError", timeoutMs: 4_000 });
     }),
   ).pipe(Effect.provide(layer)),
+);
+
+it.effect.each(["with a waiting viewer", "without a waiter"] as const)(
+  "streams the last URL when a reloaded desktop declines a tab %s",
+  (scenario) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const url = "http://localhost:5173/dashboard";
+        desktopPageUrl = url;
+        const { tabId } = yield* openDesktopViewer;
+        const manager = yield* Manager.PreviewManager;
+        const key = { threadId: scope.thread.threadId, tabId };
+        yield* Effect.promise(() => desktopDetachReady.promise);
+        desktopTabs.delete(tabId);
+        desktopDetaches.emit("change", { state: "detached", key });
+        yield* Effect.promise(() => desktopReleased.promise);
+        yield* manager.reportStatus({
+          ...key,
+          serverControlled: true,
+          navStatus: { _tag: "Success", url, title: "Dashboard" },
+          canGoBack: false,
+          canGoForward: false,
+        });
+        desktopAttachesLate = true;
+        if (scenario === "with a waiting viewer") {
+          const browser = yield* ServerBrowser.ServerBrowser;
+          const viewer = yield* browser
+            .attachViewer(viewerInput(tabId, true))
+            .pipe(Effect.forkScoped);
+          yield* Effect.promise(() => desktopAttachWaiting.promise);
+          desktopDetaches.emit("change", { state: "declined", key });
+          yield* Fiber.join(viewer);
+        } else {
+          const loading = Promise.withResolvers<void>();
+          initialNavigation = async () => loading.resolve();
+          desktopDetaches.emit("change", { state: "declined", key });
+          yield* Effect.promise(() => loading.promise);
+        }
+        expect(contexts[0]!.page.goto).toHaveBeenCalledWith(url, expect.anything());
+        expect((yield* manager.list({ threadId: key.threadId })).sessions[0]?.headless).toBe(true);
+      }),
+    ).pipe(Effect.provide(layer)),
 );
 
 it.effect("a tab the desktop does not draw is marked headless, so the desktop streams it", () =>
@@ -3414,7 +3460,10 @@ it.effect("a stalled desktop viewer still gets its size, control and reconnect",
       expect(compacted.at(-1)).toEqual({ _tag: "viewport", width: 1000, height: 600 });
       // The desktop takes the page back; a resize after it cannot bury the reconnect.
       acked = stallViewer(viewer);
-      desktopDetaches.emit("detach", { threadId: scope.thread.threadId, tabId });
+      desktopDetaches.emit("change", {
+        state: "detached",
+        key: { threadId: scope.thread.threadId, tabId },
+      });
       yield* Effect.promise(() => desktopReleased.promise);
       yield* resize(1000, 600);
       expect(yield* Queue.takeAll(viewer.output)).toEqual([{ _tag: "reconnect" }]);

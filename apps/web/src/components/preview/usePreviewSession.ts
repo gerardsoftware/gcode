@@ -20,7 +20,7 @@ import {
   readThreadPreviewState,
   reconcilePreviewServerSessions,
 } from "~/previewStateStore";
-import { isElectron } from "~/env";
+import { desktopBrowserEnvironmentIdsAtom } from "~/browser/previewRuntime";
 import { previewEnvironment } from "~/state/preview";
 
 class PreviewSessionThreadKeyParseError extends Schema.TaggedError<PreviewSessionThreadKeyParseError>()(
@@ -116,8 +116,6 @@ export function usePreviewSession(threadRef: ScopedThreadRef): void {
   useAtomValue(previewSessionSyncAtom(scopedThreadKey(threadRef)));
 }
 
-const inactiveAtom = Atom.make(() => undefined);
-
 // Discover background tabs without listing every thread at startup. Keep each
 // sync while the thread has tabs so later events still arrive while chat is
 // absent, then release it so closed previews stop costing a list and a fan-out.
@@ -159,10 +157,11 @@ const desktopHostedPreviewSyncAtom = Atom.family((environmentId: EnvironmentId) 
   }).pipe(Atom.withLabel(`preview:desktop-hosted-sync:${environmentId}`));
 });
 
-export function useDesktopHostedPreviewSessions(environmentId: EnvironmentId | null): void {
-  useAtomValue(
-    isElectron && environmentId !== null
-      ? desktopHostedPreviewSyncAtom(environmentId)
-      : inactiveAtom,
-  );
+const hostedSessionsAtom = Atom.make((get) => {
+  for (const id of get(desktopBrowserEnvironmentIdsAtom))
+    get.mount(desktopHostedPreviewSyncAtom(id));
+});
+
+export function useDesktopHostedPreviewSessions(): void {
+  useAtomValue(hostedSessionsAtom);
 }
