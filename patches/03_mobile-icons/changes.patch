@@ -1293,7 +1293,7 @@ index 4ca62b5b05adaa4aaaacd67975bca7db1bc6c591..855572e7ce5ddce55578b2ab034e5ab9
    resumeSkipsUnknownTypes("thread"),
  );
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 1e2efe5625adc411fd67e1b807d03d327744fb6d..12114589d466611a746b005f7407b21ed7ebbf32 100644
+index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa756b26fd 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -232,6 +232,11 @@ import {
@@ -1407,7 +1407,7 @@ index 1e2efe5625adc411fd67e1b807d03d327744fb6d..12114589d466611a746b005f7407b21e
            return shellStreamItemFromEnrichmentRefresh({
              snapshot: {
                schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
-@@ -3012,171 +3030,181 @@ export const layerAuthAccessWsRpc = (currentSessionId: AuthSessionId) =>
+@@ -3018,171 +3036,181 @@ export const layerAuthAccessWsRpc = (currentSessionId: AuthSessionId) =>
      }),
    );
  
@@ -1746,7 +1746,7 @@ index 1e2efe5625adc411fd67e1b807d03d327744fb6d..12114589d466611a746b005f7407b21e
  
  export const layerOrchestrationDispatchWsRpc = (options: {
    readonly currentSession: EnvironmentAuth.AuthenticatedSession;
-@@ -3373,7 +3401,9 @@ const layerWsRpc = (
+@@ -3379,7 +3407,9 @@ const layerWsRpc = (
      }),
      layerServerLifecycleAndTelemetryWsRpc(currentSession.sessionId),
      layerAuthAccessWsRpc(currentSession.sessionId),
@@ -1757,7 +1757,7 @@ index 1e2efe5625adc411fd67e1b807d03d327744fb6d..12114589d466611a746b005f7407b21e
      layerOrchestrationDispatchWsRpc({
        currentSession,
        clientAnalyticsProps,
-@@ -3406,6 +3436,7 @@ const layerWsRpc = (
+@@ -3412,6 +3442,7 @@ const layerWsRpc = (
          const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
          const analytics = yield* AnalyticsService.AnalyticsService;
          const originProps = clientAnalyticsProps;
@@ -1765,7 +1765,7 @@ index 1e2efe5625adc411fd67e1b807d03d327744fb6d..12114589d466611a746b005f7407b21e
          const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
          const threadViewers = yield* ThreadViewers.ThreadViewers;
          const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-@@ -3631,7 +3662,9 @@ const layerWsRpc = (
+@@ -3637,7 +3668,9 @@ const layerWsRpc = (
              return {
                schemaVersion: threads.schemaVersion,
                snapshotSequence,
@@ -1776,7 +1776,7 @@ index 1e2efe5625adc411fd67e1b807d03d327744fb6d..12114589d466611a746b005f7407b21e
                threads: threads.archivedThreads,
                ...(input.compactShell === true ? { compactShell: true as const } : {}),
                ...(input.compactIds === true ? { idTable: true as const } : {}),
-@@ -4840,10 +4873,14 @@ const layerWsRpc = (
+@@ -4848,10 +4881,14 @@ const layerWsRpc = (
                      resource: input.resource,
                    });
                  }
@@ -1857,10 +1857,10 @@ index 98f1e3ee2e30a9bd6eacbe95c5b147b544d6b3ab..2c9c334a64ff38cb34e8da18b39120f5
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 19bfc9952de3c01094c3f40fa49a61b25df226a6..898914f60bfa97bbaca4bc309a41e6916aa8211f 100644
+index ca80663c433dcc0d02b1363d56cfcd19d2f2bf87..62d47e4fdfd4485ee614056bfbf20685bbe99082 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -798,6 +798,10 @@
+@@ -806,6 +806,10 @@
        "types": "./src/threadFindBlockTags.ts",
        "import": "./src/threadFindBlockTags.ts"
      },
@@ -1871,7 +1871,7 @@ index 19bfc9952de3c01094c3f40fa49a61b25df226a6..898914f60bfa97bbaca4bc309a41e691
      "./assistantInsights": {
        "types": "./src/assistantInsights.ts",
        "import": "./src/assistantInsights.ts"
-@@ -826,6 +830,7 @@
+@@ -834,6 +838,7 @@
      "hast-util-sanitize": "^5.0.2",
      "jsonc-parser": "catalog:",
      "jszip": "catalog:",
@@ -1912,7 +1912,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 978cf90f6dec9c83c422e9bd24728ae798c3dbe3..bbb0c15d04f72636494693c446dd9542346a67f6 100644
+index caae5f59f50afe691a51fa76305441d5be25ee93..3e5a2a7b66000c3619b1d3ed3b5b402eab412018 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -270,6 +270,9 @@ catalogs:

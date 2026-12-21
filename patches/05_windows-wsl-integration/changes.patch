@@ -19,7 +19,7 @@ index 5a4475965f2224e13520d8c563f059e5ac9a9f75..c31c6378f18b6006774d5c02b3940e9e
              isBrowserPartition: () => {
                throw new Error("unexpected browser partition lookup");
 diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
-index a43f80ec1b1a7672c63c5a8f49f67e54b8e60987..7444cc96eb6d4febd9f05df408981c181c69329b 100644
+index 124965936274770ff3f779cbc7e88bc43f1b3515..e8958d0e27b106bbc2b41b4d513377f87b224dfc 100644
 --- a/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
 +++ b/apps/desktop/src/backend/DesktopBackendConfiguration.test.ts
 @@ -16,7 +16,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -68,7 +68,7 @@ index a43f80ec1b1a7672c63c5a8f49f67e54b8e60987..7444cc96eb6d4febd9f05df408981c18
      const observedArchives: Array<{
        windowsArchivePath: string;
        runtimeId: string;
-@@ -402,19 +403,40 @@ describe("DesktopBackendConfiguration", () => {
+@@ -402,12 +403,16 @@ describe("DesktopBackendConfiguration", () => {
              config.entryPath,
              path.join(baseDir, "server.asar/apps/server/dist/bin.mjs"),
            );
@@ -84,7 +84,9 @@ index a43f80ec1b1a7672c63c5a8f49f67e54b8e60987..7444cc96eb6d4febd9f05df408981c18
 +          ]);
 +          assert.deepEqual(config.args.slice(9), [
              "env",
-             `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${resolvedPath}`,
+             "-u",
+             "SHELL",
+@@ -415,8 +420,25 @@ describe("DesktopBackendConfiguration", () => {
              `T3CODE_HOME=${t3Home}`,
              `${linuxAppRoot}/gcode`,
              "--bootstrap-fd",
@@ -111,7 +113,7 @@ index a43f80ec1b1a7672c63c5a8f49f67e54b8e60987..7444cc96eb6d4febd9f05df408981c18
            assert.notInclude(config.args, "/usr/bin/node");
            assert.equal(config.wslRuntimeId, `sha256-${archiveHash}`);
            assert.equal(config.wslT3Home, t3Home);
-@@ -510,9 +532,9 @@ describe("DesktopBackendConfiguration", () => {
+@@ -512,9 +534,9 @@ describe("DesktopBackendConfiguration", () => {
              wslLaunches.push("wslpath");
              return Option.some("/mnt/c/app");
            },
@@ -123,7 +125,7 @@ index a43f80ec1b1a7672c63c5a8f49f67e54b8e60987..7444cc96eb6d4febd9f05df408981c18
            },
          }),
        },
-@@ -602,7 +624,7 @@ describe("DesktopBackendConfiguration", () => {
+@@ -604,7 +626,7 @@ describe("DesktopBackendConfiguration", () => {
                DesktopWslEnvironment.layerTest({
                  isAvailable: true,
                  windowsToWslPath: () => Option.some("/mnt/c/repo/apps/server/src/index.ts"),
@@ -132,7 +134,7 @@ index a43f80ec1b1a7672c63c5a8f49f67e54b8e60987..7444cc96eb6d4febd9f05df408981c18
                }),
              ),
              Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),
-@@ -651,7 +673,7 @@ describe("DesktopBackendConfiguration", () => {
+@@ -653,7 +675,7 @@ describe("DesktopBackendConfiguration", () => {
                DesktopWslEnvironment.layerTest({
                  isAvailable: true,
                  windowsToWslPath: () => Option.some("/mnt/c/repo/apps/server/src/index.ts"),
@@ -142,7 +144,7 @@ index a43f80ec1b1a7672c63c5a8f49f67e54b8e60987..7444cc96eb6d4febd9f05df408981c18
              ),
              Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),
 diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
-index bae29852375cf957ce5d694c2984864ede8c6aff..aa89e9efe168db27ae1b25f01645fa2a215f8c85 100644
+index 85524e64f89358f7fd3651bf2ceb323660c9e88a..9c6192cd2f3362d1d2275ed9213b39f049b6162b 100644
 --- a/apps/desktop/src/backend/DesktopBackendConfiguration.ts
 +++ b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
 @@ -124,6 +124,12 @@ const WSL_FORWARDED_ENV_NAMES = [
@@ -207,16 +209,20 @@ index bae29852375cf957ce5d694c2984864ede8c6aff..aa89e9efe168db27ae1b25f01645fa2a
      readinessProbe: input.readiness.probe,
      ...(input.hostTailscaleServe === undefined
        ? {}
-@@ -767,12 +770,16 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
+@@ -767,7 +770,11 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
        "--cd",
        "~",
        "--exec",
+-      // Older wsl.exe builds set SHELL to the exec'd program (env); unset it so the server reads the account's shell.
++      // Older wsl.exe builds set SHELL to the exec'd program (sh); unset it so the server reads the account's shell.
 +      "/bin/sh",
 +      "-c",
 +      WSL_BACKEND_LAUNCHER,
 +      "t3-wsl",
        "env",
-       `PATH=${launchPath}`,
+       "-u",
+       "SHELL",
+@@ -775,7 +782,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
        ...(preflight.t3Home === null ? [] : [`T3CODE_HOME=${preflight.t3Home}`]),
        ...command,
        "--bootstrap-fd",
@@ -585,10 +591,10 @@ index bee168a6a63e4eeaee8fd7739cce6b3adae09bd3..9f7b844b82783a21839df570f2036640
                function* (error) {
                  if (
 diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-index b70247085150ca609597e3a3175004ca80b2a6e0..b15c8a6d427e4e2b7f252760f76033c2174af264 100644
+index d848a7bd2910bd44a0c3d7d9d12beac13c22161e..1143daa59dbe6f8607ca866939f2c180cc64b6cf 100644
 --- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 +++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-@@ -66,6 +66,7 @@ import {
+@@ -67,6 +67,7 @@ import {
    revealThreadPopout,
    pickFolder,
    toLocalBackendPath,
@@ -596,7 +602,7 @@ index b70247085150ca609597e3a3175004ca80b2a6e0..b15c8a6d427e4e2b7f252760f76033c2
    pickProjectFavicon,
    pickThemeFiles,
    setTheme,
-@@ -86,6 +87,7 @@ import {
+@@ -87,6 +88,7 @@ import {
    setSnapShotAnimationDestination,
    setSnapShotShortcutSuppressed,
  } from "./methods/snapShot.ts";
@@ -604,7 +610,7 @@ index b70247085150ca609597e3a3175004ca80b2a6e0..b15c8a6d427e4e2b7f252760f76033c2
  import * as PreviewIpc from "./methods/preview.ts";
  import * as AppActivationIpc from "./methods/appActivation.ts";
  import * as WebLinksIpc from "./methods/webLinks.ts";
-@@ -169,6 +171,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+@@ -170,6 +172,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
  
    yield* ipc.handle(pickFolder);
    yield* ipc.handle(toLocalBackendPath);
@@ -612,7 +618,7 @@ index b70247085150ca609597e3a3175004ca80b2a6e0..b15c8a6d427e4e2b7f252760f76033c2
    yield* ipc.handle(pickProjectFavicon);
    yield* ipc.handle(pickThemeFiles);
    yield* ipc.handle(setTheme);
-@@ -189,6 +192,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+@@ -191,6 +194,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
    yield* ipc.handle(revealThreadPopout);
    yield* ipc.handle(syncHtmlFullscreen);
    yield* ipc.handle(probeRemoteEditors);
@@ -621,7 +627,7 @@ index b70247085150ca609597e3a3175004ca80b2a6e0..b15c8a6d427e4e2b7f252760f76033c2
    yield* ipc.handle(setUpdateChannel);
    yield* ipc.handle(downloadUpdate);
 diff --git a/apps/desktop/src/ipc/channels.ts b/apps/desktop/src/ipc/channels.ts
-index 159cd1af2f32498b685e499d16e8179b94079c75..b87074f56dd9e24b020876fbc08a1c2af9c17f87 100644
+index db0fc7c99d52fd9425afb0b2de403d042fa00741..e569d097af373b060fce6268dc913a5464c14a70 100644
 --- a/apps/desktop/src/ipc/channels.ts
 +++ b/apps/desktop/src/ipc/channels.ts
 @@ -1,4 +1,5 @@
@@ -630,15 +636,15 @@ index 159cd1af2f32498b685e499d16e8179b94079c75..b87074f56dd9e24b020876fbc08a1c2a
  export const TO_LOCAL_BACKEND_PATH_CHANNEL = "desktop:to-local-backend-path";
  export const SET_NOTIFICATION_BADGE_CHANNEL = "desktop:set-notification-badge";
  export const PICK_PROJECT_FAVICON_CHANNEL = "desktop:pick-project-favicon";
-@@ -9,6 +10,7 @@ export const OPEN_EXTERNAL_CHANNEL = "desktop:open-external";
- export const READ_MEDIA_CHANNEL = "desktop:read-media";
+@@ -10,6 +11,7 @@ export const READ_MEDIA_CHANNEL = "desktop:read-media";
+ export const TAKE_WSL_IMAGE_PASTE_CHANNEL = "desktop:take-wsl-image-paste";
  export const WRITE_CLIPBOARD_PNG_CHANNEL = "desktop:write-clipboard-png";
  export const OPEN_SYSTEM_SETTINGS_CHANNEL = "desktop:open-system-settings";
 +export const OPEN_WSL_EDITOR_CHANNEL = "desktop:open-wsl-editor";
  export const PROBE_REMOTE_EDITORS_CHANNEL = "desktop:probe-remote-editors";
  export const MENU_ACTION_CHANNEL = "desktop:menu-action";
  export const PASTE_AS_TEXT_CHANNEL = "desktop:paste-as-text";
-@@ -111,6 +113,7 @@ export const PREVIEW_SET_CAPTURE_DRAWN_CHANNEL = "desktop:preview-set-capture-dr
+@@ -112,6 +114,7 @@ export const PREVIEW_SET_CAPTURE_DRAWN_CHANNEL = "desktop:preview-set-capture-dr
  export const PREVIEW_OPEN_DEVTOOLS_CHANNEL = "desktop:preview-open-devtools";
  export const PREVIEW_CLEAR_COOKIES_CHANNEL = "desktop:preview-clear-cookies";
  export const PREVIEW_CLEAR_CACHE_CHANNEL = "desktop:preview-clear-cache";
@@ -957,7 +963,7 @@ index 2e6908a48ba30f7b4d7a6a2d571dde9308d37987..136e8752aefc338fe1e7560da20590e3
          yield* convert("primary", "\\\\wsl$\\Debian\\home\\me\\repo"),
          "\\\\wsl$\\Debian\\home\\me\\repo",
 diff --git a/apps/desktop/src/ipc/methods/window.ts b/apps/desktop/src/ipc/methods/window.ts
-index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c951998c5b653 100644
+index 9ec6e3cee07808535054989e545aed8fb5aefdc7..8dda0573f8097a22d1ffb071f0e229d043ff4849 100644
 --- a/apps/desktop/src/ipc/methods/window.ts
 +++ b/apps/desktop/src/ipc/methods/window.ts
 @@ -6,6 +6,7 @@ import {
@@ -985,7 +991,7 @@ index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c9519
  import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
  import * as ElectronApp from "../../electron/ElectronApp.ts";
  import * as ElectronAudio from "../../electron/ElectronAudio.ts";
-@@ -239,6 +241,7 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
+@@ -240,6 +242,7 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
          id: instance.id,
          label: runningDistro === null ? yield* instance.label : `WSL (${runningDistro})`,
          runningDistro,
@@ -993,7 +999,7 @@ index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c9519
          httpBaseUrl: httpBaseUrl.href,
          wsBaseUrl: toWebSocketBaseUrl(httpBaseUrl),
          // The renderer uses this token with httpBaseUrl once the backend has reported ready.
-@@ -256,14 +259,6 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
+@@ -257,14 +260,6 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
    }),
  });
  
@@ -1008,7 +1014,7 @@ index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c9519
  export const getLocalEnvironmentBearerToken = DesktopIpc.makeIpcMethod({
    channel: IpcChannels.GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL,
    payload: Schema.Void,
-@@ -279,31 +274,9 @@ const windowsPathToWsl = Effect.fn("desktop.ipc.window.windowsPathToWsl")(functi
+@@ -280,31 +275,9 @@ const windowsPathToWsl = Effect.fn("desktop.ipc.window.windowsPathToWsl")(functi
    distro: string | null,
    windowsPath: string,
  ) {
@@ -1042,7 +1048,7 @@ index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c9519
  });
  
  export const pickFolder = DesktopIpc.makeIpcMethod({
-@@ -322,16 +295,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+@@ -323,16 +296,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
        return null;
      }
      const targetId = options?.targetEnvironmentId;
@@ -1066,7 +1072,7 @@ index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c9519
      // The target can outlive WSL itself; without WSL the lookups below run its install stub.
      if (useWsl && !(yield* wslEnvironment.recheckAvailability)) {
        return null;
-@@ -345,7 +315,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+@@ -346,7 +316,9 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
              Option.getOrNull(yield* wslEnvironment.getUserHome(wslDistro)),
            ),
          )
@@ -1077,7 +1083,7 @@ index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c9519
      const selectedPath = yield* dialog.pickFolder({
        owner: yield* electronWindow.focusedMainOrFirst,
        defaultPath,
-@@ -353,15 +325,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
+@@ -354,15 +326,13 @@ export const pickFolder = DesktopIpc.makeIpcMethod({
      if (Option.isNone(selectedPath)) {
        return null;
      }
@@ -1097,7 +1103,7 @@ index 71f54aee8cbf1f6250aa8c27ec4d97fd4102e352..123bfe119db9362806494810db0c9519
      }
      const converted = yield* windowsPathToWsl(wslDistro, selectedPath.value);
      return Option.getOrElse(converted, () => selectedPath.value);
-@@ -386,6 +356,15 @@ export const toLocalBackendPath = DesktopIpc.makeIpcMethod({
+@@ -387,6 +357,15 @@ export const toLocalBackendPath = DesktopIpc.makeIpcMethod({
    }),
  });
  
@@ -1232,7 +1238,7 @@ index 0000000000000000000000000000000000000000..8ac83b1103077bfc26e9fcaeefcfd1ef
 +  }),
 +});
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index 8b11918b68029c8b3de374fa423265055627ed67..3673bd55e9a67e90895d91babb52eb199eeb961c 100644
+index b691254cdb8469bd83affac92a288b764ced2345..6a44f5dcf5e5ce03c5dc94fc1e1c1543650b9a99 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
 @@ -269,6 +269,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
@@ -1244,7 +1250,7 @@ index 8b11918b68029c8b3de374fa423265055627ed67..3673bd55e9a67e90895d91babb52eb19
    toLocalBackendPath: (backendId, path) =>
      ipcRenderer.invoke(IpcChannels.TO_LOCAL_BACKEND_PATH_CHANNEL, { backendId, path }),
    pickProjectFavicon: (initialPath) =>
-@@ -303,6 +305,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -306,6 +308,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
    openSystemSettings: (pane: string) =>
      ipcRenderer.invoke(IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL, pane),
    probeRemoteEditors: () => ipcRenderer.invoke(IpcChannels.PROBE_REMOTE_EDITORS_CHANNEL, undefined),
@@ -1252,7 +1258,7 @@ index 8b11918b68029c8b3de374fa423265055627ed67..3673bd55e9a67e90895d91babb52eb19
    pasteAsText: (threadPopoutName) =>
      ipcRenderer.invoke(IpcChannels.PASTE_AS_TEXT_CHANNEL, threadPopoutName),
    onMenuAction: (listener) => {
-@@ -472,6 +475,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -475,6 +478,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
        ipcRenderer.invoke(IpcChannels.PREVIEW_CLEAR_COOKIES_CHANNEL, { environmentId, profileId }),
      clearCache: (environmentId, profileId) =>
        ipcRenderer.invoke(IpcChannels.PREVIEW_CLEAR_CACHE_CHANNEL, { environmentId, profileId }),
@@ -1275,7 +1281,7 @@ index 93a9ef7fd090e3543694c4e9f4aa3bdaeb2f1595..59ef769c7d93de067067d1b17f826dcc
  }
  
 diff --git a/apps/desktop/src/preview/DesktopBrowserHost.test.ts b/apps/desktop/src/preview/DesktopBrowserHost.test.ts
-index fa006efa112dfb6123e0393135c3d74e8660329d..ba40bc6f40e021ad90787978305f2f75f0bba772 100644
+index 3132c8f622ffcc7b8ba5b1c73af8bf561b8095fc..6076d2600a8f38f36e00c4863a790fe83855c692 100644
 --- a/apps/desktop/src/preview/DesktopBrowserHost.test.ts
 +++ b/apps/desktop/src/preview/DesktopBrowserHost.test.ts
 @@ -42,11 +42,7 @@ const makeDrawnHost = Effect.tap(DesktopBrowserHost.make, (host) =>
@@ -1300,7 +1306,7 @@ index fa006efa112dfb6123e0393135c3d74e8660329d..ba40bc6f40e021ad90787978305f2f75
    } = {},
  ) => {
    const emitter = new NodeEvents.EventEmitter();
-@@ -99,7 +95,7 @@ const makeDebuggee = (
+@@ -104,7 +100,7 @@ const makeDebuggee = (
            else resolve({});
            return;
          }
@@ -1309,7 +1315,7 @@ index fa006efa112dfb6123e0393135c3d74e8660329d..ba40bc6f40e021ad90787978305f2f75
          if (answer !== undefined) {
            resolve(answer);
            return;
-@@ -193,7 +189,7 @@ const takeEvents = (host: DesktopBrowserHost.DesktopBrowserHost["Service"], coun
+@@ -199,7 +195,7 @@ const takeEvents = (host: DesktopBrowserHost.DesktopBrowserHost["Service"], coun
   * go to `frames` by the session they were sent to.
   */
  const watchReplies = (
@@ -1318,7 +1324,7 @@ index fa006efa112dfb6123e0393135c3d74e8660329d..ba40bc6f40e021ad90787978305f2f75
    frames: Array<string | undefined> = [],
    downloads: string[] = [],
  ) =>
-@@ -216,7 +212,7 @@ const watchReplies = (
+@@ -222,7 +218,7 @@ const watchReplies = (
    });
  
  const enableDownloadEvents = (
@@ -1327,7 +1333,7 @@ index fa006efa112dfb6123e0393135c3d74e8660329d..ba40bc6f40e021ad90787978305f2f75
    replies: Queue.Queue<number>,
  ) =>
    Effect.gen(function* () {
-@@ -262,6 +258,58 @@ const watchViewerSizes = (host: DesktopBrowserHost.DesktopBrowserHost["Service"]
+@@ -268,6 +264,58 @@ const watchViewerSizes = (host: DesktopBrowserHost.DesktopBrowserHost["Service"]
    });
  
  describe("DesktopBrowserHost", () => {
@@ -1387,7 +1393,7 @@ index fa006efa112dfb6123e0393135c3d74e8660329d..ba40bc6f40e021ad90787978305f2f75
      Effect.gen(function* () {
        const host = yield* makeDrawnHost;
 diff --git a/apps/desktop/src/preview/DesktopBrowserHost.ts b/apps/desktop/src/preview/DesktopBrowserHost.ts
-index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9384a3229 100644
+index 58ce5e0e95292aadf7deed1ae845059705fff5dc..4ccaeb2c82caf1f1015dc9a5b82b3c1fbaa22c47 100644
 --- a/apps/desktop/src/preview/DesktopBrowserHost.ts
 +++ b/apps/desktop/src/preview/DesktopBrowserHost.ts
 @@ -4,6 +4,8 @@ import {
@@ -1456,7 +1462,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
  
  const trackFrameSession = (
    tab: {
-@@ -212,11 +240,16 @@ interface AttachedTab {
+@@ -214,11 +242,16 @@ interface AttachedTab {
    stopWaiting: (() => void) | null;
  }
  
@@ -1476,7 +1482,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
      readonly attach: (key: DesktopBrowserTabKey, debuggee: DesktopBrowserTabDebugger) => void;
      readonly detach: (key: DesktopBrowserTabKey) => void;
      readonly loadFailed: (key: DesktopBrowserTabKey, failure: PreviewAutomationLoadError) => void;
-@@ -251,7 +284,8 @@ export class DesktopBrowserHost extends Context.Service<
+@@ -253,7 +286,8 @@ export class DesktopBrowserHost extends Context.Service<
  >()("@t3tools/desktop/preview/DesktopBrowserHost") {}
  
  export const make = Effect.gen(function* () {
@@ -1486,7 +1492,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
    const pointers = yield* PubSub.sliding<{
      readonly key: DesktopBrowserTabKey;
      readonly phase: "move" | "click";
-@@ -269,14 +303,15 @@ export const make = Effect.gen(function* () {
+@@ -271,14 +305,15 @@ export const make = Effect.gen(function* () {
    const runFork = Effect.runForkWith(yield* Effect.context<never>());
    const tabs = new Map<string, AttachedTab>();
    /** Threads whose agent turn runs, by the server's account. */
@@ -1504,7 +1510,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
  
    const nextScreenshot = (tab: AttachedTab) => {
      tab.screenshotTurn = null;
-@@ -378,7 +413,7 @@ export const make = Effect.gen(function* () {
+@@ -388,7 +423,7 @@ export const make = Effect.gen(function* () {
            return;
          }
          // The agent pauses to think between steps; its tab stays focused until the turn ends.
@@ -1513,7 +1519,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
          tab.agentUsed = false;
          if (tabs.get(keyOf(tab.key)) === tab) setFocusEmulation(tab, false);
        }),
-@@ -534,6 +569,8 @@ export const make = Effect.gen(function* () {
+@@ -544,6 +579,8 @@ export const make = Effect.gen(function* () {
  
    const dropRelay = (tab: AttachedTab) => {
      tab.relay = null;
@@ -1522,7 +1528,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
      tab.downloadCompletions.clear();
      tab.screencasts.clear();
      tab.agentUsed = false;
-@@ -570,10 +607,10 @@ export const make = Effect.gen(function* () {
+@@ -580,10 +617,10 @@ export const make = Effect.gen(function* () {
     * may never settle; the turn's end ends every focus hold. The agent also sends on its own extra
     * session, so this cannot spare other sessions; a viewer's screencast still holds.
     */
@@ -1536,7 +1542,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
        tab.agentUsed = false;
        // Still sent in turn, so the queue keeps moving, but no longer kept focused.
        for (const waiting of tab.waitingScreenshots) waiting.held = false;
-@@ -654,7 +691,7 @@ export const make = Effect.gen(function* () {
+@@ -664,7 +701,7 @@ export const make = Effect.gen(function* () {
              webContents,
              debuggee,
              method,
@@ -1545,7 +1551,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
              sessionId,
              routeMouse,
              checkInput,
-@@ -769,7 +806,10 @@ export const make = Effect.gen(function* () {
+@@ -779,7 +816,10 @@ export const make = Effect.gen(function* () {
          title: () => webContents.getTitle(),
          userAgent: () => webContents.getUserAgent(),
          setDownloadDirectory: (directory) => {
@@ -1557,7 +1563,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
          },
        },
        (message) => {
-@@ -811,7 +851,8 @@ export const make = Effect.gen(function* () {
+@@ -821,7 +861,8 @@ export const make = Effect.gen(function* () {
      );
      const guid = tab?.pendingDownloadGuid;
      if (!tab?.downloadDirectory || !guid) return false;
@@ -1567,7 +1573,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
      tab.pendingDownloadGuid = null;
      if (copy) {
        tab.downloadCompletions.set(guid, null);
-@@ -1028,20 +1069,23 @@ export const make = Effect.gen(function* () {
+@@ -1041,20 +1082,23 @@ export const make = Effect.gen(function* () {
      if (tabs.has(keyOf(key))) emit({ type: "loadFailed", ...key, ...failure });
    };
  
@@ -1597,7 +1603,7 @@ index e007316ee67e69958f111bb6b0509b3495d53101..f92048f3738e9df7d1b9276b6b3962d9
          return;
        }
        if (command.value.type === "release") {
-@@ -1066,49 +1110,56 @@ export const make = Effect.gen(function* () {
+@@ -1079,49 +1123,56 @@ export const make = Effect.gen(function* () {
      return tab !== undefined && performance.now() - tab.agentLedAt <= AGENT_INPUT_WINDOW_MS;
    };
  
@@ -2324,7 +2330,7 @@ index a864e9bf091455dd2b9b384323d565f403827f9d..cafc984b90a7dd27bf943afbb7a508dc
          return Effect.succeed(false);
        }),
 diff --git a/apps/server/src/preview/ServerBrowser.test.ts b/apps/server/src/preview/ServerBrowser.test.ts
-index d32f65d1f35ab56ba51bf727b75438e41c2e4413..49b7f3e12edd32ec9d38e773c5e2e47db7d70512 100644
+index 8d4fa8dd2f610baa3a89486bc0b806964bcdb804..e05766803a514cc45fccde3838be2df03b49a888 100644
 --- a/apps/server/src/preview/ServerBrowser.test.ts
 +++ b/apps/server/src/preview/ServerBrowser.test.ts
 @@ -376,6 +376,8 @@ let keyCopy = "";
@@ -2441,7 +2447,7 @@ index d32f65d1f35ab56ba51bf727b75438e41c2e4413..49b7f3e12edd32ec9d38e773c5e2e47d
  it.effect("a tab the desktop does not draw is marked headless, so the desktop streams it", () =>
    Effect.scoped(
      Effect.gen(function* () {
-@@ -3385,7 +3431,10 @@ it.effect("a stalled desktop viewer still gets its size, control and reconnect",
+@@ -3414,7 +3460,10 @@ it.effect("a stalled desktop viewer still gets its size, control and reconnect",
        expect(compacted.at(-1)).toEqual({ _tag: "viewport", width: 1000, height: 600 });
        // The desktop takes the page back; a resize after it cannot bury the reconnect.
        acked = stallViewer(viewer);
@@ -2454,7 +2460,7 @@ index d32f65d1f35ab56ba51bf727b75438e41c2e4413..49b7f3e12edd32ec9d38e773c5e2e47d
        yield* resize(1000, 600);
        expect(yield* Queue.takeAll(viewer.output)).toEqual([{ _tag: "reconnect" }]);
 diff --git a/apps/server/src/preview/ServerBrowser.ts b/apps/server/src/preview/ServerBrowser.ts
-index 05269c46a323f044b184281bf8aee1b02a18b89d..63018c0bb4d825629d486b9fb50dcf9bf5519c45 100644
+index 8a7941f84079659bfeb511e26e81e596ab59d5e1..f05817a1e22f5c7d3a638deeae4f674c8699d1a8 100644
 --- a/apps/server/src/preview/ServerBrowser.ts
 +++ b/apps/server/src/preview/ServerBrowser.ts
 @@ -1742,10 +1742,13 @@ const make = Effect.gen(function* () {
@@ -2473,7 +2479,7 @@ index 05269c46a323f044b184281bf8aee1b02a18b89d..63018c0bb4d825629d486b9fb50dcf9b
      ) {
        tab.loading = true;
        const initialUrl = URL.parse(snapshot.navStatus.url);
-@@ -4258,30 +4261,29 @@ const make = Effect.gen(function* () {
+@@ -4263,30 +4266,29 @@ const make = Effect.gen(function* () {
      );
    }
  
@@ -3055,10 +3061,10 @@ index b6ea93b878e409182560a4fbb9a3514fe46259e7..8f6b2a67c33f48c30915938427303309
    };
    const workspaceIcon = (
 diff --git a/apps/web/src/components/ChatMarkdown.tsx b/apps/web/src/components/ChatMarkdown.tsx
-index b04ec9d0ae0164dc9d7a8a49862a2972ed28f627..7bfce8ad374cd4645207fecd91c01d0d1d37794a 100644
+index 12777988da26fb7fbc6a622a77b651226e5a90e2..c98e73fe93fce73a2b56ee828b3bf8c0b11c864c 100644
 --- a/apps/web/src/components/ChatMarkdown.tsx
 +++ b/apps/web/src/components/ChatMarkdown.tsx
-@@ -955,7 +955,7 @@ function useChatMarkdownState(
+@@ -959,7 +959,7 @@ function useChatMarkdownState(
          ? issueTrackerEnvironment.connections({ environmentId, input: {} })
          : null,
      ).data ?? undefined;
@@ -3068,7 +3074,7 @@ index b04ec9d0ae0164dc9d7a8a49862a2972ed28f627..7bfce8ad374cd4645207fecd91c01d0d
    const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
    const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 73bf499fc84ae3e5f56c6154d1dac997e15e79b7..228e8b1c69c74a9e7b676e7391a90d7a649ac4a1 100644
+index cf606304e7080aaf9b9df513969f7846ee51c7e5..0f9ec6cbb6914a0862cdca7bcf9d1d5b5cd04420 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -337,7 +337,6 @@ import {
@@ -3108,7 +3114,7 @@ index 73bf499fc84ae3e5f56c6154d1dac997e15e79b7..228e8b1c69c74a9e7b676e7391a90d7a
      enabled: showOpenInPicker && !backgroundThread,
      environmentId: openInEnvironmentId,
 diff --git a/apps/web/src/components/CommandPalette.composition.browser.test.tsx b/apps/web/src/components/CommandPalette.composition.browser.test.tsx
-index c0839a39d5556fab786b13834b6f406919797d64..217650835a21281ca470cc747d4e444175413c01 100644
+index 17fbb08320189e1daddac99acc748607c77f902c..a0edfd5561fd5d1a540f13246897b2730f8e47d0 100644
 --- a/apps/web/src/components/CommandPalette.composition.browser.test.tsx
 +++ b/apps/web/src/components/CommandPalette.composition.browser.test.tsx
 @@ -89,7 +89,10 @@ vi.mock("../hooks/useHandleNewThread", () => ({
@@ -3427,7 +3433,7 @@ index 570d19401185c927b1f618ced0744a85172abe80..69b3b4ffebc82380c539481048e12998
        mode="none"
        items={resultRows.itemValues}
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351ed6bc1b3 100644
+index 30d1b93cd8f4f74adb73dc592198c0dc62ff7604..160e6b68d36bba9fe6c8000c9ec14da578de81db 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -1,3 +1,5 @@
@@ -3436,7 +3442,7 @@ index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
  import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
-@@ -1414,11 +1416,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1419,11 +1421,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        const api = readLocalApi();
        if (!api) return;
        void (async () => {
@@ -3451,7 +3457,7 @@ index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351
                ...(canPinProject(group)
                  ? [
                      group.pinned
-@@ -1437,6 +1441,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1442,6 +1446,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            case "new-thread":
              startThreadInProjectFolder(group);
              return;
@@ -3461,7 +3467,7 @@ index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351
            case "copy-path":
              copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
              return;
-@@ -3296,10 +3303,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3299,10 +3306,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          const workspacePath =
            session.worktreePath ??
            projectByKey.get(`${session.environmentId}:${session.projectId}`)?.workspaceRoot;
@@ -3474,7 +3480,7 @@ index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351
                  hasPath: Boolean(workspacePath),
                  hasBranch: Boolean(session.branch),
                  hasProject: projectGroup != null,
-@@ -3319,6 +3328,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3322,6 +3331,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                  projectId: session.projectId,
                });
              return;
@@ -3484,7 +3490,7 @@ index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351
            case "copy-path":
              if (workspacePath) copyPathToClipboard(workspacePath, { path: workspacePath });
              return;
-@@ -3379,10 +3391,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3382,10 +3394,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          );
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
@@ -3497,7 +3503,7 @@ index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351
                  canOperate: readEnvironmentScope(
                    threadRef.environmentId,
                    AuthOrchestrationOperateScope,
-@@ -3525,6 +3539,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3528,6 +3542,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            case "mark-unread":
              markThreadUnread(threadRef);
              return;
@@ -3505,7 +3511,7 @@ index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351
            case "copy-path":
              if (!threadWorkspacePath) {
                toastManager.add(
-@@ -3536,7 +3551,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3539,7 +3554,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                );
                return;
              }
@@ -3519,10 +3525,10 @@ index 5334cc051bb554a1dcc2e211b28e2249243691a3..7f296406a15371e296ae862c17ee5351
            case "copy-branch":
              if (thread.branch) {
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 4ed0de543e1b11973a1e7189bb398ea43d06f162..a18b636b61bf34689884e97fc5988db70c17b7e9 100644
+index 98ab75d0d627507ee13d2db039eecc6d34c38c0c..3a77baca91cfa18d2f987c37fbac7feae94c8202 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -3939,14 +3939,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -3995,14 +3995,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      const target = resolveFolderTarget();
      if (!pickFolder || target === "remote") return;
      const draftKey = attachmentTargetKeyRef.current;
@@ -3588,10 +3594,10 @@ index 67b6339f37e9b501f62011962f0b52e52af28acd..6a554146200b5751aaed9480314d7bc2
          handleCopy(
            () =>
 diff --git a/apps/web/src/components/chat/OpenInPicker.browser.test.tsx b/apps/web/src/components/chat/OpenInPicker.browser.test.tsx
-index 84b727da53d57bec84c4cf6526a9e24760b83039..36ceb47e35b00141eb7f31c596d260c47f1bab4c 100644
+index ffea9d1e772c8b9e39ba0316cd975af67ac5d5a3..621e4d2ca219ebcb48c1f9c2ae0cac8cea350624 100644
 --- a/apps/web/src/components/chat/OpenInPicker.browser.test.tsx
 +++ b/apps/web/src/components/chat/OpenInPicker.browser.test.tsx
-@@ -57,8 +57,8 @@ vi.mock(import("../../editorPreferences"), async (importOriginal) => {
+@@ -59,8 +59,8 @@ vi.mock(import("../../editorPreferences"), async (importOriginal) => {
    const actual = await importOriginal();
    return {
      ...actual,
@@ -3684,10 +3690,10 @@ index 42841a22c932590704fe18150e70ffad685fe60d..1c88dd6f95ffa2fc857f9e5f9d0565db
          });
        }}
 diff --git a/apps/web/src/components/chat/OpenInPickerShortcut.ts b/apps/web/src/components/chat/OpenInPickerShortcut.ts
-index 1f9d571a8584d092698f7c9f111dda4283a44ec0..763fc405acf9ed7789c1e558761c2cc4810d247b 100644
+index f2af373e97a1b3101d2d93c5122e09c87e34261c..367582ede8bcf1e756d829d82ba294a9b38849be 100644
 --- a/apps/web/src/components/chat/OpenInPickerShortcut.ts
 +++ b/apps/web/src/components/chat/OpenInPickerShortcut.ts
-@@ -63,6 +63,7 @@ export function useOpenFavoriteEditorShortcut({
+@@ -65,6 +65,7 @@ export function useOpenFavoriteEditorShortcut({
    // Matches the picker: remote editors run on the viewing machine.
    const [preferredEditor] = usePreferredEditor(
      remote.mode === "local-exec" ? availableEditors : remoteCapableEditors,
@@ -3757,10 +3763,10 @@ index 1ead7713b4a8013aca49a7be55f81c388b902306..b3c460d8d4754262e1d79fd221b0e3d7
                environmentId={environmentId}
                openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
 diff --git a/apps/web/src/components/preview/PreviewView.tsx b/apps/web/src/components/preview/PreviewView.tsx
-index 3f0e5115d0955b1c009e10a6cd674f8817207fee..15f6adb439738483806150cef7a0cd66d9f0fa83 100644
+index fbef344c52388d2a2acf0209a391af6d6db59f6d..4b0ba3601ccc74822c754c8485f8ae6a8499c36e 100644
 --- a/apps/web/src/components/preview/PreviewView.tsx
 +++ b/apps/web/src/components/preview/PreviewView.tsx
-@@ -58,7 +58,7 @@ import {
+@@ -59,7 +59,7 @@ import {
  } from "~/browser/browserTargetResolver";
  import { environmentCatalog } from "~/connection/catalog";
  import { useEnvironmentSupportsServerBrowser } from "~/state/entities";
@@ -3769,7 +3775,7 @@ index 3f0e5115d0955b1c009e10a6cd674f8817207fee..15f6adb439738483806150cef7a0cd66
  import { previewEnvironment } from "~/state/preview";
  import { usePreviewStreamAccess } from "~/state/previewStream";
  import { useAtomCommand } from "~/state/use-atom-command";
-@@ -93,6 +93,7 @@ import { Badge } from "~/components/ui/badge";
+@@ -94,6 +94,7 @@ import { Badge } from "~/components/ui/badge";
  import { BrowserSurfaceSlot } from "~/browser/BrowserSurfaceSlot";
  import {
    alternatePreviewRuntime,
@@ -3777,7 +3783,7 @@ index 3f0e5115d0955b1c009e10a6cd674f8817207fee..15f6adb439738483806150cef7a0cd66
    useDesktopLoadsLoopback,
    useRendersServerTabNatively,
  } from "~/browser/previewRuntime";
-@@ -226,7 +227,7 @@ export function PreviewView({
+@@ -227,7 +228,7 @@ export function PreviewView({
      environmentCatalog.catalogValueAtom,
      (catalog) => catalog.entries.get(threadRef.environmentId)?.target.label ?? null,
    );
@@ -3786,7 +3792,7 @@ index 3f0e5115d0955b1c009e10a6cd674f8817207fee..15f6adb439738483806150cef7a0cd66
    const serverBrowser = useEnvironmentSupportsServerBrowser(threadRef.environmentId);
    const desktopLoadsLoopback = useDesktopLoadsLoopback(threadRef.environmentId);
    const adjust = useAtomCommand(previewEnvironment.adjust, "preview appearance or zoom");
-@@ -488,7 +489,7 @@ export function PreviewView({
+@@ -489,7 +490,7 @@ export function PreviewView({
  
    const moveTarget = alternatePreviewRuntime(
      threadRef.environmentId,
@@ -4609,10 +4615,10 @@ index 02c29450c934ac5360191a08a6a3d91bf7480b93..0b9a1dd9a717cd42b5f63d591f562e8c
      activate,
      show,
 diff --git a/apps/web/src/hooks/useOpenLocalWorkspace.ts b/apps/web/src/hooks/useOpenLocalWorkspace.ts
-index 07873f0f2b799e8bbc2e9b0c15c69534d185b8bd..bfcba5380b1a4d47c77b7cccfee3e9e1c6f4e589 100644
+index 3a2dfc702226fae51b78a8568b25a3ae64645bb3..11d5787265129bbaef6a91e2f6922ef142eb958c 100644
 --- a/apps/web/src/hooks/useOpenLocalWorkspace.ts
 +++ b/apps/web/src/hooks/useOpenLocalWorkspace.ts
-@@ -4,22 +4,54 @@ import {
+@@ -4,9 +4,13 @@ import {
    inferProjectTitleFromPath,
  } from "@t3tools/client-runtime/state/projects";
  import { useAtomValue } from "@effect/atom-react";
@@ -4627,9 +4633,8 @@ index 07873f0f2b799e8bbc2e9b0c15c69534d185b8bd..bfcba5380b1a4d47c77b7cccfee3e9e1
  import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
  
  import { newProjectId } from "../lib/utils";
- import { readProjects, waitForProject } from "../state/entities";
--import { useEnvironment } from "../state/environments";
-+import { readEnvironment, useEnvironment } from "../state/environments";
+@@ -14,12 +18,40 @@ import { readProjects, waitForProject } from "../state/entities";
+ import { readEnvironment, useEnvironmentConnectedWithConfig } from "../state/environments";
  import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
  import { projectEnvironment } from "../state/projects";
 -import { useEnvironmentShellHasSnapshot } from "../state/shell";
@@ -4670,11 +4675,13 @@ index 07873f0f2b799e8bbc2e9b0c15c69534d185b8bd..bfcba5380b1a4d47c77b7cccfee3e9e1
  /**
   * Opens a folder on this computer as a project in this computer's environment: an
   * existing project opens (and unarchives), a new one is added. Used by `t3 <dir>`
-@@ -42,18 +74,10 @@ export function useOpenLocalWorkspace() {
+@@ -40,20 +72,10 @@ export function useOpenLocalWorkspace() {
  
    const open = (request: DesktopAppActivationRequest) =>
      handleDesktopAppActivationRequest(request, {
 -      getTarget: () => {
+-        if (localEnvironmentId === null) return null;
+-        const localEnvironment = readEnvironment(localEnvironmentId);
 -        if (
 -          localEnvironment?.connection.phase !== "connected" ||
 -          localEnvironment.serverConfig === null
@@ -4687,9 +4694,9 @@ index 07873f0f2b799e8bbc2e9b0c15c69534d185b8bd..bfcba5380b1a4d47c77b7cccfee3e9e1
 -        };
 -      },
 +      getTarget: (environmentId) =>
-+        readWorkspaceTarget(environmentId ?? localEnvironment?.environmentId),
++        readWorkspaceTarget(environmentId ?? localEnvironmentId ?? undefined),
 +      resolveWslWorkspace: (workspaceRoot) =>
-+        resolveWslWorkspace(localEnvironment?.environmentId, workspaceRoot),
++        resolveWslWorkspace(localEnvironmentId ?? undefined, workspaceRoot),
        findProject: (environmentId, workspaceRoot) =>
          findProjectByPath(
            readProjects().filter((project) => project.environmentId === environmentId),
@@ -4749,12 +4756,12 @@ index 967430213f3c68d1f627ee3e3fceab2b27e7cea4..4cb8cd6de30c40a086629e41c09bea62
          }
          case "copy-branch":
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index c720868fce6d7494ea0093c6bb48e50386a9ed43..f85c1c73b8e9b71f9f4ab55ab3384ee5cbc8a99a 100644
+index 1776e372e51083efa90688c55c62c12f7e06cd6d..8584e727eca9a2b95e3034d26e8a5b392029f515 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -23576,6 +23576,8 @@
-   "8077d6efcae6cf94": "Issues werden geladen",
-   "cd87cdd348f8dc82": "Issues konnten nicht geladen werden",
+@@ -23709,6 +23709,8 @@
+   "945d51eefb352167": "Ein Gast hat diesem Thread eine Nachricht geschickt. Sieh sie dir an, bevor du den Thread zurückstellst.",
+   "1e7db752035af50b": "Dieser Thread startet noch eine Runde. Versuch es erneut, sobald er läuft.",
    "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
 +  "de2c358d80b82274": "Linux-Pfad kopieren",
 +  "b104b71705cc7fc0": "Windows-Pfad kopieren",
@@ -4762,12 +4769,12 @@ index c720868fce6d7494ea0093c6bb48e50386a9ed43..f85c1c73b8e9b71f9f4ab55ab3384ee5
      "G Code kann den Relay-Client unter ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1cc56593f39a77ed562df0b3f220787c8237fc21..5f12f0a1b07731bf4e231af0d307d46e9f50de48 100644
+index c4b4eed26868c79499110d1a35e54715d329782c..7f5c0df009963f9a227b443c6b162b1cbfe8d5ac 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23202,6 +23202,8 @@
-   "8077d6efcae6cf94": "Loading issues",
-   "cd87cdd348f8dc82": "Could not load issues",
+@@ -23335,6 +23335,8 @@
+   "945d51eefb352167": "A guest sent this thread a message. Review it before snoozing the thread.",
+   "1e7db752035af50b": "This thread is still starting a turn. Try again once it's running.",
    "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
 +  "de2c358d80b82274": "Copy Linux path",
 +  "b104b71705cc7fc0": "Copy Windows path",
@@ -4775,10 +4782,10 @@ index 1cc56593f39a77ed562df0b3f220787c8237fc21..5f12f0a1b07731bf4e231af0d307d46e
      "G Code cannot install the relay client automatically on ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index b0d49c4ab1f18389389efe5646a1c11ece2490ba..b23de03419f6c2623e997f86cb1c1972f8cd23c3 100644
+index a4b5469d419202574ab8087828a28818486098a4..31e19bf490b95eb55ebd71a525d90d7f29d4d496 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23510,6 +23510,8 @@
+@@ -23643,6 +23643,8 @@
      ["version"],
      " manualmente en este equipo."
    ],
@@ -4788,10 +4795,10 @@ index b0d49c4ab1f18389389efe5646a1c11ece2490ba..b23de03419f6c2623e997f86cb1c1972
      "G Code no puede instalar automáticamente el cliente del relay en ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 42644ccb1cbc21d4f72aa9c21dc83254cd910987..f30a7f11398d6233ac926c73e43cc99efececafe 100644
+index 905cd02f6e011ac98094d13b695114b1f2b94aa5..372c165d87f40b109344a4628ab341e037425c8b 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -23613,6 +23613,8 @@
+@@ -23746,6 +23746,8 @@
      ["version"],
      "."
    ],
@@ -4801,12 +4808,12 @@ index 42644ccb1cbc21d4f72aa9c21dc83254cd910987..f30a7f11398d6233ac926c73e43cc99e
      "G Code ne peut pas installer automatiquement le client relais sur ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 2accab1c75b3e15813053ad2724cae2fce3f6f0d..109e62db25329310cbe02a055b6f0e2362df20b0 100644
+index f4ca940f199b2e56f081afc2dd752cefbc5d1080..2dcbb4326f82ebaf51b17c45963530142a1b0ff5 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22438,6 +22438,8 @@
-   "8077d6efcae6cf94": "Issue 一覧を読み込んでいます",
-   "cd87cdd348f8dc82": "Issue 一覧を読み込めませんでした",
+@@ -22565,6 +22565,8 @@
+   "945d51eefb352167": "ゲストがこのスレッドにメッセージを送信しました。スレッドをスヌーズする前に確認してください。",
+   "1e7db752035af50b": "このスレッドはまだターンを開始中です。実行が始まってからもう一度お試しください。",
    "90c955fe97fc870f": ["このマシンで G Code を手動で ", ["version"], " に更新してください。"],
 +  "de2c358d80b82274": "Linux パスをコピー",
 +  "b104b71705cc7fc0": "Windows パスをコピー",
@@ -4814,12 +4821,12 @@ index 2accab1c75b3e15813053ad2724cae2fce3f6f0d..109e62db25329310cbe02a055b6f0e23
      "G Code は ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 0f2814fe2347388654db676ef8071ee9cd5348c4..7d0cbb75aa8c3ac9cbf620cf61ec66dbef9f70be 100644
+index 8c6bba9f0a3e2c1a01cce1f44864c109e20f278f..0506085b58b9fa745981f96bc13f655cff91494d 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22258,6 +22258,8 @@
-   "8077d6efcae6cf94": "이슈 목록 불러오는 중",
-   "cd87cdd348f8dc82": "이슈 목록을 불러올 수 없습니다",
+@@ -22385,6 +22385,8 @@
+   "945d51eefb352167": "게스트가 이 스레드에 메시지를 보냈습니다. 스레드를 미루기 전에 확인하세요.",
+   "1e7db752035af50b": "이 스레드는 아직 턴을 시작하는 중입니다. 실행되면 다시 시도하세요.",
    "90c955fe97fc870f": ["이 컴퓨터에서 G Code를 ", ["version"], " 버전으로 수동 업데이트하세요."],
 +  "de2c358d80b82274": "Linux 경로 복사",
 +  "b104b71705cc7fc0": "Windows 경로 복사",
@@ -4827,12 +4834,12 @@ index 0f2814fe2347388654db676ef8071ee9cd5348c4..7d0cbb75aa8c3ac9cbf620cf61ec66db
      "G Code는 ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 19c6b09295b7492700583ab6c15b76ec16f78018..226893cb1fea5bd5ea109b26464e2608abbe48d7 100644
+index d220ef70d0f3e360630d2a2d6f513e70db78e708..447999ed02fdc787a2481b4b062f53ae7d5efe15 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25206,6 +25206,8 @@
-   "8077d6efcae6cf94": "Wczytywanie zgłoszeń",
-   "cd87cdd348f8dc82": "Nie udało się wczytać zgłoszeń",
+@@ -25339,6 +25339,8 @@
+   "945d51eefb352167": "Gość wysłał wiadomość do tego wątku. Przejrzyj ją, zanim uśpisz wątek.",
+   "1e7db752035af50b": "Ten wątek wciąż rozpoczyna turę. Spróbuj ponownie, gdy będzie działał.",
    "90c955fe97fc870f": ["Zaktualizuj ręcznie G Code do wersji ", ["version"], " na tym komputerze."],
 +  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
 +  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
@@ -4840,10 +4847,10 @@ index 19c6b09295b7492700583ab6c15b76ec16f78018..226893cb1fea5bd5ea109b26464e2608
      "G Code nie może automatycznie zainstalować klienta relay na ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index f567a0dd0efd545a58ba840482c385d491b5d4e4..02764e66f2ab2c1ee9e1e1e87a653ce5360f6921 100644
+index 74ad4dad8ec6e600f1529d5fe9bd4a89e15d417c..d821e54ce5f662444f51a389e95357e5dea7f5ff 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23510,6 +23510,8 @@
+@@ -23643,6 +23643,8 @@
      ["version"],
      " nesta máquina."
    ],
@@ -4853,12 +4860,12 @@ index f567a0dd0efd545a58ba840482c385d491b5d4e4..02764e66f2ab2c1ee9e1e1e87a653ce5
      "O G Code não consegue instalar o cliente do relay automaticamente em ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 7a2174d1f4c4f0e264eb2cecf0cd2ba65865d85b..f6d86e93aec7f773bdab164908823e8baafe829c 100644
+index 4a5545bfa0ac77822a67ab53210b1a7de8cb59a8..c3c58d99030ecb067923ca4621cdac6bf9680547 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25047,6 +25047,8 @@
-   "8077d6efcae6cf94": "Загрузка issues",
-   "cd87cdd348f8dc82": "Не удалось загрузить issues",
+@@ -25179,6 +25179,8 @@
+   "945d51eefb352167": "Гость отправил сообщение в этот тред. Просмотрите его, прежде чем откладывать тред.",
+   "1e7db752035af50b": "Этот тред ещё начинает ход. Попробуйте снова, когда он запустится.",
    "90c955fe97fc870f": ["Обновите G Code до версии ", ["version"], " на этом компьютере вручную."],
 +  "de2c358d80b82274": "Копировать путь Linux",
 +  "b104b71705cc7fc0": "Копировать путь Windows",
@@ -4866,12 +4873,12 @@ index 7a2174d1f4c4f0e264eb2cecf0cd2ba65865d85b..f6d86e93aec7f773bdab164908823e8b
      "G Code не может автоматически установить клиент relay на ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index d1f8faac17c6c40538ab437a238f0993c877e0cd..fcd9c0e928bbbef8de013976b8acfbd2e2907900 100644
+index 985e9c5ed951a27cbf11598aa6f8199f08222cb7..1a6bad3fa760bfa07def9af0ec250d496ecf7e91 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23348,6 +23348,8 @@
-   "8077d6efcae6cf94": "Läser in ärenden",
-   "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
+@@ -23481,6 +23481,8 @@
+   "945d51eefb352167": "En gäst har skickat ett meddelande till tråden. Läs det innan du snoozar tråden.",
+   "1e7db752035af50b": "Tråden håller fortfarande på att starta en omgång. Försök igen när den körs.",
    "90c955fe97fc870f": ["Uppdatera G Code till ", ["version"], " manuellt på den här datorn."],
 +  "de2c358d80b82274": "Kopiera Linux-sökväg",
 +  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
@@ -4879,12 +4886,12 @@ index d1f8faac17c6c40538ab437a238f0993c877e0cd..fcd9c0e928bbbef8de013976b8acfbd2
      "G Code kan inte installera reläklienten automatiskt på ",
      ["platform"],
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 94044885356557b5aaceeb5c20437e49c5ebfd21..14c6e3b2cb0703b994b1584b2cc83ab8fe838c48 100644
+index dd33ad354d7378c252fb4f3f49e3fa24fefeadfb..343afaff1ed2a4904802128d696771528f420440 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -21876,6 +21876,8 @@
-   "8077d6efcae6cf94": "正在加载 issues",
-   "cd87cdd348f8dc82": "无法加载 issues",
+@@ -22004,6 +22004,8 @@
+   "945d51eefb352167": "访客向此会话发送了一条消息。请先查看，再将会话设为稍后处理。",
+   "1e7db752035af50b": "此会话仍在开始轮次。请在它运行后重试。",
    "90c955fe97fc870f": ["请在这台设备上手动将 G Code 更新到 ", ["version"], " 版本。"],
 +  "de2c358d80b82274": "复制 Linux 路径",
 +  "b104b71705cc7fc0": "复制 Windows 路径",
@@ -5528,7 +5535,7 @@ index b7c3981f9ee0bb72aab2b4070255957cd2a0dae6..753583321e5696a3cffca56953b447db
    Schema.Struct({ type: Schema.Literal("detached"), ...TabKey }),
    Schema.Struct({ type: Schema.Literal("cdp"), ...TabKey, message: Schema.String }),
 diff --git a/packages/contracts/src/ipc.ts b/packages/contracts/src/ipc.ts
-index f968ebe67abfee375e5b54b5d629eb8deba932f7..0161d6f3c138daa60f96fec5d203131c99ae2c95 100644
+index 93b99123e3e5e698bc1e1d7fdadc4475215b5a17..a795e7f1c00fffde77aeb6f4648346ea1ce37ac9 100644
 --- a/packages/contracts/src/ipc.ts
 +++ b/packages/contracts/src/ipc.ts
 @@ -14,7 +14,7 @@ import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
@@ -5633,7 +5640,7 @@ index f968ebe67abfee375e5b54b5d629eb8deba932f7..0161d6f3c138daa60f96fec5d203131c
    openExternal: (url: string) => Promise<boolean>;
    /** Reads http(s) media in the main process, outside renderer CORS and CSP; null on network failure. */
    readMedia: (url: string) => Promise<DesktopMediaRead | null>;
-@@ -1257,6 +1290,7 @@ export interface DesktopBridge {
+@@ -1259,6 +1292,7 @@ export interface DesktopBridge {
    openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
    checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
    probeRemoteEditors: () => Promise<readonly EditorId[]>;
@@ -5641,7 +5648,7 @@ index f968ebe67abfee375e5b54b5d629eb8deba932f7..0161d6f3c138daa60f96fec5d203131c
    /**
     * Pastes the clipboard in the focused page of the main window, or of the thread pop-out
     * `threadPopoutName`. Does nothing when another window has the keyboard by then.
-@@ -1384,6 +1418,7 @@ export const DesktopPreviewPickElementInputSchema = Schema.Struct({
+@@ -1386,6 +1420,7 @@ export const DesktopPreviewPickElementInputSchema = Schema.Struct({
  });
  
  export interface DesktopPreviewBridge {
@@ -5650,7 +5657,7 @@ index f968ebe67abfee375e5b54b5d629eb8deba932f7..0161d6f3c138daa60f96fec5d203131c
    createTab: (tabId: string, defaults?: DesktopPreviewTabDefaults) => Promise<void>;
    closeTab: (tabId: string) => Promise<void>;
 diff --git a/packages/shared/src/preview.ts b/packages/shared/src/preview.ts
-index 2b3a90809aa92ad4d90728a4a4b4815457d80fe4..0e4d5c8548a5e0ea9e4a5bb9c30d4f2d5b4e4a90 100644
+index 76564bc7cff44cf8bece32f5a55fd26087fbdec8..4b17c8a226d6bac52f8c47a6fb09de7dba2885f6 100644
 --- a/packages/shared/src/preview.ts
 +++ b/packages/shared/src/preview.ts
 @@ -49,6 +49,34 @@ export const LSOF_LOCAL_HOST_TOKENS: ReadonlySet<string> = new Set([
