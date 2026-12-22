@@ -83,7 +83,7 @@ const readyLine = encodeDesktopTelemetryControl({ version: 1, type: "serverReady
 const readyControlChannel: ChildProcessSpawner.ChildProcessHandle["getOutputFd"] = (fd) =>
   fd === 5 ? Stream.encodeText(Stream.make(`${readyLine}\n`)) : Stream.empty;
 
-// WSL backends get their bootstrap on stdin and have no control channel, so readiness is polled.
+// WSL backends get their bootstrap on stdin and have no telemetry channel, so readiness is polled.
 const { desktopTelemetryControlFd: _controlFd, ...pollingBootstrap } = baseConfig.bootstrap;
 const pollingConfig: DesktopBackendManager.DesktopBackendStartConfig = {
   ...baseConfig,
@@ -399,6 +399,43 @@ describe("DesktopBackendManager", () => {
     }),
   );
 
+  it.effect("keeps WSL browser commands out of startup diagnostics", () =>
+    Effect.gen(function* () {
+      const received = yield* Deferred.make<string>();
+      const logs: string[] = [];
+      const spawner = ChildProcessSpawner.make(() =>
+        Effect.succeed(
+          makeProcess({
+            stdout: Stream.encodeText(Stream.make("private ", "page data\n")),
+            stderr: Stream.encodeText(Stream.make("server log\n")),
+            exitCode: Deferred.await(received).pipe(Effect.as(ChildProcessSpawner.ExitCode(0))),
+          }),
+        ),
+      );
+      yield* DesktopBackendManager.runBackendProcess({
+        ...pollingConfig,
+        bootstrap: { ...pollingBootstrap, desktopBrowserFd: 6, desktopBrowserControlFd: 7 },
+        desktopTelemetryStream: Stream.empty,
+        desktopBrowserStream: Stream.empty,
+        onDesktopBrowserCommand: (line) => Deferred.succeed(received, line).pipe(Effect.asVoid),
+        onOutput: (_, chunk) =>
+          Effect.sync(() => {
+            logs.push(new TextDecoder().decode(chunk));
+          }),
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+            layerHealthyHttpClient,
+            Layer.mock(NetService.NetService, {}),
+          ),
+        ),
+      );
+      assert.equal(yield* Deferred.await(received), "private page data");
+      assert.deepEqual(logs, ["server log\n"]);
+    }),
+  );
+
   it.effect("reports child exit before waiting for trailing output to drain", () =>
     Effect.gen(function* () {
       const exitObserved = yield* Deferred.make<void>();
@@ -527,10 +564,14 @@ describe("DesktopBackendManager", () => {
         httpClientLayer,
       );
       yield* Effect.gen(function* () {
+        const tunnel = yield* Deferred.make<boolean>();
         const backend = yield* DesktopBackendManager.runBackendProcess({
           ...pollingConfig,
           executablePath: "wsl.exe",
           httpBaseUrl: new URL("http://172.27.0.99:3773"),
+          runningDistro: "Ubuntu",
+          onReady: (_pid, requiresTunnel) =>
+            Deferred.succeed(tunnel, requiresTunnel).pipe(Effect.asVoid),
           readinessProbe: Effect.succeed({
             path: "/launch-proof",
             accept: (body) => Effect.succeed(body === "current launch"),
@@ -540,6 +581,7 @@ describe("DesktopBackendManager", () => {
         }).pipe(Effect.scoped, Effect.forkChild);
         yield* Deferred.await(firstLoopbackProbe);
         yield* TestClock.adjust(Duration.seconds(11));
+        assert.isTrue(yield* Deferred.await(tunnel));
         assert.isFalse(yield* Deferred.isDone(published));
         yield* Ref.set(forwarding, true);
         yield* TestClock.adjust(Duration.seconds(1));

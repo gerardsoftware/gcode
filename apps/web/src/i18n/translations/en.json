@@ -23402,6 +23402,8 @@
   "01a419e11bbdf6df": "Add machine",
   "db97f5806fa2df30": "Reported name",
   "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
+  "de2c358d80b82274": "Copy Linux path",
+  "b104b71705cc7fc0": "Copy Windows path",
   "beb80f02dc0a80b9": [
     "G Code cannot install the relay client automatically on ",
     ["platform"],

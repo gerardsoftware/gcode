@@ -43,6 +43,8 @@ vi.mock(import("~/components/preview/previewBridge"), async (original) => ({
     closeTab: mocks.closeTab,
     registerWebview: mocks.registerWebview,
     getPreviewConfig: mocks.getPreviewConfig,
+    setShown: vi.fn(),
+    setCaptureDrawn: vi.fn(),
     onStateChange: () => () => {},
   } as never,
 }));
@@ -57,7 +59,13 @@ import {
   ensureClientSettingsHydrated,
 } from "~/hooks/useSettings";
 import { reconcilePreviewServerSessions, resetPreviewStateForTests } from "~/previewStateStore";
-import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
+import { environmentCatalog } from "~/connection/catalog";
+import {
+  BearerConnectionTarget,
+  BearerConnectionProfile,
+} from "@t3tools/client-runtime/connection";
+import * as Option from "effect/Option";
+import { appAtomRegistry, AppAtomRegistryProvider } from "~/rpc/atomRegistry";
 import { ElectronBrowserHost } from "./ElectronBrowserHost";
 
 const threadRef = scopeThreadRef(
@@ -115,6 +123,78 @@ async function renderHost() {
 }
 
 describe("ElectronBrowserHost", () => {
+  it("hosts only reachable WSL server tabs and binds automation to the running distro", async () => {
+    using _state = setup();
+    const { environmentId, threadId } = threadRef;
+    const wsl = { backendId: "wsl:default", runningDistro: "Ubuntu" };
+    const httpBaseUrl = "http://127.0.0.1:3774/";
+    const wsBaseUrl = "ws://127.0.0.1:3774/";
+    const target = { environmentId, connectionId: "local:wsl:default", label: "WSL" };
+    const canHostWslTab = vi.fn<DesktopPreviewBridge["canHostWslTab"]>(
+      async ({ port }) => port === 5173,
+    );
+    vi.stubGlobal("desktopBridge", {
+      getClientPlatform: () => "win32",
+      getWindowZoomFactor: () => 1,
+      getLocalEnvironmentBootstraps: () => [
+        {
+          id: wsl.backendId,
+          runningDistro: wsl.runningDistro,
+          label: "WSL",
+          httpBaseUrl,
+          wsBaseUrl,
+        },
+      ],
+      preview: {
+        canHostWslTab,
+        setShown: vi.fn(),
+        setCaptureDrawn: vi.fn(),
+        setColorScheme: vi.fn(),
+        setZoomFactor: vi.fn(),
+      },
+    });
+    try {
+      appAtomRegistry.ensureNode(environmentCatalog.catalogValueAtom).setInitialValue({
+        isReady: true,
+        entries: new Map([
+          [
+            environmentId,
+            {
+              target: new BearerConnectionTarget(target),
+              profile: Option.some(
+                new BearerConnectionProfile({ ...target, httpBaseUrl, wsBaseUrl }),
+              ),
+              enabled: true,
+            },
+          ],
+        ]),
+      });
+      reconcilePreviewServerSessions(threadRef, {
+        sessions: [5173, 5174, 5175].map((port) => ({
+          ...snapshot("tab_" + port, "2026-01-01T00:00:01.000Z"),
+          runtime: "server",
+          headless: port === 5175,
+          navStatus: { _tag: "Loading", url: "http://localhost:" + port + "/", title: "" },
+        })),
+        serverEpoch: "wsl-a",
+        revision: 1,
+      });
+      await using screen = await renderHost();
+      expect(canHostWslTab.mock.calls.map(([input]) => input.port).toSorted()).toEqual([
+        5173, 5174,
+      ]);
+      expect(mocks.createTab.mock.calls.map(([, defaults]) => defaults?.serverTab)).toEqual([
+        { threadId, tabId: "tab_5173", wsl },
+      ]);
+      expect(screen.container.querySelector("webview")?.getAttribute("src")).toBe(
+        "http://localhost:5173/",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      appAtomRegistry.reset();
+    }
+  });
+
   it("never moves a tab's webview when the server reorders tabs by last update", async () => {
     using _state = setup();
     reconcilePreviewServerSessions(threadRef, {
