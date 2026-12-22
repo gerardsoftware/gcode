@@ -1,5 +1,5 @@
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 397142dd34f277946618d97aa1931acbce66014f..16cb59c89ce3b42b29a8813be0a90c93f418414a 100644
+index f0e3a8cb7acec927906e5dbf219353eec8bbba6c..6de783c308921c07c4ecc6dfd0eabec65d78e75b 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
 @@ -74,6 +74,8 @@
@@ -12,7 +12,7 @@ index 397142dd34f277946618d97aa1931acbce66014f..16cb59c89ce3b42b29a8813be0a90c93
      "smol-toml": "1.9.1",
      "speech-rule-engine": "4.1.5",
 diff --git a/apps/server/src/assets/AssetAccess.test.ts b/apps/server/src/assets/AssetAccess.test.ts
-index ccdcf271c9f8c34277d0e6312cfa9dc9dac972ad..ae7da314d77a285aa538315dccea84533b0b3824 100644
+index fe338ee652c3f21084cafff7167368c1476f243b..91aff925b4915b8145270de8d6d67d4381f41c25 100644
 --- a/apps/server/src/assets/AssetAccess.test.ts
 +++ b/apps/server/src/assets/AssetAccess.test.ts
 @@ -11,6 +11,7 @@ import {
@@ -1293,7 +1293,7 @@ index 4ca62b5b05adaa4aaaacd67975bca7db1bc6c591..855572e7ce5ddce55578b2ab034e5ab9
    resumeSkipsUnknownTypes("thread"),
  );
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa756b26fd 100644
+index 16a8ec68b730733f6375e66ce0f2a11d2e6c5e86..ea15334264f323ab6976ed779eff80298130c69e 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -232,6 +232,11 @@ import {
@@ -1308,7 +1308,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
  import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
  import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
  import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
-@@ -1825,6 +1830,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1828,6 +1833,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      readonly compactShell?: boolean;
      readonly compactIds?: boolean;
      readonly acceptShellDeltas?: boolean;
@@ -1316,7 +1316,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
    }) {
      const sql = yield* SqlClient.SqlClient;
      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
-@@ -1832,6 +1838,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1835,6 +1841,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      const projects = yield* ProjectStore.ProjectStoreV2;
      const projectService = yield* ProjectService.ProjectService;
      const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
@@ -1331,7 +1331,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
      let subagentThreadIds = new Set<string>();
      const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
        shouldPublishShellApplicationEvent(stored, subagentThreadIds);
-@@ -1840,11 +1854,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1843,11 +1857,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
        function* (snapshotSequence: number) {
          const enriched = yield* enrichProjectShells(yield* projects.listShells());
@@ -1345,7 +1345,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
              threads: [],
              archivedThreads: [],
            } as OrchestrationV2ShellSnapshot,
-@@ -1870,10 +1885,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1873,10 +1888,11 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
        });
        subagentThreadIds = forSubscriber.subagentThreadIds;
        const enriched = yield* enrichProjectShells(forSubscriber.snapshot.projects);
@@ -1358,7 +1358,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
          } as OrchestrationV2ShellSnapshot,
          resolvedRepositoryIdentityRoots: enriched.resolvedRepositoryIdentityRoots,
        };
-@@ -1889,18 +1905,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1892,18 +1908,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
          };
        }
        const project = yield* projectService.getShell(stored.aggregateId);
@@ -1386,7 +1386,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
      });
  
      const projectShellItems = Effect.fn("ws.orchestrationV2.projectShellItems")(function* (
-@@ -1987,12 +2003,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1990,12 +2006,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
              ]),
            );
            const snapshotSequence = yield* applicationEvents.latestApplicationSequence;
@@ -1407,7 +1407,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
            return shellStreamItemFromEnrichmentRefresh({
              snapshot: {
                schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
-@@ -3018,171 +3036,181 @@ export const layerAuthAccessWsRpc = (currentSessionId: AuthSessionId) =>
+@@ -3021,171 +3039,181 @@ export const layerAuthAccessWsRpc = (currentSessionId: AuthSessionId) =>
      }),
    );
  
@@ -1746,7 +1746,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
  
  export const layerOrchestrationDispatchWsRpc = (options: {
    readonly currentSession: EnvironmentAuth.AuthenticatedSession;
-@@ -3379,7 +3407,9 @@ const layerWsRpc = (
+@@ -3382,7 +3410,9 @@ const layerWsRpc = (
      }),
      layerServerLifecycleAndTelemetryWsRpc(currentSession.sessionId),
      layerAuthAccessWsRpc(currentSession.sessionId),
@@ -1757,7 +1757,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
      layerOrchestrationDispatchWsRpc({
        currentSession,
        clientAnalyticsProps,
-@@ -3412,6 +3442,7 @@ const layerWsRpc = (
+@@ -3415,6 +3445,7 @@ const layerWsRpc = (
          const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
          const analytics = yield* AnalyticsService.AnalyticsService;
          const originProps = clientAnalyticsProps;
@@ -1765,7 +1765,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
          const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
          const threadViewers = yield* ThreadViewers.ThreadViewers;
          const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-@@ -3637,7 +3668,9 @@ const layerWsRpc = (
+@@ -3640,7 +3671,9 @@ const layerWsRpc = (
              return {
                schemaVersion: threads.schemaVersion,
                snapshotSequence,
@@ -1776,7 +1776,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
                threads: threads.archivedThreads,
                ...(input.compactShell === true ? { compactShell: true as const } : {}),
                ...(input.compactIds === true ? { idTable: true as const } : {}),
-@@ -4848,10 +4881,14 @@ const layerWsRpc = (
+@@ -4851,10 +4884,14 @@ const layerWsRpc = (
                      resource: input.resource,
                    });
                  }
@@ -1792,7 +1792,7 @@ index 1231c02391910b536985a83fa3fd08bec16ee31a..fd3c1877e97faf8cb127ac6f2e3d14aa
                      ? { projectFaviconPath: project.value.faviconPath }
                      : {}),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 153c7bcdf4c5c40706b729b235a7f73cae641028..f838a3d2d510695d34355fd700c7f72e0b36da75 100644
+index 9884b9ec9508e2b1712ce18927b5fc58787df3d3..f327d99692b879177566a77b8257d76f77c5d3cf 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -66,7 +66,7 @@
@@ -1838,7 +1838,7 @@ index 2b912415f07eff2fe63fb0ccbdbc0d95361fbbed..63203dab5b26f34ef9c1151d658f4108
 -}
 +export { lucideIconByName, lucideIconNames } from "@t3tools/shared/lucideIconByName";
 diff --git a/packages/contracts/src/project.ts b/packages/contracts/src/project.ts
-index 98f1e3ee2e30a9bd6eacbe95c5b147b544d6b3ab..2c9c334a64ff38cb34e8da18b39120f5203b5566 100644
+index 8fbf823b5e2e276eb090f02b552d3e0c50d6f161..0bcb067ff461939c65b329ce1f7989c8e1ea624b 100644
 --- a/packages/contracts/src/project.ts
 +++ b/packages/contracts/src/project.ts
 @@ -108,11 +108,13 @@ export const ProjectMonogramText = TrimmedNonEmptyString.check(
@@ -1857,10 +1857,10 @@ index 98f1e3ee2e30a9bd6eacbe95c5b147b544d6b3ab..2c9c334a64ff38cb34e8da18b39120f5
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index ca80663c433dcc0d02b1363d56cfcd19d2f2bf87..62d47e4fdfd4485ee614056bfbf20685bbe99082 100644
+index 61bb850046c3c242d1bafcdcd5414dc25f10170d..5c09faa4e5bbed5788ff3dc889dfcdde6c9370a9 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -806,6 +806,10 @@
+@@ -826,6 +826,10 @@
        "types": "./src/threadFindBlockTags.ts",
        "import": "./src/threadFindBlockTags.ts"
      },
@@ -1871,7 +1871,7 @@ index ca80663c433dcc0d02b1363d56cfcd19d2f2bf87..62d47e4fdfd4485ee614056bfbf20685
      "./assistantInsights": {
        "types": "./src/assistantInsights.ts",
        "import": "./src/assistantInsights.ts"
-@@ -834,6 +838,7 @@
+@@ -854,6 +858,7 @@
      "hast-util-sanitize": "^5.0.2",
      "jsonc-parser": "catalog:",
      "jszip": "catalog:",
@@ -1912,7 +1912,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index caae5f59f50afe691a51fa76305441d5be25ee93..3e5a2a7b66000c3619b1d3ed3b5b402eab412018 100644
+index d1bfa9a0acf26fc406cec3d6337dc80f87007abc..9a1bb1aac798f6c914b072ae1a96ecaa85602c36 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -270,6 +270,9 @@ catalogs:
@@ -1947,7 +1947,7 @@ index caae5f59f50afe691a51fa76305441d5be25ee93..3e5a2a7b66000c3619b1d3ed3b5b402e
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2501,6 +2510,9 @@ importers:
+@@ -2510,6 +2519,9 @@ importers:
        jszip:
          specifier: 'catalog:'
          version: 3.10.1
@@ -1958,10 +1958,10 @@ index caae5f59f50afe691a51fa76305441d5be25ee93..3e5a2a7b66000c3619b1d3ed3b5b402e
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index dd2b75462d736031baa14ff9ee01386475921934..1f3f7f3fb51e6bfab23713e33052fa153fd23a69 100644
+index 0dab817aa4aa9a6249ef6c0ce29b1cf3ae74b191..46d1e2ca6c31f66bde5ea1a4f399b314e4d142eb 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -88,6 +88,7 @@ catalog:
+@@ -89,6 +89,7 @@ catalog:
    jsonc-parser: 3.3.1
    jszip: 3.10.1
    lightningcss: 1.33.0
