@@ -293,4 +293,48 @@ describe("root reopen shortcut", () => {
       expect.arrayContaining([expect.objectContaining({ command: "thread.copyReference" })]),
     );
   });
+  it("forwards preview and tab commands from a focused desktop page", async () => {
+    setup();
+    state.params = ref;
+    await using _shortcut = await renderShortcut();
+    expect(state.setShortcuts).toHaveBeenLastCalledWith(
+      expect.arrayContaining(
+        [
+          "preview.focusUrl",
+          "preview.zoomIn",
+          "preview.zoomOut",
+          "preview.resetZoom",
+          "rightPanel.new",
+          "rightPanel.close",
+          "tab.next",
+          "tab.previous",
+          "tab.thread",
+          "tab.jump.2",
+        ].map((command) => expect.objectContaining({ command })),
+      ),
+    );
+  });
+
+  it("waits to reopen a closed tab while a confirmation dialog is open", async () => {
+    setup();
+    const id = useClosedViewStore.getState().remember({
+      kind: "panel-tab",
+      threadRef: ref,
+      surface: { kind: "files", id: "files" },
+    });
+    await using view = await renderShortcut();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "alertdialog");
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    dialog.append(cancel);
+    view.append(dialog);
+    cancel.focus();
+
+    const event = await act(() => press(cancel));
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(state.navigate).not.toHaveBeenCalled();
+    expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([id]);
+  });
 });

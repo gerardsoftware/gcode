@@ -24,7 +24,9 @@ import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import {
   type FileTabMode,
   type RightPanelSurface,
+  type SurfacePlacement,
   useRightPanelStore,
+  withSurfacePlacement,
 } from "../../rightPanelStore";
 import {
   PersistentThreadTerminalPanel,
@@ -83,6 +85,7 @@ interface RightPanelSurfaceContentProps {
   /** Every open tab of this panel; a kept document leaves when its tab closes. */
   readonly surfaces: ReadonlyArray<RightPanelSurface>;
   readonly activeSurfaceId: string | null;
+  readonly placement?: SurfacePlacement;
   readonly threadRef: ScopedThreadRef;
   /** Null for a new thread that has no server thread yet. */
   readonly serverThreadRef: ScopedThreadRef | null;
@@ -236,9 +239,6 @@ function FilePanel(
       revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
       onOpenFile={files.onOpenFile}
       onAttachFile={files.onAttachFile}
-      onClearSelection={() =>
-        useRightPanelStore.getState().navigateFolder(threadRef, surface.id, "", "")
-      }
       onNavigateFolder={(relativePath, folderTrail, keepSource) =>
         useRightPanelStore
           .getState()
@@ -253,7 +253,7 @@ function FilePanel(
 }
 
 function SelectedSurface(props: RightPanelSurfaceContentProps) {
-  const { surface, threadRef, visible, onCloseSurface } = props;
+  const { surface, threadRef, visible, onCloseSurface, placement = "sidebar" } = props;
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
@@ -266,6 +266,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             tabId={surface.resourceId}
             configuredUrls={getConfiguredPreviewUrls(props.previewScripts)}
             visible={visible}
+            placement={placement}
             onSendAnnotation={props.onSendAnnotation}
           />
         </Suspense>
@@ -313,15 +314,17 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
               (surface.environmentId as EnvironmentId | undefined) ?? props.environmentId
             }
             onSelectPullRequest={(reference) => {
-              useRightPanelStore.getState().openPullRequest(threadRef, {
-                ...(surface.environmentId === undefined
-                  ? {}
-                  : { environmentId: surface.environmentId }),
-                projectId: reference.projectId,
-                repository: reference.repository,
-                number: reference.number,
-                ...(reference.host ? { host: reference.host } : {}),
-              });
+              withSurfacePlacement(placement, () =>
+                useRightPanelStore.getState().openPullRequest(threadRef, {
+                  ...(surface.environmentId === undefined
+                    ? {}
+                    : { environmentId: surface.environmentId }),
+                  projectId: reference.projectId,
+                  repository: reference.repository,
+                  number: reference.number,
+                  ...(reference.host ? { host: reference.host } : {}),
+                }),
+              );
             }}
             threadRef={threadRef}
             reference={{
@@ -383,24 +386,28 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             url={surface.url}
             threadRef={threadRef}
             onSelectPullRequest={(reference) => {
-              useRightPanelStore.getState().openPullRequest(threadRef, {
-                ...(surface.environmentId === undefined
-                  ? {}
-                  : { environmentId: surface.environmentId }),
-                projectId: reference.projectId,
-                repository: reference.repository,
-                number: reference.number,
-                ...(reference.host ? { host: reference.host } : {}),
-              });
+              withSurfacePlacement(placement, () =>
+                useRightPanelStore.getState().openPullRequest(threadRef, {
+                  ...(surface.environmentId === undefined
+                    ? {}
+                    : { environmentId: surface.environmentId }),
+                  projectId: reference.projectId,
+                  repository: reference.repository,
+                  number: reference.number,
+                  ...(reference.host ? { host: reference.host } : {}),
+                }),
+              );
             }}
             onSelectIssue={({ host, ...reference }) => {
-              useRightPanelStore.getState().openIssue(threadRef, {
-                ...(surface.environmentId === undefined
-                  ? {}
-                  : { environmentId: surface.environmentId }),
-                ...reference,
-                ...(host ? { host } : {}),
-              });
+              withSurfacePlacement(placement, () =>
+                useRightPanelStore.getState().openIssue(threadRef, {
+                  ...(surface.environmentId === undefined
+                    ? {}
+                    : { environmentId: surface.environmentId }),
+                  ...reference,
+                  ...(host ? { host } : {}),
+                }),
+              );
             }}
           />
         </Suspense>
@@ -451,9 +458,10 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             key={surface.id}
             surface={surface}
             visible={visible}
+            placement={placement}
             onDismissSetup={() => {
               props.onCloseSurface(surface);
-              useRightPanelStore.getState().show(threadRef);
+              if (placement === "sidebar") useRightPanelStore.getState().show(threadRef);
             }}
           />
         </Suspense>

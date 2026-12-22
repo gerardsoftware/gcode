@@ -1,3 +1,4 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { RegistryContext } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -11,6 +12,7 @@ import { isMacPlatform } from "../../lib/utils";
 import { linkedThreadSurface } from "../../linkedThreadSurface";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 import { MarkdownThreadLink } from "./MarkdownThreadLink";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 
 const HERE = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("here"));
 const panel = () => selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, HERE);
@@ -35,6 +37,8 @@ const makePhases = (
 
 const state = vi.hoisted(() => ({
   reply: null as unknown,
+  family: null as unknown,
+  local: null as unknown,
   remote: null as unknown,
   cached: null as unknown,
   linkedLinksAtom: null as Atom.Writable<
@@ -56,7 +60,7 @@ vi.mock(import("../../state/threads"), async () => {
               ? state.remote
               : ref.environmentId === "saved-vm"
                 ? state.cached
-                : null,
+                : state.local,
           );
           byEnvironment.set(ref.environmentId, atom);
         }
@@ -71,7 +75,7 @@ vi.mock(import("../../state/entities"), () => ({
       ? state.remote
       : ref?.environmentId === "saved-vm"
         ? state.cached
-        : null) as never,
+        : state.local) as never,
   // oxlint-disable-next-line typescript/no-useless-default-assignment -- mirrors the real useThreadRefs(enabled = true), which callers may call with no argument
   useThreadRefs: (enabled = true) =>
     enabled
@@ -160,7 +164,10 @@ vi.mock(import("../contextChipParts"), () => ({
   UnresolvedChip: ({ label }: { label: string }) => <span>{label}</span>,
 }));
 vi.mock(import("../../state/orchestration"), () => ({
-  orchestrationEnvironment: { threadLinkMetadata: () => state.reply } as never,
+  orchestrationEnvironment: {
+    threadLinkMetadata: () => state.reply,
+    threadFamily: () => state.family,
+  } as never,
 }));
 
 function setup() {
@@ -169,6 +176,8 @@ function setup() {
   >(AsyncResult.initial());
   const registry = AtomRegistry.make();
   state.reply = reply;
+  state.local = null;
+  state.family = Atom.make(AsyncResult.success({ threads: [] }));
   state.cached = null;
   registry.set(state.linkedLinksAtom!, AsyncResult.success({ links: [] }));
   registry.set(state.catalogAtom!, {
@@ -463,3 +472,45 @@ it("becomes unreachable when its target environment is removed", async () => {
     .element(screen.getByText("Thread on another machine", { exact: true }))
     .toBeVisible();
 });
+
+it.each([true, false])(
+  "opens a subagent link without navigating away when shell loaded is %s",
+  async (loaded) => {
+    const { registry, reply } = setup();
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    using _settings = {
+      [Symbol.dispose]: () => __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS),
+    };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sideThreadOpenTarget: "main" });
+    const child = ThreadId.make("child");
+    const shell = {
+      id: child,
+      title: "Check the layout",
+      projectId: null,
+      lineage: { relationshipToParent: "subagent", parentThreadId: HERE.threadId },
+    };
+    if (loaded) state.local = shell;
+    else {
+      registry.set(
+        reply,
+        AsyncResult.success({ [child]: { title: shell.title, projectId: null } }),
+      );
+      state.family = Atom.make(AsyncResult.success({ threads: [shell] }));
+    }
+    const path = "/" + HERE.environmentId + "/" + HERE.threadId;
+    await using screen = await render(
+      <RegistryContext value={registry}>
+        <MarkdownThreadLink
+          environmentId={HERE.environmentId}
+          threadRef={HERE}
+          link={{ environmentId: HERE.environmentId, threadId: child }}
+          label={null}
+        />
+      </RegistryContext>,
+      { router: path },
+    );
+    await screen.getByRole("link", { name: "Thread, Check the layout" }).click();
+    await vi.waitFor(() => expect(panel().mainActiveSurfaceId).toBe("thread:child"));
+    expect(screen.router?.state.location.pathname).toBe(path);
+  },
+);
