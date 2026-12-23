@@ -1,4 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { readDesktopWslTarget } from "../../connection/desktopWslTarget";
+import { copyWslPath } from "../../connection/desktopWslPaths";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
 import { useAssetUrlState } from "../../assets/assetUrls";
@@ -265,6 +267,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     if (!api) return;
 
     try {
+      const wsl = readDesktopWslTarget(environmentId);
       const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath }, m);
       const openInDiff = resolveOpenInDiff?.() ?? null;
       const clicked = await api.contextMenu.show(
@@ -284,7 +287,11 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           ...(onCopyFile && !isDirectory
             ? ([{ id: "copy-file", label: gt`Copy file` }] as const)
             : []),
-          ...copyItems.map(({ id, label }) => ({ id, label })),
+          ...copyItems.map(({ id, label }) => ({
+            id,
+            label: wsl && id === "copy-full" ? gt`Copy Linux path` : label,
+          })),
+          ...(wsl ? [{ id: "copy-windows-path", label: gt`Copy Windows path` }] : []),
         ] as const,
         position,
         source,
@@ -316,6 +323,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       }
       if (clicked === "copy-file") {
         onCopyFile?.();
+        return;
+      }
+      if (clicked === "copy-windows-path" && wsl) {
+        await copyWslPath(wsl, (await resolveCopyPaths()).fullPath, true);
         return;
       }
       if (clicked === "copy-relative" || clicked === "copy-full") {

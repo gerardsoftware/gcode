@@ -1596,10 +1596,13 @@ const make = Effect.gen(function* () {
     // Desktop pages and popups navigate on their own and can finish loading before these listeners attach.
     if (desktop || adopted)
       void page.waitForLoadState("load").then(() => reportLoaded(tab), constVoid);
+    // A replacement page starts blank even if its previous desktop page finished loading.
     // Existing desktop and popup PDFs can start loading before interception attaches.
+    const newPage = !adopted && !desktop;
     if (
-      snapshot.navStatus._tag === "Loading" &&
-      ((!adopted && !desktop) || isPdfAssetUrl(snapshot.navStatus.url))
+      (snapshot.navStatus._tag === "Loading" &&
+        (newPage || isPdfAssetUrl(snapshot.navStatus.url))) ||
+      (snapshot.navStatus._tag === "Success" && newPage)
     ) {
       tab.loading = true;
       const initialUrl = URL.parse(snapshot.navStatus.url);
@@ -4160,30 +4163,29 @@ const make = Effect.gen(function* () {
     );
   }
 
-  yield* desktopChannel.detached.pipe(
-    Stream.runForEach((key) =>
-      Effect.sync(() => {
-        const tab = tabs.get(tabKey(key.threadId, key.tabId));
-        if (tab?.desktop) dropTab(tab, false);
-      }),
-    ),
-    Effect.forkScoped,
-  );
   // The desktop keeps the tabs an agent uses focused until its turn ends, not just per command.
   yield* Stream.fromSubscription(agentTurns).pipe(
     Stream.runForEach((change) => desktopChannel.turn(change.threadId, change.active)),
     Effect.forkScoped,
   );
-  // Reconnect returned pages immediately so all clients keep receiving URL and title changes.
-  yield* desktopChannel.attached.pipe(
-    Stream.runForEach((key) =>
+  // A reloaded desktop can decline a previously attached tab even when no opener is waiting.
+  yield* desktopChannel.tabChanges.pipe(
+    Stream.runForEach(({ key, state }) =>
       Effect.gen(function* () {
-        if (tabs.has(tabKey(key.threadId, key.tabId))) return;
+        const id = tabKey(key.threadId, key.tabId);
+        const tab = tabs.get(id);
+        if (state === "detached") {
+          if (tab?.desktop) dropTab(tab, false);
+          return;
+        }
+        if (tab || pendingTabs.has(id)) return;
         const { sessions } = yield* manager.list({ threadId: ThreadId.make(key.threadId) });
         const snapshot = sessions.find(
           (session) => session.tabId === key.tabId && session.runtime === "server",
         );
-        if (snapshot) yield* Effect.promise(() => ensureTab(snapshot).catch(constVoid));
+        if (!snapshot) return;
+        const restored = state === "declined" ? { ...snapshot, headless: true } : snapshot;
+        void ensureTab(restored).catch(constVoid);
       }).pipe(Effect.ignore),
     ),
     Effect.forkScoped,

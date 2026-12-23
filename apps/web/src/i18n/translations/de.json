@@ -12919,6 +12919,8 @@
   "01a419e11bbdf6df": "Maschine hinzufügen",
   "db97f5806fa2df30": "Gemeldeter Name",
   "90c955fe97fc870f": ["Aktualisiere G Code auf diesem Computer manuell auf ", ["version"], "."],
+  "de2c358d80b82274": "Linux-Pfad kopieren",
+  "b104b71705cc7fc0": "Windows-Pfad kopieren",
   "beb80f02dc0a80b9": ["G Code kann den Relay-Client unter ", ["platform"], "-", ["arch"], " nicht automatisch installieren."],
   "e597349188d11104": "Aktualisiere den G Code-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "4c2862432d934382": "Ein Agent untersucht ein Problem mit G Code und hilft beim Erstellen eines Issues",

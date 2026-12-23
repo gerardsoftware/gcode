@@ -1,4 +1,5 @@
 import {
+  BearerConnectionProfile,
   BearerConnectionTarget,
   PrimaryConnectionTarget,
   RelayConnectionTarget,
@@ -11,6 +12,7 @@ import {
   compileResolvedKeybindingsConfig,
   extractKeybindingOverrides,
 } from "@t3tools/shared/keybindings";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -18,7 +20,10 @@ import {
   shouldSubscribeEnvironmentThemes,
   WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
 } from "../connection/runtime";
+import { environmentCatalog } from "../connection/catalog";
+import { desktopLocalBootstrapsAtom } from "../connection/useDesktopLocalBootstraps";
 import { resolveShortcutCommand } from "../keybindings";
+import { desktopEditorsAtom, withDesktopEditors } from "./desktopEditors";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import {
   createProviderLastCheckedAtAtom,
@@ -297,6 +302,54 @@ describe("createShortcutKeybindingsAtom", () => {
       }
     }
   });
+});
+
+it("adds Windows editors only to the desktop-managed WSL backend, even when a saved connection shares its URL", () => {
+  const httpBaseUrl = "http://127.0.0.1:3774/";
+  const wsBaseUrl = "ws://127.0.0.1:3774/";
+  const entry = (environmentId: EnvironmentId, connectionId: string) => {
+    const target = { environmentId, connectionId, label: "WSL" };
+    return {
+      target: new BearerConnectionTarget(target),
+      profile: Option.some(new BearerConnectionProfile({ ...target, httpBaseUrl, wsBaseUrl })),
+      enabled: true,
+    };
+  };
+  const registry = AtomRegistry.make({
+    initialValues: [
+      [
+        environmentCatalog.catalogValueAtom,
+        {
+          isReady: true,
+          entries: new Map([
+            [A, entry(A, "local:wsl:default")],
+            [B, entry(B, "saved")],
+          ]),
+        },
+      ],
+      [
+        desktopLocalBootstrapsAtom,
+        [{ id: "wsl:default", label: "WSL", runningDistro: "Ubuntu", httpBaseUrl, wsBaseUrl }],
+      ],
+      [desktopEditorsAtom, ["vscode", "vscode-insiders", "webstorm"]],
+    ],
+  });
+  registries.push(registry);
+  const linux: ServerConfig = { ...config([]), availableEditors: ["zed"] };
+  const effective = withDesktopEditors(() => Atom.make(linux));
+  vi.stubGlobal("window", {
+    desktopBridge: { getClientPlatform: () => "win32", openWslEditor: vi.fn() },
+  });
+  try {
+    expect(registry.get(effective(A))).toMatchObject({
+      availableEditors: ["zed", "vscode", "vscode-insiders", "file-manager"],
+      shellRevealInFileManager: true,
+      shellRevealInFileManagerKind: "file-explorer",
+    });
+    expect(registry.get(effective(B))).toBe(linux);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("clears relay tracing permission when the primary session ends", () => {

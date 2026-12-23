@@ -16,7 +16,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
@@ -211,7 +211,7 @@ const withPackagedWslHarness = <A, E, R>(
               isAvailable: true,
               distros: [{ name: "Ubuntu", isDefault: true, version: 2 }],
               windowsToWslPath: () => Option.some(mountedAppRoot),
-              getDistroIp: () => Option.some("172.27.0.99"),
+              getNetwork: () => ({ ip: "172.27.0.99", mode: "nat" }),
               ...input.wsl(context),
             }),
           ),
@@ -353,9 +353,9 @@ describe("DesktopBackendConfiguration", () => {
                     t3Home: null,
                   };
                 },
-                getDistroIp: (distro) => {
+                getNetwork: (distro) => {
                   observedDistros.push(distro);
-                  return Option.some("172.27.0.99");
+                  return { ip: "172.27.0.99", mode: "mirrored" };
                 },
               }),
             ),
@@ -371,13 +371,14 @@ describe("DesktopBackendConfiguration", () => {
       );
 
       assert.equal(config.runningDistro, "Ubuntu");
+      assert.equal(config.httpBaseUrl.hostname, "127.0.0.1");
       assert.deepEqual(config.args.slice(0, 5), ["-d", "Ubuntu", "--cd", "~", "--exec"]);
       assert.deepEqual(observedDistros, ["Ubuntu", "Ubuntu", "Ubuntu"]);
       assert.isTrue(Option.isNone(config.preflightFailure));
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  it.effect("resolveWsl launches a packaged backend from the WSL-local runtime cache", () => {
+  it.live("resolveWsl launches a packaged backend from the WSL-local runtime cache", () => {
     const observedArchives: Array<{
       windowsArchivePath: string;
       runtimeId: string;
@@ -435,12 +436,16 @@ describe("DesktopBackendConfiguration", () => {
             config.entryPath,
             path.join(baseDir, "server.asar/apps/server/dist/bin.mjs"),
           );
-          assert.deepEqual(config.args, [
+          assert.deepEqual(config.args.slice(0, 7), [
             "-d",
             "Ubuntu",
             "--cd",
             "~",
             "--exec",
+            "/bin/sh",
+            "-c",
+          ]);
+          assert.deepEqual(config.args.slice(9), [
             "env",
             "-u",
             "SHELL",
@@ -448,8 +453,25 @@ describe("DesktopBackendConfiguration", () => {
             `T3CODE_HOME=${t3Home}`,
             `${linuxAppRoot}/gcode`,
             "--bootstrap-fd",
-            "0",
+            "3",
           ]);
+          if ((yield* HostProcess.Platform) !== "win32") {
+            const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+            const input = '{"token":"$HOME"}\n{"type":"attached"}\n';
+            const output = yield* spawner.string(
+              ChildProcess.make(
+                "/bin/sh",
+                [
+                  ...config.args.slice(6, 9),
+                  "/bin/sh",
+                  "-c",
+                  `echo log; cat <&3 >&${config.bootstrap.desktopBrowserControlFd}; cat <&${config.bootstrap.desktopBrowserFd} >&${config.bootstrap.desktopBrowserControlFd}`,
+                ],
+                { stdin: Stream.encodeText(Stream.make(input)), stderr: "ignore" },
+              ),
+            );
+            assert.equal(output, input);
+          }
           assert.notInclude(config.args, "/usr/bin/node");
           assert.equal(config.wslRuntimeId, `sha256-${archiveHash}`);
           assert.equal(config.wslT3Home, t3Home);
@@ -545,9 +567,9 @@ describe("DesktopBackendConfiguration", () => {
             wslLaunches.push("wslpath");
             return Option.some("/mnt/c/app");
           },
-          getDistroIp: () => {
+          getNetwork: () => {
             wslLaunches.push("hostname -I");
-            return Option.some("172.27.0.99");
+            return { ip: "172.27.0.99", mode: "nat" };
           },
         }),
       },
@@ -637,7 +659,7 @@ describe("DesktopBackendConfiguration", () => {
               DesktopWslEnvironment.layerTest({
                 isAvailable: true,
                 windowsToWslPath: () => Option.some("/mnt/c/repo/apps/server/src/index.ts"),
-                getDistroIp: () => Option.some("172.27.0.99"),
+                getNetwork: () => ({ ip: "172.27.0.99", mode: "nat" }),
               }),
             ),
             Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),
@@ -686,7 +708,7 @@ describe("DesktopBackendConfiguration", () => {
               DesktopWslEnvironment.layerTest({
                 isAvailable: true,
                 windowsToWslPath: () => Option.some("/mnt/c/repo/apps/server/src/index.ts"),
-                getDistroIp: () => Option.some("172.27.0.99"),
+                getNetwork: () => ({ ip: "172.27.0.99", mode: "nat" }),
               }),
             ),
             Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),

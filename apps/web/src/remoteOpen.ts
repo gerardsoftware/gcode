@@ -3,12 +3,7 @@ import {
   type ConnectionRoute,
   type ConnectionTarget,
 } from "@t3tools/client-runtime/connection";
-import {
-  REMOTE_CAPABLE_EDITOR_IDS,
-  type EditorId,
-  type EnvironmentId,
-  type RemoteOpenTarget,
-} from "@t3tools/contracts";
+import { type EditorId, type EnvironmentId, type RemoteOpenTarget } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
@@ -18,6 +13,7 @@ import { browserClientOs, type BrowserIdentity } from "~/connection/clientMetada
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isLoopbackHostname } from "~/environments/primary/target";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { desktopEditorsAtom } from "~/state/desktopEditors";
 import { environmentPresentations } from "~/state/presentation";
 import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 
@@ -169,18 +165,10 @@ export function remoteFallbackEditors(identity: BrowserIdentity): ReadonlyArray<
   return os === "iOS" || os === "Android" ? [] : REMOTE_FALLBACK_EDITORS;
 }
 
-// Probed once per page: installed editors rarely change, and the probe spawns processes.
-const remoteCapableEditorsAtom = Atom.make((get): ReadonlyArray<EditorId> => {
-  const probe = window.desktopBridge?.probeRemoteEditors;
-  probe?.().then(
-    (ids) => {
-      const remoteCapable = ids.filter((id) => REMOTE_CAPABLE_EDITOR_IDS.includes(id));
-      if (remoteCapable.length > 0) get.setSelf(remoteCapable);
-    },
-    () => undefined,
-  );
-  return remoteFallbackEditors(navigator);
-}).pipe(Atom.keepAlive, Atom.withLabel("remote-capable-editors"));
+const remoteCapableEditorsAtom = Atom.make((get) => {
+  const editors = get(desktopEditorsAtom);
+  return editors.length > 0 ? editors : remoteFallbackEditors(navigator);
+}).pipe(Atom.withLabel("remote-capable-editors"));
 
 export function useRemoteCapableEditors(): ReadonlyArray<EditorId> {
   return useAtomValue(remoteCapableEditorsAtom);

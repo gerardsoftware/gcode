@@ -49,6 +49,34 @@ export const LSOF_LOCAL_HOST_TOKENS: ReadonlySet<string> = new Set([
   "[::1]",
 ]);
 
+export interface WindowsTcpListener {
+  readonly port: number;
+  readonly pid: number | null;
+}
+
+const parseWindowsTcpListenerLine = (line: string): WindowsTcpListener | null => {
+  // Foreign port `:0` identifies a listening TCP socket regardless of Windows locale.
+  const fields = line.trim().split(/\s+/);
+  if (fields.length < 4 || fields[0]?.toUpperCase() !== "TCP") return null;
+  const localEndpoint = fields[1] ?? "";
+  const foreignEndpoint = fields[2] ?? "";
+  if (!foreignEndpoint.endsWith(":0")) return null;
+  const lastColon = localEndpoint.lastIndexOf(":");
+  if (lastColon <= 0) return null;
+  const host = localEndpoint.slice(0, lastColon);
+  if (!LSOF_LOCAL_HOST_TOKENS.has(host) && host !== "::") return null;
+  const port = Number(localEndpoint.slice(lastColon + 1));
+  if (!Number.isInteger(port) || port <= 0 || port >= 65536) return null;
+  const pid = Number(fields.at(-1));
+  return { port, pid: Number.isInteger(pid) && pid > 0 ? pid : null };
+};
+
+export const parseWindowsTcpListeners = (raw: string): ReadonlyArray<WindowsTcpListener> =>
+  raw.split(/\r?\n/g).flatMap((line) => {
+    const listener = parseWindowsTcpListenerLine(line);
+    return listener === null ? [] : [listener];
+  });
+
 const LOOPBACK_PREFIX_PATTERN = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::|\/|$)/i;
 
 export function isLoopbackHost(host: string): boolean {

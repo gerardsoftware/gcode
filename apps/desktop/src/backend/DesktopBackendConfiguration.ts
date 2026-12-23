@@ -125,6 +125,12 @@ const WSL_FORWARDED_ENV_NAMES = [
 ] as const;
 
 const WSL_SERVER_SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+// wsl.exe carries only standard streams. Split the first line from browser traffic,
+// restore the server's usual descriptors and keep all application logs on stderr.
+const WSL_BACKEND_LAUNCHER = `IFS= read -r envelope || exit 70
+exec "$@" 6<&0 7>&1 </dev/null 1>&2 3<<BOOTSTRAP
+$envelope
+BOOTSTRAP`;
 
 const nodeBinDirOf = (nodePath: string): string => {
   const lastSlash = nodePath.lastIndexOf("/");
@@ -496,7 +502,6 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
   } as const;
 });
 
-// In WSL2 mirrored mode, eth0 matches a host IP; use loopback for the renderer.
 const isLocalHostIpv4 = (ip: string): boolean => {
   const interfaces = NodeOS.networkInterfaces();
   for (const list of Object.values(interfaces)) {
@@ -631,6 +636,8 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
     desktopBootstrapToken: input.bootstrapToken,
     desktopBootstrapSecret: input.bootstrapSecret,
     desktopReadinessSecret: input.readiness.secret,
+    desktopBrowserFd: 6,
+    desktopBrowserControlFd: 7,
     // PortSchema rejects 0 even when Tailscale Serve is disabled.
     tailscaleServeEnabled: false,
     tailscaleServePort: 443,
@@ -684,16 +691,12 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
   const runningDistro = preflight._tag === "Ready" ? preflight.runningDistro : null;
   const distroForConfig = runningDistro ?? input.distro;
 
-  const distroIp = wslAvailable
-    ? yield* wslEnvironment.getDistroIp(distroForConfig)
-    : Option.none<string>();
-  const usesSharedNetworkStack = Option.match(distroIp, {
-    onNone: () => false,
-    onSome: (ip) => isLocalHostIpv4(ip),
-  });
-  const rendererHost = usesSharedNetworkStack
-    ? "127.0.0.1"
-    : Option.getOrElse(distroIp, () => "127.0.0.1");
+  const { mode, ip } = wslAvailable
+    ? yield* wslEnvironment.getNetwork(distroForConfig)
+    : { mode: null, ip: null };
+  // VirtioProxy and older WSL releases without wslinfo can also share a Windows address.
+  const shared = mode === "mirrored" || (ip !== null && isLocalHostIpv4(ip));
+  const rendererHost = shared || ip === null ? "127.0.0.1" : ip;
   const httpBaseUrl = new URL(`http://${rendererHost}:${input.port}`);
 
   const distroArgs = distroForConfig ? ["-d", distroForConfig] : [];
@@ -730,7 +733,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
     bootstrap,
     bootstrapDelivery: "stdin" as const,
     httpBaseUrl,
-    // wsl.exe carries no control channel, so the backend proves over HTTP that it is this launch.
+    // The WSL backend has no telemetry channel to signal readiness.
     readinessProbe: input.readiness.probe,
     ...(input.hostTailscaleServe === undefined
       ? {}
@@ -778,7 +781,11 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
       "--cd",
       "~",
       "--exec",
-      // Older wsl.exe builds set SHELL to the exec'd program (env); unset it so the server reads the account's shell.
+      // Older wsl.exe builds set SHELL to the exec'd program (sh); unset it so the server reads the account's shell.
+      "/bin/sh",
+      "-c",
+      WSL_BACKEND_LAUNCHER,
+      "t3-wsl",
       "env",
       "-u",
       "SHELL",
@@ -786,7 +793,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
       ...(preflight.t3Home === null ? [] : [`T3CODE_HOME=${preflight.t3Home}`]),
       ...command,
       "--bootstrap-fd",
-      "0",
+      "3",
       ...devUrlArgs,
     ],
     preflightFailure: Option.none(),
