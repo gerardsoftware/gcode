@@ -32,7 +32,13 @@ import {
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { DRIVE_COLON } from "@t3tools/shared/markdownClipboard";
-import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
+import { usePanePlacement } from "../../lib/panePlacementContext";
+import {
+  rightPanelHostRef,
+  type SurfacePlacement,
+  useRightPanelStore,
+  withSurfacePlacement,
+} from "../../rightPanelStore";
 import { readProject, readThreadShell } from "../../state/entities";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
 import { MediaActions, type MediaActionSource } from "../media/MediaActions";
@@ -447,6 +453,7 @@ export function assetMediaActionsSource(input: {
   readonly downloadable?: boolean | undefined;
   /** The file may not exist yet: keep only actions that do not read it. */
   readonly pending?: boolean | undefined;
+  readonly placement?: SurfacePlacement | undefined;
 }): MediaActionSource {
   const { environmentId, resource } = input;
   const path =
@@ -475,9 +482,11 @@ export function assetMediaActionsSource(input: {
       ? {
           onOpenFile: () => {
             const target = { environmentId, threadId: resource.threadId };
-            useRightPanelStore
-              .getState()
-              .openFile(target, resolvePanelFilePath(target, relativePath, input.workspaceRoot));
+            withSurfacePlacement(input.placement, () =>
+              useRightPanelStore
+                .getState()
+                .openFile(target, resolvePanelFilePath(target, relativePath, input.workspaceRoot)),
+            );
           },
         }
       : {}),
@@ -510,6 +519,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
 }) {
   const gt = useGT();
+  const panePlacement = usePanePlacement();
   const resource = props.resource;
   const threadWorkspaceMutationId = use(WorkspaceMutationIdContext);
   const workspaceMutationId = props.workspaceMutationId ?? threadWorkspaceMutationId;
@@ -562,6 +572,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     name: props.alt || (props.kind ?? "image"),
     src,
     workspaceRoot: props.workspaceRoot,
+    placement: panePlacement,
     originalUrl: props.originalUrl,
     downloadable: fallbackSrc === undefined,
     pending: props.pending,
