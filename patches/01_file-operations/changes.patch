@@ -99,10 +99,10 @@ index e99a3ae8a55e888a5daf406ffaa9bff0a23a7b16..bcbd85e6ce994327a0983788730bce92
    const group = WsRpcGroup.omit(
      ...[...WsRpcGroup.requests.keys()].filter(
 diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
-index 7c73ef91160e7b92e6aa31c180854e25ae8a1918..8a3ceb10ba0be013965885b475e42d43f0be81e3 100644
+index 3da24e9a13555ba83a1d4d5e8010b3fee7bb5f1c..f2df34ad75af79ca8074fa495fb4ab051349b0bc 100644
 --- a/apps/server/src/auth/RpcAuthorization.ts
 +++ b/apps/server/src/auth/RpcAuthorization.ts
-@@ -204,6 +204,10 @@ export const RPC_REQUIRED_SCOPES = {
+@@ -205,6 +205,10 @@ export const RPC_REQUIRED_SCOPES = {
    [WS_METHODS.projectsSearchContents]: AuthFilesystemReadScope,
    [WS_METHODS.projectsSearchEntries]: AuthFilesystemReadScope,
    [WS_METHODS.projectsWriteFile]: AuthFilesystemWriteScope,
@@ -114,10 +114,10 @@ index 7c73ef91160e7b92e6aa31c180854e25ae8a1918..8a3ceb10ba0be013965885b475e42d43
    [WS_METHODS.projectsCreateNew]: AuthOrchestrationOperateScope,
    [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index bb6c7b0a26d172661f3d376ceb88cf1781a5d88c..24bab8d5e13141b2e6710510f5e00cc48e877bc6 100644
+index 8e9f8172cd1f010aba741cfb080c162b19dfe65b..3d38cd23bfc6164d8268ba38d7d16af38739ef8d 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
-@@ -215,6 +215,10 @@ const RPC_AGGREGATES = {
+@@ -218,6 +218,10 @@ const RPC_AGGREGATES = {
    [WS_METHODS.projectsSearchContents]: "workspace",
    [WS_METHODS.projectsSearchEntries]: "workspace",
    [WS_METHODS.projectsWriteFile]: "workspace",
@@ -129,7 +129,7 @@ index bb6c7b0a26d172661f3d376ceb88cf1781a5d88c..24bab8d5e13141b2e6710510f5e00cc4
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.test.ts b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-index 5292943d9ffa8a2d3bf14d960b1ec0cc7071b67c..29191499e1883903bdb2770cff9cacfcae9c6a4a 100644
+index 2cb4775ad8bdfdde1439e66165af7095ab9b7cd2..14568678146ff275e23e62573cfeae85f371c60b 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 @@ -18,6 +18,14 @@ import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
@@ -471,7 +471,7 @@ index 5292943d9ffa8a2d3bf14d960b1ec0cc7071b67c..29191499e1883903bdb2770cff9cacfc
      it.effect("rejects writes outside a known workspace", () =>
        Effect.gen(function* () {
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.ts b/apps/server/src/workspace/WorkspaceFileSystem.ts
-index 336831415a922e559b3945040c3f0a6a0aad956f..332abef2b0630dcc54d91f553eef433aa69d2769 100644
+index 8d3ccd965941d53498ce01d0e6b0c9a81cfd0669..1a087d47f2d959ac657b279d7cd07d514dd26933 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.ts
 @@ -10,6 +10,10 @@ import type {
@@ -485,7 +485,7 @@ index 336831415a922e559b3945040c3f0a6a0aad956f..332abef2b0630dcc54d91f553eef433a
  } from "@t3tools/contracts";
  import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
  import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
-@@ -65,6 +69,12 @@ export const Realpath = Context.Reference<(target: string) => Promise<string>>(
+@@ -66,6 +70,12 @@ export const Realpath = Context.Reference<(target: string) => Promise<string>>(
    },
  );
  
@@ -498,7 +498,7 @@ index 336831415a922e559b3945040c3f0a6a0aad956f..332abef2b0630dcc54d91f553eef433a
  export class WorkspaceFileSystemOperationError extends Schema.TaggedError<WorkspaceFileSystemOperationError>()(
    "WorkspaceFileSystemOperationError",
    {
-@@ -151,6 +161,51 @@ export const WorkspaceFileSystemError = Schema.Union([
+@@ -152,6 +162,51 @@ export const WorkspaceFileSystemError = Schema.Union([
  ]);
  export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
  
@@ -550,7 +550,7 @@ index 336831415a922e559b3945040c3f0a6a0aad956f..332abef2b0630dcc54d91f553eef433a
  export class WorkspaceFileSystem extends Context.Service<
    WorkspaceFileSystem,
    {
-@@ -174,6 +229,26 @@ export class WorkspaceFileSystem extends Context.Service<
+@@ -175,6 +230,26 @@ export class WorkspaceFileSystem extends Context.Service<
        | WorkspacePaths.WorkspacePathOutsideRootError
        | KnownWorkspaces.UnknownWorkspaceError
      >;
@@ -577,7 +577,7 @@ index 336831415a922e559b3945040c3f0a6a0aad956f..332abef2b0630dcc54d91f553eef433a
    }
  >()("t3/workspace/WorkspaceFileSystem") {}
  
-@@ -591,9 +666,10 @@ export const make = Effect.gen(function* () {
+@@ -592,9 +667,10 @@ export const make = Effect.gen(function* () {
    });
  
    // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
@@ -591,7 +591,7 @@ index 336831415a922e559b3945040c3f0a6a0aad956f..332abef2b0630dcc54d91f553eef433a
      const target = yield* workspacePaths.resolveRelativePathWithinRoot({
        workspaceRoot: input.cwd,
        relativePath: input.relativePath,
-@@ -776,7 +852,181 @@ export const make = Effect.gen(function* () {
+@@ -789,7 +865,181 @@ export const make = Effect.gen(function* () {
      );
    });
  
@@ -775,10 +775,10 @@ index 336831415a922e559b3945040c3f0a6a0aad956f..332abef2b0630dcc54d91f553eef433a
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 6fe74679e5937825e5ac22b4811b0c5309df8b60..16a8ec68b730733f6375e66ce0f2a11d2e6c5e86 100644
+index ae4081f6a4449999128f9c7d12c1f31e2ddb00f2..e9f7805d23eac54a514765f9944a778d8e04fe86 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -107,6 +107,8 @@ import {
+@@ -109,6 +109,8 @@ import {
    ProjectSearchContentsError,
    ProjectSearchEntriesError,
    ProjectWriteFileError,
@@ -787,7 +787,7 @@ index 6fe74679e5937825e5ac22b4811b0c5309df8b60..16a8ec68b730733f6375e66ce0f2a11d
    ProjectMutationError,
    ProviderUploadFeedbackError,
    ProviderSetupError,
-@@ -1212,6 +1214,30 @@ function projectFileFailureContext(
+@@ -1223,6 +1225,30 @@ function projectFileFailureContext(
    }
  }
  
@@ -818,7 +818,7 @@ index 6fe74679e5937825e5ac22b4811b0c5309df8b60..16a8ec68b730733f6375e66ce0f2a11d
  const PROVIDER_STATUS_DEBOUNCE_MS = 200;
  
  // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
-@@ -2427,6 +2453,9 @@ export const layerServerConfigWsRpc = (options: {
+@@ -2475,6 +2501,9 @@ export const layerServerConfigWsRpc = (options: {
            shellThreadFamilies: true,
            threadLinkMetadata: true,
            shellOlderSettled: true,
@@ -828,7 +828,7 @@ index 6fe74679e5937825e5ac22b4811b0c5309df8b60..16a8ec68b730733f6375e66ce0f2a11d
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -4674,6 +4703,54 @@ const layerWsRpc = (
+@@ -4755,6 +4784,54 @@ const layerWsRpc = (
                    }),
                ),
              ),
@@ -1213,7 +1213,7 @@ index 0000000000000000000000000000000000000000..9e4b40719ebdd30d2c1fccf412fff920
 +  );
 +}
 diff --git a/apps/web/src/components/files/FileBrowserPanel.tsx b/apps/web/src/components/files/FileBrowserPanel.tsx
-index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178818dae9c 100644
+index 908b45b0428795177f7debed96bbdd5ccdeee741..8bb28c90da97ab56096f1c6fe51675b5e2f5e3e4 100644
 --- a/apps/web/src/components/files/FileBrowserPanel.tsx
 +++ b/apps/web/src/components/files/FileBrowserPanel.tsx
 @@ -16,7 +16,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -1226,7 +1226,7 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
  
  import { Button } from "~/components/ui/button";
  import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
-@@ -56,6 +57,10 @@ import { isMacPlatform } from "~/lib/utils";
+@@ -57,6 +58,10 @@ import { isMacPlatform } from "~/lib/utils";
  import { useOwnerWindow } from "~/lib/ownerWindow";
  import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
  import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -1237,7 +1237,7 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
  
  interface FileBrowserPanelProps {
    environmentId: EnvironmentId;
-@@ -65,6 +70,8 @@ interface FileBrowserPanelProps {
+@@ -66,6 +71,8 @@ interface FileBrowserPanelProps {
    selectedPathRevealId: number;
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
    onOpenFilePreview?: (relativePath: string) => void;
@@ -1246,7 +1246,7 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
    /** Host-folder entries use absolute paths. Avoid full traversal: disable expand-all and search only
     * loaded folders. */
    hostFolder?: boolean;
-@@ -183,6 +190,8 @@ export default function FileBrowserPanel({
+@@ -184,6 +191,8 @@ export default function FileBrowserPanel({
    selectedPathRevealId,
    onOpenFile,
    onOpenFilePreview,
@@ -1255,10 +1255,10 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
    onRefreshSelectedFile,
    workspaceMutationId,
    hostFolder = false,
-@@ -198,6 +207,31 @@ export default function FileBrowserPanel({
-   const composerRef = useComposerHandleContext();
+@@ -200,6 +209,31 @@ export default function FileBrowserPanel({
    const fileContextMenu = useFileContextMenu(environmentId);
    const downloadFile = useFileDownload(environmentId);
+   const copyFile = useFileCopy(environmentId);
 +  const canWrite = useAtomValue(projectEnvironment.createFile.permissionAtom(environmentId));
 +  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
 +  const canCreateFile = !hostFolder && canWrite && serverConfig?.workspaceFileCreation === true;
@@ -1287,7 +1287,7 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
    const {
      entries: directoryEntries,
      load,
-@@ -270,6 +304,13 @@ export default function FileBrowserPanel({
+@@ -272,6 +306,13 @@ export default function FileBrowserPanel({
            [
              ...(isFile ? [{ id: "open-in-new-tab", label: gt`Open in new tab` }] : []),
              ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
@@ -1301,7 +1301,7 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
              ...fileMenuItems,
              ...(downloadFile && item.kind !== "directory"
                ? [{ id: "download", label: gt({ context: "verb, saves a file" })`Download` }]
-@@ -282,6 +323,21 @@ export default function FileBrowserPanel({
+@@ -287,6 +328,21 @@ export default function FileBrowserPanel({
            pointerIsFresh ? pointer.source : undefined,
          );
          if (clicked === null) return;
@@ -1323,7 +1323,7 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
          // Open-with submenu ids are absent from the top-level item list.
          const isFileMenuAction =
            fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
-@@ -339,6 +395,22 @@ export default function FileBrowserPanel({
+@@ -348,6 +404,22 @@ export default function FileBrowserPanel({
      },
    );
  
@@ -1346,7 +1346,7 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
    const loadingDirectoriesRef = useRef(loadingDirectories);
    const revalidateDirectory = useStableCallback(revalidate);
    const dragMention = createFileTreeDragMentionController(
-@@ -725,6 +797,56 @@ export default function FileBrowserPanel({
+@@ -734,6 +806,56 @@ export default function FileBrowserPanel({
            {gt`${{ error: error ?? pathSearch.error }} Click to retry.`}
          </button>
        ) : null}
@@ -1403,7 +1403,7 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
        {query.trim() && pathSearch.truncated && !pathSearch.isPending ? (
          <div className="px-3 py-1 text-xs text-muted-foreground">
            <T>More matches available. Refine your search.</T>
-@@ -743,16 +865,19 @@ export default function FileBrowserPanel({
+@@ -752,16 +874,19 @@ export default function FileBrowserPanel({
          </div>
        )}
        {hasNoSearchMatches ? (
@@ -1429,10 +1429,10 @@ index abcd391ff6a8cbc9c3debcf0f504476ab78bba0c..9d49abddc0376b3647a505e82ac4c178
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 4f5297c31bc0d7883193e170674039486ed69143..91b6bff85d54725ddfb66cf42388e023f47f761a 100644
+index 7a3e97d3b2204f108dbeadabd7abfe9b095e51c7..29a5d4c8337bc055d690993ddcc3a94cc7fdf303 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -205,6 +205,7 @@ interface FilePreviewPanelProps {
+@@ -210,6 +210,7 @@ interface FilePreviewPanelProps {
    revealLine: number | null;
    revealRequestId: number;
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -1440,7 +1440,7 @@ index 4f5297c31bc0d7883193e170674039486ed69143..91b6bff85d54725ddfb66cf42388e023
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1551,6 +1552,7 @@ function FilePreviewPanelContent({
+@@ -1573,6 +1574,7 @@ function FilePreviewPanelContent({
    revealLine,
    revealRequestId,
    onOpenFile,
@@ -1448,7 +1448,7 @@ index 4f5297c31bc0d7883193e170674039486ed69143..91b6bff85d54725ddfb66cf42388e023
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2412,6 +2414,8 @@ function FilePreviewPanelContent({
+@@ -2435,6 +2437,8 @@ function FilePreviewPanelContent({
                    setRenderMarkdownPreferred(true);
                    onOpenFile(path);
                  }}
@@ -1458,26 +1458,19 @@ index 4f5297c31bc0d7883193e170674039486ed69143..91b6bff85d54725ddfb66cf42388e023
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 24b612efcbda0422b3395ada91f0c40d2d0f4b6e..65a63e3b8c1cfdcc2a8108c443daef5ac42f17dc 100644
+index 08c9dce9041cc8440a1eb71cedd285a1022aecb8..738389a5904663da1ef8320ebe4a93629011be24 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -24049,5 +24049,49 @@
-     ") unter ",
-     ["path"],
-     " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `gcode` auszuführen."
--  ]
-+  ],
+@@ -13021,5 +13021,28 @@
+   "76185a608b08fc36": "gcode konnte nicht installiert werden",
+   "f3c9d571827c4a3d": "gcode konnte nicht entfernt werden",
+   "12c34fefa04d0e49": ["Die CLI von G Code als `gcode` in jedem Terminal in WSL (", ["distro"], ") ausführen."],
+-  "74edc209cdee6d56": ["In WSL (", ["distro"], ") unter ", ["path"], " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `gcode` auszuführen."]
++  "74edc209cdee6d56": ["In WSL (", ["distro"], ") unter ", ["path"], " installiert, das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `gcode` auszuführen."],
 +  "f59693ffa2e05532": "Der Ordner konnte nicht erstellt werden. Versuche es erneut.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Neuer Ordner",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "Dateipfad",
 +  "5b3b63d0c9d04238": "Über diese Verbindung können keine Ordner erstellt werden.",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1488,22 +1481,8 @@ index 24b612efcbda0422b3395ada91f0c40d2d0f4b6e..65a63e3b8c1cfdcc2a8108c443daef5a
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "Wird ausgeführt…",
@@ -1513,26 +1492,19 @@ index 24b612efcbda0422b3395ada91f0c40d2d0f4b6e..65a63e3b8c1cfdcc2a8108c443daef5a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index b5c45e56fe78efdbb9ff316815763df6327df544..29b17dfa84958481184c7bef79ced79067942425 100644
+index e05eaae1892bbc22e07d623edb4a71f1993d15f8..85cfbadc9f8ea2bd09907e31fc7d6fd57c4779ad 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -23669,5 +23669,49 @@
-     ") at ",
-     ["path"],
-     ", which is not on your PATH yet. Add its folder to your PATH to run `gcode`."
--  ]
-+  ],
+@@ -12238,5 +12238,28 @@
+   "76185a608b08fc36": "Could not install gcode",
+   "f3c9d571827c4a3d": "Could not remove gcode",
+   "12c34fefa04d0e49": ["Run G Code's CLI as `gcode` from any terminal in WSL (", ["distro"], ")."],
+-  "74edc209cdee6d56": ["Installed in WSL (", ["distro"], ") at ", ["path"], ", which is not on your PATH yet. Add its folder to your PATH to run `gcode`."]
++  "74edc209cdee6d56": ["Installed in WSL (", ["distro"], ") at ", ["path"], ", which is not on your PATH yet. Add its folder to your PATH to run `gcode`."],
 +  "f59693ffa2e05532": "Could not create folder. Try again.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "New folder",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "File path",
 +  "5b3b63d0c9d04238": "Folder creation is unavailable on this connection.",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1543,22 +1515,8 @@ index b5c45e56fe78efdbb9ff316815763df6327df544..29b17dfa84958481184c7bef79ced790
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "Working…",
@@ -1568,26 +1526,19 @@ index b5c45e56fe78efdbb9ff316815763df6327df544..29b17dfa84958481184c7bef79ced790
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 50e01d8e4a0fda91a594900352df427f122298bf..6d300d733c0154161713f74c39d6c2179f7d8cad 100644
+index 3700eaa092ab1fc685816dfe681a5e9b5517a105..18c70c553beb43ec5665cff841572efedbf5626c 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -23978,5 +23978,49 @@
-     ") en ",
-     ["path"],
-     ", que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `gcode`."
--  ]
-+  ],
+@@ -12772,5 +12772,28 @@
+   "76185a608b08fc36": "No se pudo instalar gcode",
+   "f3c9d571827c4a3d": "No se pudo quitar gcode",
+   "12c34fefa04d0e49": ["Ejecuta la CLI de G Code como `gcode` desde cualquier terminal en WSL (", ["distro"], ")."],
+-  "74edc209cdee6d56": ["Instalado en WSL (", ["distro"], ") en ", ["path"], ", que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `gcode`."]
++  "74edc209cdee6d56": ["Instalado en WSL (", ["distro"], ") en ", ["path"], ", que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `gcode`."],
 +  "f59693ffa2e05532": "No se pudo crear la carpeta. Inténtalo de nuevo.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Nueva carpeta",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "Ruta del archivo",
 +  "5b3b63d0c9d04238": "Esta conexión no permite crear carpetas.",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1598,22 +1549,8 @@ index 50e01d8e4a0fda91a594900352df427f122298bf..6d300d733c0154161713f74c39d6c217
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "Trabajando…",
@@ -1623,26 +1560,19 @@ index 50e01d8e4a0fda91a594900352df427f122298bf..6d300d733c0154161713f74c39d6c217
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index e476e5bf13b358dfbee6f6caf4389fb7038e15f1..1157820980b23c59ed015af0de2a9c355928ad0b 100644
+index cfd7c285cb00961a51200d44f15231ab083848cc..680732f74881820d7d6259430ec9d757254d0a3c 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -24086,5 +24086,49 @@
-     ") dans ",
-     ["path"],
-     ", qui n’est pas encore dans votre PATH. Ajoutez son dossier à votre PATH pour exécuter `gcode`."
--  ]
-+  ],
+@@ -12841,5 +12841,28 @@
+   "76185a608b08fc36": "Impossible d’installer gcode",
+   "f3c9d571827c4a3d": "Impossible de supprimer gcode",
+   "12c34fefa04d0e49": ["Exécutez la CLI de G Code sous le nom `gcode` depuis n’importe quel terminal dans WSL (", ["distro"], ")."],
+-  "74edc209cdee6d56": ["Installé dans WSL (", ["distro"], ") dans ", ["path"], ", qui n’est pas encore dans votre PATH. Ajoutez son dossier à votre PATH pour exécuter `gcode`."]
++  "74edc209cdee6d56": ["Installé dans WSL (", ["distro"], ") dans ", ["path"], ", qui n’est pas encore dans votre PATH. Ajoutez son dossier à votre PATH pour exécuter `gcode`."],
 +  "f59693ffa2e05532": "Impossible de créer le dossier. Réessayez.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Nouveau dossier",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "Chemin du fichier",
 +  "5b3b63d0c9d04238": "Cette connexion ne permet pas de créer des dossiers.",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1653,22 +1583,8 @@ index e476e5bf13b358dfbee6f6caf4389fb7038e15f1..1157820980b23c59ed015af0de2a9c35
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "En cours…",
@@ -1678,26 +1594,19 @@ index e476e5bf13b358dfbee6f6caf4389fb7038e15f1..1157820980b23c59ed015af0de2a9c35
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 031393eb7009bbe09d1fcdec5c6d1e2f466151e5..0b737495e0fcb96f715f909fe39caa8551ea263e 100644
+index 02b576cac8de66b7b544b71fb15c112c2d8ebf51..82722fc0f6f52e3c3aa9872d3483c7971fe398cb 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -22903,5 +22903,49 @@
-     ") の ",
-     ["path"],
-     " にインストールしましたが、まだ PATH に含まれていません。`gcode` を実行するには、そのフォルダーを PATH に追加してください。"
--  ]
-+  ],
+@@ -12863,5 +12863,28 @@
+   "76185a608b08fc36": "gcode をインストールできませんでした",
+   "f3c9d571827c4a3d": "gcode を削除できませんでした",
+   "12c34fefa04d0e49": ["WSL (", ["distro"], ") のどのターミナルからでも、G Code の CLI を `gcode` として実行できるようにします。"],
+-  "74edc209cdee6d56": ["WSL (", ["distro"], ") の ", ["path"], " にインストールしましたが、まだ PATH に含まれていません。`gcode` を実行するには、そのフォルダーを PATH に追加してください。"]
++  "74edc209cdee6d56": ["WSL (", ["distro"], ") の ", ["path"], " にインストールしましたが、まだ PATH に含まれていません。`gcode` を実行するには、そのフォルダーを PATH に追加してください。"],
 +  "f59693ffa2e05532": "フォルダーを作成できませんでした。もう一度お試しください。",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "新しいフォルダー",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "ファイルパス",
 +  "5b3b63d0c9d04238": "この接続ではフォルダーを作成できません。",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1708,22 +1617,8 @@ index 031393eb7009bbe09d1fcdec5c6d1e2f466151e5..0b737495e0fcb96f715f909fe39caa85
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "処理中…",
@@ -1733,26 +1628,19 @@ index 031393eb7009bbe09d1fcdec5c6d1e2f466151e5..0b737495e0fcb96f715f909fe39caa85
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 798be48a5b4ccbf82f0d0f04575082b0115f946f..85c17cfd88b263b7398174cbf6c8da8a3cceb969 100644
+index 48a482daf34006f42e1ea39084f559a7543d0161..2c8d681a36d8384fc5fde97e80c55786bde53543 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -22723,5 +22723,49 @@
-     ")의 ",
-     ["path"],
-     "에 설치되었지만 아직 PATH에 없습니다. `gcode`를 실행하려면 해당 폴더를 PATH에 추가하세요."
--  ]
-+  ],
+@@ -12012,5 +12012,28 @@
+   "76185a608b08fc36": "gcode를 설치할 수 없습니다",
+   "f3c9d571827c4a3d": "gcode를 제거할 수 없습니다",
+   "12c34fefa04d0e49": ["WSL (", ["distro"], ")의 어느 터미널에서나 G Code의 CLI를 `gcode`로 실행합니다."],
+-  "74edc209cdee6d56": ["WSL (", ["distro"], ")의 ", ["path"], "에 설치되었지만 아직 PATH에 없습니다. `gcode`를 실행하려면 해당 폴더를 PATH에 추가하세요."]
++  "74edc209cdee6d56": ["WSL (", ["distro"], ")의 ", ["path"], "에 설치되었지만 아직 PATH에 없습니다. `gcode`를 실행하려면 해당 폴더를 PATH에 추가하세요."],
 +  "f59693ffa2e05532": "폴더를 만들 수 없습니다. 다시 시도하세요.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "새 폴더",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "파일 경로",
 +  "5b3b63d0c9d04238": "이 연결에서는 폴더를 만들 수 없습니다.",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1763,22 +1651,8 @@ index 798be48a5b4ccbf82f0d0f04575082b0115f946f..85c17cfd88b263b7398174cbf6c8da8a
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "작업 중…",
@@ -1788,26 +1662,19 @@ index 798be48a5b4ccbf82f0d0f04575082b0115f946f..85c17cfd88b263b7398174cbf6c8da8a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 12ebb07bc877a39d876c8e96ecf418aa1e8d3660..a1c2dbc507ada1ada121e6195cbec44ee4889e02 100644
+index d718a6b7325ca0f0eda8c0301632c37810cb3eeb..a1bfc14afaa5110e58bdbb6de68a2b777ed3bb9c 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -25690,5 +25690,49 @@
-     ") w ",
-     ["path"],
-     ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `gcode`."
--  ]
-+  ],
+@@ -13555,5 +13555,28 @@
+   "76185a608b08fc36": "Nie udało się zainstalować gcode",
+   "f3c9d571827c4a3d": "Nie udało się usunąć gcode",
+   "12c34fefa04d0e49": ["Uruchamiaj CLI G Code jako `gcode` z dowolnego terminala w WSL (", ["distro"], ")."],
+-  "74edc209cdee6d56": ["Zainstalowano w WSL (", ["distro"], ") w ", ["path"], ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `gcode`."]
++  "74edc209cdee6d56": ["Zainstalowano w WSL (", ["distro"], ") w ", ["path"], ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `gcode`."],
 +  "f59693ffa2e05532": "Nie udało się utworzyć folderu. Spróbuj ponownie.",
 +  "19c50f5a7f009a73": "Nie udało się utworzyć pliku. Spróbuj ponownie.",
 +  "052cfecdebf6081d": "Nowy folder",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "Ścieżka pliku",
 +  "5b3b63d0c9d04238": "Tworzenie folderów jest niedostępne w tym połączeniu.",
 +  "6a1f875982918d7e": "Tworzenie plików jest niedostępne w tym połączeniu.",
@@ -1818,22 +1685,8 @@ index 12ebb07bc877a39d876c8e96ecf418aa1e8d3660..a1c2dbc507ada1ada121e6195cbec44e
 +  "913a0b57e29fe674": "Zmień nazwę pliku",
 +  "84fcf963ae9e83d0": "Usuń folder",
 +  "2ff6d67ed28de5d8": "Usuń plik",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Zapisz lub odrzuć zmiany w otwartym pliku przed zmianą pliku lub jego folderu.",
 +  "6273f05b0284c6ae": "Ta operacja jest niedostępna w tym połączeniu.",
 +  "4ded69266072369e": "Przetwarzanie…",
@@ -1843,26 +1696,19 @@ index 12ebb07bc877a39d876c8e96ecf418aa1e8d3660..a1c2dbc507ada1ada121e6195cbec44e
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index dce6692d75f22855f673c62e33d9671bcca28921..9f6adb86caaf480e20ad64b833966688cfea58e3 100644
+index 27d7c951a30c7d53334a63df7765116b2b1f13cc..70075eece243cad67a17b0b70a49c1a1af9d8e1d 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -23987,5 +23987,49 @@
-     ") em ",
-     ["path"],
-     ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `gcode`."
--  ]
-+  ],
+@@ -12732,5 +12732,28 @@
+   "76185a608b08fc36": "Não foi possível instalar o gcode",
+   "f3c9d571827c4a3d": "Não foi possível remover o gcode",
+   "12c34fefa04d0e49": ["Execute o CLI do G Code como `gcode` em qualquer terminal no WSL (", ["distro"], ")."],
+-  "74edc209cdee6d56": ["Instalado no WSL (", ["distro"], ") em ", ["path"], ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `gcode`."]
++  "74edc209cdee6d56": ["Instalado no WSL (", ["distro"], ") em ", ["path"], ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `gcode`."],
 +  "f59693ffa2e05532": "Não foi possível criar a pasta. Tente novamente.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Nova pasta",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "Caminho do arquivo",
 +  "5b3b63d0c9d04238": "Esta conexão não permite criar pastas.",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1873,22 +1719,8 @@ index dce6692d75f22855f673c62e33d9671bcca28921..9f6adb86caaf480e20ad64b833966688
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "Trabalhando…",
@@ -1898,26 +1730,19 @@ index dce6692d75f22855f673c62e33d9671bcca28921..9f6adb86caaf480e20ad64b833966688
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index f4a9758c070cb0d2b37c3239a99e8494e84aeed5..355566822fb18237db2d0e2b57263e771de71a85 100644
+index 1f962c3f978170b0ee213caf547e5046ee394c7a..3c34d3f4ce8a57f2bfd551758e7b1425cdb55a79 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -25538,5 +25538,49 @@
-     ") в ",
-     ["path"],
-     ", но этот путь ещё не в PATH. Добавьте его папку в PATH, чтобы запускать `gcode`."
--  ]
-+  ],
+@@ -13509,5 +13509,28 @@
+   "76185a608b08fc36": "Не удалось установить gcode",
+   "f3c9d571827c4a3d": "Не удалось удалить gcode",
+   "12c34fefa04d0e49": ["Запускайте CLI G Code как `gcode` из любого терминала в WSL (", ["distro"], ")."],
+-  "74edc209cdee6d56": ["Установлено в WSL (", ["distro"], ") в ", ["path"], ", но этот путь ещё не в PATH. Добавьте его папку в PATH, чтобы запускать `gcode`."]
++  "74edc209cdee6d56": ["Установлено в WSL (", ["distro"], ") в ", ["path"], ", но этот путь ещё не в PATH. Добавьте его папку в PATH, чтобы запускать `gcode`."],
 +  "f59693ffa2e05532": "Не удалось создать папку. Попробуйте ещё раз.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Новая папка",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "Путь к файлу",
 +  "5b3b63d0c9d04238": "Это подключение не позволяет создавать папки.",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1928,22 +1753,8 @@ index f4a9758c070cb0d2b37c3239a99e8494e84aeed5..355566822fb18237db2d0e2b57263e77
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "Выполняется…",
@@ -1953,26 +1764,19 @@ index f4a9758c070cb0d2b37c3239a99e8494e84aeed5..355566822fb18237db2d0e2b57263e77
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index de7b7bd6f1d64215756a6f6951b020154a2f9e9c..ea478c4597e29fe7a4b3a0f3a16ecfc74d3b7827 100644
+index 54bfe668afde5019bd7290361a22c22f14e83f43..94b2dc0ba6ef78a18a1fc723ac328ae7d5e91d81 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -23815,5 +23815,49 @@
-     ") i ",
-     ["path"],
-     ", som inte finns i din PATH än. Lägg till mappen i din PATH för att köra `gcode`."
--  ]
-+  ],
+@@ -12512,5 +12512,28 @@
+   "76185a608b08fc36": "Kunde inte installera gcode",
+   "f3c9d571827c4a3d": "Kunde inte ta bort gcode",
+   "12c34fefa04d0e49": ["Kör G Codes CLI som `gcode` från valfri terminal i WSL (", ["distro"], ")."],
+-  "74edc209cdee6d56": ["Installerad i WSL (", ["distro"], ") i ", ["path"], ", som inte finns i din PATH än. Lägg till mappen i din PATH för att köra `gcode`."]
++  "74edc209cdee6d56": ["Installerad i WSL (", ["distro"], ") i ", ["path"], ", som inte finns i din PATH än. Lägg till mappen i din PATH för att köra `gcode`."],
 +  "f59693ffa2e05532": "Det gick inte att skapa mappen. Försök igen.",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "Ny mapp",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "Filsökväg",
 +  "5b3b63d0c9d04238": "Det går inte att skapa mappar via den här anslutningen.",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -1983,22 +1787,8 @@ index de7b7bd6f1d64215756a6f6951b020154a2f9e9c..ea478c4597e29fe7a4b3a0f3a16ecfc7
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "Arbetar…",
@@ -2008,26 +1798,19 @@ index de7b7bd6f1d64215756a6f6951b020154a2f9e9c..ea478c4597e29fe7a4b3a0f3a16ecfc7
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index e611c96477e8bd512ccd440df3ff269f865dfd73..d93c09ee96ec5a929eb4ceccae1d1c3c738c36f1 100644
+index 4d8b05d2ebe8e794acb823192ce593415490f12c..c2d0fe3261d44a1d8004cb251f45ac16dab0d35e 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -22319,5 +22319,49 @@
-     ") 的 ",
-     ["path"],
-     "，但它尚未在你的 PATH 中。请将其所在文件夹添加到 PATH 以运行 `gcode`。"
--  ]
-+  ],
+@@ -11799,5 +11799,28 @@
+   "76185a608b08fc36": "无法安装 gcode",
+   "f3c9d571827c4a3d": "无法移除 gcode",
+   "12c34fefa04d0e49": ["在 WSL (", ["distro"], ") 的任意终端通过 `gcode` 运行 G Code 的 CLI。"],
+-  "74edc209cdee6d56": ["已安装在 WSL (", ["distro"], ") 的 ", ["path"], "，但它尚未在你的 PATH 中。请将其所在文件夹添加到 PATH 以运行 `gcode`。"]
++  "74edc209cdee6d56": ["已安装在 WSL (", ["distro"], ") 的 ", ["path"], "，但它尚未在你的 PATH 中。请将其所在文件夹添加到 PATH 以运行 `gcode`。"],
 +  "f59693ffa2e05532": "无法创建文件夹。请重试。",
 +  "19c50f5a7f009a73": "Could not create file. Try again.",
 +  "052cfecdebf6081d": "新建文件夹",
-+  "51b61c594cfe6128": [
-+    "Enter a path relative to ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    ". Missing folders will be created."
-+  ],
++  "51b61c594cfe6128": ["Enter a path relative to ", { "i": 1, "v": "v" }, ". Missing folders will be created."],
 +  "23158ae6eacf4736": "文件路径",
 +  "5b3b63d0c9d04238": "此连接不支持创建文件夹。",
 +  "6a1f875982918d7e": "File creation is unavailable on this connection.",
@@ -2038,22 +1821,8 @@ index e611c96477e8bd512ccd440df3ff269f865dfd73..d93c09ee96ec5a929eb4ceccae1d1c3c
 +  "913a0b57e29fe674": "Rename file",
 +  "84fcf963ae9e83d0": "Delete folder",
 +  "2ff6d67ed28de5d8": "Delete file",
-+  "5a0b6e181c9747c6": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "” and all its contents? This cannot be undone."
-+  ],
-+  "29f22d58d4556bc2": [
-+    "Permanently delete “",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    },
-+    "”? This cannot be undone."
-+  ],
++  "5a0b6e181c9747c6": ["Permanently delete “", { "i": 1, "v": "v" }, "” and all its contents? This cannot be undone."],
++  "29f22d58d4556bc2": ["Permanently delete “", { "i": 1, "v": "v" }, "”? This cannot be undone."],
 +  "ed37ec213f383c3e": "Save or discard the open file’s edits before changing it or its folder.",
 +  "6273f05b0284c6ae": "This operation is unavailable on this connection.",
 +  "4ded69266072369e": "处理中…",
@@ -2063,10 +1832,10 @@ index e611c96477e8bd512ccd440df3ff269f865dfd73..d93c09ee96ec5a929eb4ceccae1d1c3c
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index 3cefd424b173fae4b4116fa563276a0d503eca99..9bdd71bf46afdb2ec21d997bf0e96f4f3e25aa9c 100644
+index 4d9b081e84c32a84dba33accccf13a0235b580b0..b552cfa7c3a12f9689fa4679759e2c69c3610d09 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
-@@ -211,6 +211,19 @@ Select an image or video attachment or link to preview it.
+@@ -212,6 +212,19 @@ Select an image or video attachment or link to preview it.
  
  File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
  
@@ -2391,7 +2160,7 @@ index 1ecd75d6a0003527f82f5a5b1f79c1d8ecafed5c..eaffd318f94f57e36e6dd4f0ae969be8
          { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
          { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },
 diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
-index a7758eed8e944b7dd2bca7418dfca4c0cc9ecb5f..949ae98ea9b520eb13a1b73d4219e13d3291ce6b 100644
+index e04f164e003bbe4ff461594e0f88b72e1cdc2375..70799759cbb57dbfd8d91e4f4fb21591dbffea5b 100644
 --- a/packages/contracts/src/clientRpcPermissions.ts
 +++ b/packages/contracts/src/clientRpcPermissions.ts
 @@ -3,6 +3,7 @@ import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./gi
@@ -2477,7 +2246,7 @@ index 1582adeeec2d6e9bd65f918ea826e4ae698eb75e..8fbf823b5e2e276eb090f02b552d3e0c
    projectId: ProjectId,
  });
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index 4d540be841db9765abd443b01d013742dda990c7..6d7bc199668814b93833d4954eb67b3150caff15 100644
+index 342759fea8effb5ab9debe4de8d48de85d049311..29ac5b0a967622008330caeee1b96991b70acf09 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
 @@ -342,6 +342,12 @@ import {
@@ -2493,7 +2262,7 @@ index 4d540be841db9765abd443b01d013742dda990c7..6d7bc199668814b93833d4954eb67b31
    ProjectWriteFileInput,
    ProjectWriteFileResult,
  } from "./project.ts";
-@@ -545,6 +551,10 @@ export const WS_METHODS = {
+@@ -549,6 +555,10 @@ export const WS_METHODS = {
    projectsSearchContents: "projects.searchContents",
    projectsSearchEntries: "projects.searchEntries",
    projectsWriteFile: "projects.writeFile",
@@ -2504,7 +2273,7 @@ index 4d540be841db9765abd443b01d013742dda990c7..6d7bc199668814b93833d4954eb67b31
    projectsMutate: "projects.mutate",
    projectsEnsureScratch: "projects.ensureScratch",
    projectsCreateNew: "projects.createNew",
-@@ -1849,6 +1859,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
+@@ -1868,6 +1878,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
    error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
  });
  
@@ -2534,7 +2303,7 @@ index 4d540be841db9765abd443b01d013742dda990c7..6d7bc199668814b93833d4954eb67b31
  const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
    payload: ProjectMutation,
    success: Project,
-@@ -2953,6 +2986,10 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2974,6 +3007,10 @@ export const WsRpcGroup = RpcGroup.make(
    WsProjectsCreateFromThreadRpc,
    WsThreadsMoveWorkspaceRpc,
    WsProjectsWriteFileRpc,
@@ -2546,10 +2315,10 @@ index 4d540be841db9765abd443b01d013742dda990c7..6d7bc199668814b93833d4954eb67b31
    WsShellOpenInEditorRpc,
    WsFilesystemBrowseRpc,
 diff --git a/packages/contracts/src/server.ts b/packages/contracts/src/server.ts
-index c9a93e952c0f252e70308a6bdf32a6297074d544..49a5492a5c01195c3b0bb240f6442a2d5e734f3e 100644
+index 7dff9273b6108861fccac221cfcdb34cb36830cb..4b95f206e2b20b6bc651e9b897705408c1ba73ee 100644
 --- a/packages/contracts/src/server.ts
 +++ b/packages/contracts/src/server.ts
-@@ -1148,6 +1148,9 @@ export const ServerConfig = Schema.Struct({
+@@ -1235,6 +1235,9 @@ export const ServerConfig = Schema.Struct({
     * `getOlderSettledThreads` serves them. Only servers that also advertise `shellThreadFamilies`.
     */
    shellOlderSettled: Schema.optionalKey(Schema.Boolean),
