@@ -425,7 +425,6 @@
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
-  "54088d2b7b56b87b": [["free"], " kvar där T3 Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."],
   "a2ef71d438eccb33": "Vissa uppgifter väntar på en ledig processor.",
   "17fa2f20e4ca5c3f": "Vissa uppgifter väntar på att läsning eller skrivning till disken ska bli klar.",
   "8331636ba4228be0": [["agent"], " (delad)"],
@@ -1961,7 +1960,7 @@
   "24c9086f53cbbcf3": "Ärendehanterare",
   "7fb67bd2033ffe8f": "Schemalagd uppgift",
   "91f39260b17d267c": "Licensmeddelande",
-  "49cdf81a7cacba8c": "Juridiskt",
+  "49cdf81a7cacba8c": "Legal",
   "7ab6ee084822c3f4": ["Konfigurera ", ["product"]],
   "4167f1bf8f061fad": "Inställningarna kunde inte sparas.",
   "3de25d9875977472": "Leverantörer av versionshantering",
@@ -7343,5 +7342,9 @@
   "55253b2649fa3c7a": "Den här enhetens T3 Connect-inloggning lästes inte in",
   "c2ab471c74abf17c": "Läs in igen eller starta om T3 Code på den här enheten.",
   "9e2a4250338e7b0b": "Om den fortfarande inte läses in loggar du in på T3 Connect igen under Inställningar.",
-  "69b9a667f6add019": ["Referens i ", ["source"]]
+  "69b9a667f6add019": ["Referens i ", ["source"]],
+  "54f10de18c86ea21": [["free"], " kvar där G Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."],
+  "41f947ea98940909": "G Code, Threads",
+  "cffe61a7519efb22": ["Baserad på T3 Code ", ["version"]],
+  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
 }

@@ -425,7 +425,6 @@
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
-  "54088d2b7b56b87b": ["Restam ", ["free"], " onde o T3 Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."],
   "a2ef71d438eccb33": "Algumas tarefas aguardam uma CPU livre.",
   "17fa2f20e4ca5c3f": "Algumas tarefas aguardam a conclusão de leituras ou gravações em disco.",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
@@ -1961,7 +1960,7 @@
   "24c9086f53cbbcf3": "Rastreador de issues",
   "7fb67bd2033ffe8f": "Tarefa agendada",
   "91f39260b17d267c": "Aviso de licença",
-  "49cdf81a7cacba8c": "Jurídico",
+  "49cdf81a7cacba8c": "Legal",
   "7ab6ee084822c3f4": ["Configurar ", ["product"]],
   "4167f1bf8f061fad": "Não foi possível salvar as configurações.",
   "3de25d9875977472": "Provedores de controle de versão",
@@ -7547,5 +7546,9 @@
   "55253b2649fa3c7a": "O login do T3 Connect deste dispositivo não carregou",
   "c2ab471c74abf17c": "Recarregue ou reinicie o T3 Code neste dispositivo.",
   "9e2a4250338e7b0b": "Se ainda não carregar, entre no T3 Connect novamente em Configurações.",
-  "69b9a667f6add019": ["Referência em ", ["source"]]
+  "69b9a667f6add019": ["Referência em ", ["source"]],
+  "54f10de18c86ea21": ["Restam ", ["free"], " onde o G Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."],
+  "41f947ea98940909": "G Code, Threads",
+  "cffe61a7519efb22": ["Baseado no T3 Code ", ["version"]],
+  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
 }

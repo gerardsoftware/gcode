@@ -425,7 +425,6 @@
   "20de429f218cecde": [["name"], " est surchargé"],
   "cc68f10e6c5a1150": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
   "86bfd4007360f1b2": "Les agents échouent une fois le disque plein. Supprimez les worktrees dont vous n’avez plus besoin.",
-  "54088d2b7b56b87b": ["Il reste ", ["free"], " là où T3 Code conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."],
   "a2ef71d438eccb33": "Certaines tâches attendent qu’un processeur se libère.",
   "17fa2f20e4ca5c3f": "Certaines tâches attendent la fin des lectures ou écritures sur le disque.",
   "8331636ba4228be0": [["agent"], " (partagé)"],
@@ -1961,7 +1960,7 @@
   "24c9086f53cbbcf3": "Gestionnaire de tickets",
   "7fb67bd2033ffe8f": "Tâche planifiée",
   "91f39260b17d267c": "Mention de licence",
-  "49cdf81a7cacba8c": "Mentions légales",
+  "49cdf81a7cacba8c": "Legal",
   "7ab6ee084822c3f4": ["Configurer ", ["product"]],
   "4167f1bf8f061fad": "Les paramètres n’ont pas pu être enregistrés.",
   "3de25d9875977472": "Fournisseurs de gestion de versions",
@@ -7603,5 +7602,9 @@
   "55253b2649fa3c7a": "La connexion T3 Connect de cet appareil ne s’est pas chargée",
   "c2ab471c74abf17c": "Rechargez ou redémarrez T3 Code sur cet appareil.",
   "9e2a4250338e7b0b": "Si elle ne se charge toujours pas, reconnectez-vous à T3 Connect dans les Paramètres.",
-  "69b9a667f6add019": ["Référence dans ", ["source"]]
+  "69b9a667f6add019": ["Référence dans ", ["source"]],
+  "54f10de18c86ea21": ["Il reste ", ["free"], " là où G Code conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."],
+  "41f947ea98940909": "G Code, Threads",
+  "cffe61a7519efb22": ["Basé sur T3 Code ", ["version"]],
+  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
 }

@@ -425,7 +425,6 @@
   "20de429f218cecde": [["name"], " is overloaded"],
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
-  "54088d2b7b56b87b": [["free"], " left where T3 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."],
   "a2ef71d438eccb33": "Some tasks are waiting for a free CPU.",
   "17fa2f20e4ca5c3f": "Some tasks are waiting for disk reads or writes.",
   "8331636ba4228be0": [["agent"], " (shared)"],
@@ -7091,5 +7090,9 @@
   "55253b2649fa3c7a": "This device's T3 Connect sign-in did not load",
   "c2ab471c74abf17c": "Reload or restart T3 Code on this device.",
   "9e2a4250338e7b0b": "If it still does not load, sign in to T3 Connect again in Settings.",
-  "69b9a667f6add019": ["Reference in ", ["source"]]
+  "69b9a667f6add019": ["Reference in ", ["source"]],
+  "54f10de18c86ea21": [["free"], " left where G Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."],
+  "41f947ea98940909": "G Code, Threads",
+  "cffe61a7519efb22": ["Based on T3 Code ", ["version"]],
+  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
 }
