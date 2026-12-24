@@ -2,8 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
+import { sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useGT, useMessages } from "gt-react";
 import { MessagesSquareIcon } from "lucide-react";
 import {
@@ -16,15 +17,17 @@ import { unknownThreadLinkLabel } from "@t3tools/shared/threadLinksCopy";
 import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
 
 import { configuredHostedAppUrl } from "../../hostedPairing";
-import { useThreadRefs } from "../../state/entities";
+import { readThreadShell, useThreadRefs } from "../../state/entities";
 import { readPreparedConnection } from "../../state/session";
 import { useEnvironmentConnected, useEnvironmentSaved } from "../../state/environments";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { openLinkedThreadRead } from "../../lib/sideChatPane";
+import { openLinkedThreadRead, openSideThread } from "../../lib/sideChatPane";
 import { useLinkedEnvironmentLabel } from "../../state/peerLinks";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { UnresolvedChip } from "../contextChipParts";
 import { ThreadContextChip } from "../ThreadContextChip";
@@ -62,6 +65,10 @@ export function MarkdownThreadLink(props: {
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
+  const router = useRouter();
+  const loadFamily = useAtomQueryRunner(orchestrationEnvironment.threadFamily, {
+    reportFailure: false,
+  });
   const trigger = useSideThreadTrigger();
   const panelRef = props.threadRef ?? null;
   const candidates = threadLinkCandidates(props.link, props.environmentId);
@@ -156,10 +163,54 @@ export function MarkdownThreadLink(props: {
   }
   const ref = resolved?.ref ?? writtenRef;
   const title = resolved?.metadata.title.trim() || props.label || gt`Thread`;
+  const openFromThread = () => {
+    if (
+      panelRef === null ||
+      ref.environmentId !== panelRef.environmentId ||
+      ref.threadId === panelRef.threadId
+    )
+      return false;
+
+    const navigateTo = (target: ScopedThreadRef) => {
+      void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(target) });
+    };
+    const openTab = () =>
+      openSideThread({
+        threadRef: ref,
+        panelRef,
+        intent: "primary",
+        navigate: navigateTo,
+      });
+    if (written !== null) {
+      if (sideThreadKindOf(readThreadShell(ref)) === null) {
+        return false;
+      }
+      openTab();
+      return true;
+    }
+
+    // Settled children can be omitted from the shell. Read their lineage before routing.
+    const location = router.latestLocation;
+    void loadFamily({
+      environmentId: ref.environmentId,
+      input: { threadId: ref.threadId },
+    }).then((result) => {
+      if (router.latestLocation !== location) return;
+      const shell =
+        result._tag === "Success"
+          ? result.value.threads.find((thread) => thread.id === ref.threadId)
+          : undefined;
+      if (sideThreadKindOf(shell) !== null) openTab();
+      else navigateTo(ref);
+    });
+    return true;
+  };
+
   return (
     <ThreadContextChip
       record={{ ...ref, title }}
       projectId={resolved?.metadata.projectId ?? null}
+      onOpen={openFromThread}
       copyMarkdown={formatHostedThreadLink(ref, title, configuredHostedAppUrl())}
     />
   );

@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -86,3 +86,49 @@ it.each(["blur", "Enter"] as const)(
     expect(persisted.title).toBe("My edited title");
   },
 );
+
+it("keeps thread navigation and actions reachable from the pinned title", async () => {
+  const environmentId = EnvironmentId.make("environment");
+  const onSelect = vi.fn();
+  const onOpenOrigin = vi.fn();
+  const onNewThreadInProject = vi.fn();
+  openMenu.mockClear();
+
+  await using screen = await render(
+    <ChatHeader
+      activeThreadEnvironmentId={environmentId}
+      activeThreadId={ThreadId.make("child")}
+      activeThreadTitle="Review changes"
+      activeThreadLinkOrigin="Remote"
+      isServerThread
+      activeProject={{
+        environmentId,
+        id: ProjectId.make("project"),
+        title: "Harbor",
+        workspaceRoot: "/workspace/harbor",
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: "2026-04-01T00:00:00.000Z",
+        updatedAt: "2026-04-01T00:00:00.000Z",
+      }}
+      originTitle="Implement changes"
+      originDescription="Open parent thread: Implement changes"
+      onOpenOrigin={onOpenOrigin}
+      rightPanelOpen={false}
+      pinnedTab={{ active: true, onSelect }}
+      onNewThreadInProject={onNewThreadInProject}
+    />,
+  );
+
+  const title = screen.getByRole("heading", { name: "Review changes" }).getByRole("button");
+  await expect.element(title).toHaveAttribute("aria-current", "page");
+  await expect.element(screen.getByText("From Remote")).toBeVisible();
+  await title.click();
+  expect(onSelect).toHaveBeenCalledOnce();
+  await screen.getByRole("button", { name: "Open parent thread: Implement changes" }).click();
+  expect(onOpenOrigin).toHaveBeenCalledTimes(1);
+  await screen.getByRole("button", { name: "New thread in Harbor" }).click();
+  expect(onNewThreadInProject).toHaveBeenCalledOnce();
+  await screen.getByRole("button", { name: "Thread actions for Review changes" }).click();
+  expect(openMenu).toHaveBeenCalledOnce();
+});
