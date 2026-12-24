@@ -32,7 +32,7 @@ class DesktopCliCommandLoadError extends Schema.TaggedError<DesktopCliCommandLoa
   }
 
   get i18nMessage(): MarkedText {
-    return [msg("Failed to load the t3 command state.")];
+    return [msg("Failed to load the gcode command state.")];
   }
 }
 
