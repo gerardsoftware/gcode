@@ -7,6 +7,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useMessages, msg } from "gt-react";
 import type { DragEvent } from "react";
 
+import { useDesktopWslTarget } from "./connection/desktopWslTarget";
 import { hostEnvironmentIdAtom } from "./state/primaryEnvironment";
 import { useEnvironmentScope } from "./state/session";
 import { toastManager } from "./components/ui/toast";
@@ -16,13 +17,14 @@ export function useNativeFileDrag(
   resolvePath: () => string | Promise<string>,
 ) {
   const m = useMessages();
+  const wsl = useDesktopWslTarget(environmentId);
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const canOperate = useEnvironmentScope(environmentId ?? null, AuthOrchestrationOperateScope);
   const enabled =
     typeof window.desktopBridge?.startFileDrag === "function" &&
     (isMacPlatform(navigator.platform) || isWindowsPlatform(navigator.platform)) &&
     environmentId != null &&
-    environmentId === hostEnvironmentId &&
+    (environmentId === hostEnvironmentId || wsl !== null) &&
     canOperate;
   return {
     draggable: enabled || undefined,
@@ -36,7 +38,11 @@ export function useNativeFileDrag(
       void (async () => {
         const { path } = splitFilePathPosition(await resolvePath());
         if (released) return;
-        const started = await window.desktopBridge?.startFileDrag({ environmentId, path });
+        const started = await window.desktopBridge?.startFileDrag({
+          environmentId,
+          path,
+          ...(wsl ? { wsl } : {}),
+        });
         if (!started) throw new Error(m(msg("The file is unavailable on this computer.")));
       })().catch((error: unknown) => {
         if (released) return;

@@ -1,4 +1,5 @@
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isWindowsDrivePath, isWslSharePath } from "@t3tools/shared/path";
 import type {
   DesktopAppActivationFailure,
   DesktopAppActivationRequest,
@@ -21,7 +22,10 @@ export interface DesktopAppActivationTarget {
 }
 
 export interface DesktopAppActivationDependencies {
-  readonly getTarget: () => DesktopAppActivationTarget | null;
+  readonly getTarget: (environmentId?: EnvironmentId) => DesktopAppActivationTarget | null;
+  readonly resolveWslWorkspace: (
+    workspaceRoot: string,
+  ) => Promise<{ environmentId: EnvironmentId; linuxPath: string } | null>;
   readonly findProject: (
     environmentId: EnvironmentId,
     workspaceRoot: string,
@@ -58,7 +62,26 @@ export async function handleDesktopAppActivationRequest(
   request: DesktopAppActivationRequest,
   dependencies: DesktopAppActivationDependencies,
 ): Promise<DesktopAppActivationResponse> {
-  const target = dependencies.getTarget();
+  let target = dependencies.getTarget();
+  let workspaceRoot = request.workspaceRoot;
+  let requestPlatform = desktopPlatformToEnvironmentOs(request.platform);
+  if (
+    requestPlatform === "windows" &&
+    (isWslSharePath(workspaceRoot) ||
+      (target?.platform === "linux" && isWindowsDrivePath(workspaceRoot)))
+  ) {
+    const selected = await dependencies.resolveWslWorkspace(workspaceRoot);
+    if (!selected) {
+      return failure(
+        request.requestId,
+        "environment-unavailable",
+        "Start the matching WSL backend, then choose the folder again.",
+      );
+    }
+    target = dependencies.getTarget(selected.environmentId);
+    workspaceRoot = selected.linuxPath;
+    requestPlatform = "linux";
+  }
   if (target === null) {
     return failure(
       request.requestId,
@@ -67,7 +90,6 @@ export async function handleDesktopAppActivationRequest(
     );
   }
 
-  const requestPlatform = desktopPlatformToEnvironmentOs(request.platform);
   if (requestPlatform !== target.platform) {
     return failure(
       request.requestId,
@@ -76,10 +98,10 @@ export async function handleDesktopAppActivationRequest(
     );
   }
 
-  let projectId = dependencies.findProject(target.environmentId, request.workspaceRoot)?.id ?? null;
+  let projectId = dependencies.findProject(target.environmentId, workspaceRoot)?.id ?? null;
   if (projectId === null) {
     try {
-      projectId = await dependencies.createProject(target.environmentId, request.workspaceRoot);
+      projectId = await dependencies.createProject(target.environmentId, workspaceRoot);
       await dependencies.waitForProject({ environmentId: target.environmentId, projectId });
     } catch (error) {
       return failure(

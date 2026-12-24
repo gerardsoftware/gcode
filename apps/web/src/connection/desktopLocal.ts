@@ -58,6 +58,7 @@ export function createDesktopBootstrapsReader(
             entry.id !== previous.id ||
             entry.label !== previous.label ||
             entry.runningDistro !== previous.runningDistro ||
+            entry.wslRequiresTunnel !== previous.wslRequiresTunnel ||
             entry.httpBaseUrl !== previous.httpBaseUrl ||
             entry.wsBaseUrl !== previous.wsBaseUrl ||
             entry.bootstrapToken !== previous.bootstrapToken

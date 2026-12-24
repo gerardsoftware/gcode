@@ -12893,6 +12893,8 @@
   "bac62ec12d456c64": "Démarrer à chaque session",
   "18865b1ff5d8d40d": "Sinon, les agents le démarrent à la première utilisation d’un de ses outils. Activez cette option pour un serveur qui surveille des fichiers ou ouvre un port.",
   "90c955fe97fc870f": ["Sur cette machine, mettez G Code à jour manuellement vers la version ", ["version"], "."],
+  "de2c358d80b82274": "Copier le chemin Linux",
+  "b104b71705cc7fc0": "Copier le chemin Windows",
   "beb80f02dc0a80b9": ["G Code ne peut pas installer automatiquement le client relais sur ", ["platform"], "-", ["arch"], "."],
   "e597349188d11104": "Mettez à jour le serveur G Code de cet environnement pour utiliser les discussions annexes.",
   "4c2862432d934382": "Un agent examine un problème de G Code et vous aide à ouvrir un ticket",

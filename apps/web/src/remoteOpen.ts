@@ -4,11 +4,7 @@ import {
   type ConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import {
-  REMOTE_CAPABLE_EDITOR_IDS,
-  type EditorId,
-  type RemoteOpenTarget,
-} from "@t3tools/contracts/editor";
+import { type EditorId, type RemoteOpenTarget } from "@t3tools/contracts/editor";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
@@ -18,6 +14,7 @@ import { browserClientOs, type BrowserIdentity } from "~/connection/clientMetada
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isLoopbackHostname } from "~/environments/primary/target";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { desktopEditorsAtom } from "~/state/desktopEditors";
 import { environmentPresentations } from "~/state/presentation";
 import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 
@@ -169,18 +166,10 @@ export function remoteFallbackEditors(identity: BrowserIdentity): ReadonlyArray<
   return os === "iOS" || os === "Android" ? [] : REMOTE_FALLBACK_EDITORS;
 }
 
-// Probed once per page: installed editors rarely change, and the probe spawns processes.
-const remoteCapableEditorsAtom = Atom.make((get): ReadonlyArray<EditorId> => {
-  const probe = window.desktopBridge?.probeRemoteEditors;
-  probe?.().then(
-    (ids) => {
-      const remoteCapable = ids.filter((id) => REMOTE_CAPABLE_EDITOR_IDS.includes(id));
-      if (remoteCapable.length > 0) get.setSelf(remoteCapable);
-    },
-    () => undefined,
-  );
-  return remoteFallbackEditors(navigator);
-}).pipe(Atom.keepAlive, Atom.withLabel("remote-capable-editors"));
+const remoteCapableEditorsAtom = Atom.make((get) => {
+  const editors = get(desktopEditorsAtom);
+  return editors.length > 0 ? editors : remoteFallbackEditors(navigator);
+}).pipe(Atom.withLabel("remote-capable-editors"));
 
 export function useRemoteCapableEditors(): ReadonlyArray<EditorId> {
   return useAtomValue(remoteCapableEditorsAtom);

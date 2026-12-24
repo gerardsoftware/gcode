@@ -3,11 +3,15 @@ import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { DesktopPreviewBridge, DesktopPreviewOpenLinkEvent } from "@t3tools/contracts/ipc";
 import { FILL_PREVIEW_VIEWPORT } from "@t3tools/contracts/preview";
+import type { DesktopWslTarget } from "@t3tools/contracts/ipc";
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { type ComponentProps, useState } from "react";
-
-import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { isLoopbackHost } from "@t3tools/shared/preview";
+import * as Effect from "effect/Effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { desktopWslRequiresTunnelAtom, useDesktopWslTarget } from "~/connection/desktopWslTarget";
 
 import { isElectron } from "~/env";
 import { useClientSettingsHydrated } from "~/hooks/useSettings";
@@ -32,13 +36,17 @@ import { useBrowserDefaults } from "./browserDefaults";
 import { useBrowserPointerStore } from "./browserPointerStore";
 import { HostedBrowserWebview } from "./HostedBrowserWebview";
 import { openUrlInPreview } from "./openFileInPreview";
-import { rendersServerTabNatively } from "./previewRuntime";
+import {
+  desktopBrowserEnvironmentIdsAtom,
+  rendersServerTabNatively,
+  useDesktopLoadsLoopback,
+} from "./previewRuntime";
 import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 /** Every session this window renders as a hosted webview, in a fixed (non-display) order. */
 function hostedBrowserSessions(
   previewByThreadKey: Record<string, ThreadPreviewState>,
-  primaryEnvironmentId: EnvironmentId | null,
+  desktopEnvironments: ReadonlySet<EnvironmentId>,
 ) {
   const activeSessions = Object.entries(previewByThreadKey).flatMap(([threadKey, previewState]) => {
     const threadRef = parseScopedThreadKey(threadKey);
@@ -47,7 +55,7 @@ function hostedBrowserSessions(
           .filter(
             (snapshot) =>
               snapshot.runtime !== "server" ||
-              rendersServerTabNatively(threadRef.environmentId, primaryEnvironmentId, snapshot),
+              rendersServerTabNatively(threadRef.environmentId, desktopEnvironments, snapshot),
           )
           .map((snapshot) => ({
             threadRef,
@@ -100,7 +108,7 @@ function startAnnotationThemeSync(preview: DesktopPreviewBridge): () => void {
 function openLinkInPreview({ tabId, url, background }: DesktopPreviewOpenLinkEvent): void {
   const source = hostedBrowserSessions(
     readActivePreviewSessions(),
-    appAtomRegistry.get(primaryEnvironmentIdAtom),
+    appAtomRegistry.get(desktopBrowserEnvironmentIdsAtom),
   ).find((session) => session.runtimeTabId === tabId);
   if (!source) return;
   const panel = selectThreadRightPanelState(
@@ -141,9 +149,9 @@ export function startElectronBrowserHost(): () => void {
 
 export function ElectronBrowserHost() {
   const previewByThreadKey = useActivePreviewSessions();
-  const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
-  useDesktopHostedPreviewSessions(primaryEnvironmentId);
-  const sessions = hostedBrowserSessions(previewByThreadKey, primaryEnvironmentId);
+  const desktopEnvironments = useAtomValue(desktopBrowserEnvironmentIdsAtom);
+  useDesktopHostedPreviewSessions();
+  const sessions = hostedBrowserSessions(previewByThreadKey, desktopEnvironments);
 
   if (!isElectron) return null;
   return (
@@ -183,7 +191,45 @@ function AuthorizedBrowserWebview(props: ComponentProps<typeof HostedBrowserWebv
     AuthPreviewOperateScope,
   );
   const profileId = useTabProfileId(props.profileId);
-  return canOperatePreview ? <HostedBrowserWebview {...props} profileId={profileId} /> : null;
+  const wsl = useDesktopWslTarget(props.threadRef.environmentId);
+  if (!canOperatePreview) return null;
+  if (props.serverDriven && wsl) {
+    return (
+      <WslBrowserWebview key={JSON.stringify(wsl)} {...props} profileId={profileId} wsl={wsl} />
+    );
+  }
+  return <HostedBrowserWebview {...props} profileId={profileId} />;
+}
+
+// Decide once, before a guest can load the initial URL. A later navigation must not move a live page.
+function WslBrowserWebview(
+  props: ComponentProps<typeof HostedBrowserWebview> & { wsl: DesktopWslTarget },
+) {
+  const { threadRef, tabId, wsl, initialUrl } = props;
+  const requiresTunnel = useAtomValue(desktopWslRequiresTunnelAtom(threadRef.environmentId));
+  const allowed = useDesktopLoadsLoopback(threadRef.environmentId);
+  const [check] = useState(() => {
+    const url = initialUrl ? URL.parse(initialUrl) : null;
+    const port =
+      url && isLoopbackHost(url.hostname)
+        ? Number(url.port || (url.protocol === "https:" ? 443 : 80))
+        : null;
+    return Atom.make(
+      Effect.promise(() =>
+        window
+          .desktopBridge!.preview.canHostWslTab({
+            wsl,
+            ...threadRef,
+            tabId,
+            port,
+            route: !allowed ? "blocked" : requiresTunnel ? "tunnel" : "direct",
+          })
+          .catch(() => false),
+      ),
+    );
+  });
+  const result = useAtomValue(check);
+  return AsyncResult.getOrElse(result, () => false) ? <HostedBrowserWebview {...props} /> : null;
 }
 
 // Latch after hydration: Electron fixes the partition when the guest attaches.

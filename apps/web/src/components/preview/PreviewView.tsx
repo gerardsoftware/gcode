@@ -104,6 +104,7 @@ import { BrowserSurfaceSlot } from "~/browser/BrowserSurfaceSlot";
 import { toggleDesktopTabDevTools } from "~/browser/desktopTabLifetime";
 import {
   alternatePreviewRuntime,
+  desktopBrowserEnvironmentIdsAtom,
   rendersServerTabNatively,
   useDesktopLoadsLoopback,
   useRendersServerTabNatively,
@@ -242,6 +243,7 @@ export function PreviewView({
     (catalog) => catalog.entries.get(threadRef.environmentId)?.target.label ?? null,
   );
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const desktopEnvironments = useAtomValue(desktopBrowserEnvironmentIdsAtom);
   const serverBrowser = useEnvironmentSupportsServerBrowser(threadRef.environmentId);
   const desktopLoadsLoopback = useDesktopLoadsLoopback(threadRef.environmentId);
   const adjust = useAtomCommand(previewEnvironment.adjust, "preview appearance or zoom");
@@ -315,7 +317,7 @@ export function PreviewView({
         !isHiddenFromPanel(session, previewState.closingTabIds) &&
         isServerTab !==
           (session.runtime === "server" &&
-            !rendersServerTabNatively(threadRef.environmentId, primaryEnvironmentId, session)),
+            !rendersServerTabNatively(threadRef.environmentId, desktopEnvironments, session)),
     );
   const environmentMachine = useEnvironmentMachine(threadRef.environmentId);
   const serverBrowserName =
@@ -536,7 +538,7 @@ export function PreviewView({
 
   const moveTarget = alternatePreviewRuntime(
     threadRef.environmentId,
-    primaryEnvironmentId,
+    desktopEnvironments,
     serverBrowser,
     desktopLoadsLoopback,
     snapshot,
