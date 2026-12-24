@@ -511291,7 +511291,7 @@ index f87b16dafd9160e65bf94650e0f4b854c841e42b..e9478d44970bd0974503f173553c5139
          const stageAppDir = path.join(root, "app");
          const archivePath = path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE.from);
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index 00e99af3426be0499d9ab466ea8a01e422554b8c..0a059721098b1495b42fd9e94b6eaaf3089979d5 100644
+index 00e99af3426be0499d9ab466ea8a01e422554b8c..df5fe0dfb11ce31772c0278cbb61a1d315c7574d 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -67,7 +67,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
@@ -511450,6 +511450,15 @@ index 00e99af3426be0499d9ab466ea8a01e422554b8c..0a059721098b1495b42fd9e94b6eaaf3
      main: "apps/desktop/dist-electron/boot.cjs",
      build: yield* createBuildConfig(
        options.platform,
+@@ -4339,7 +4337,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+     bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime })
+   ) {
+     // Only the file name carries the archive's version.
+-    const expectedName = `t3-${appVersion}-linux-${options.arch}.tar.gz`;
++    const expectedName = `gcode-${appVersion}-linux-${options.arch}.tar.gz`;
+     if (path.basename(options.wslRuntime) !== expectedName) {
+       return yield* new WslRuntimeArchiveNameError({
+         archivePath: options.wslRuntime,
 @@ -4579,12 +4577,12 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
    ),
    wslRuntime: Flag.String("wsl-runtime").pipe(
