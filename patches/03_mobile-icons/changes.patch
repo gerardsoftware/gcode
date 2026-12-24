@@ -12,18 +12,18 @@ index 32a40a61f0c97a12a84a9399a2924826003e4e3e..439a3c9f8250a56d3f4c61be27691b2c
      "speech-rule-engine": "4.1.5",
      "stream-chain": "^4.2.5",
 diff --git a/apps/server/src/assets/AssetAccess.test.ts b/apps/server/src/assets/AssetAccess.test.ts
-index fe338ee652c3f21084cafff7167368c1476f243b..91aff925b4915b8145270de8d6d67d4381f41c25 100644
+index a27ae0784080e4d0a14ae72096c5261304fc728b..71120737a15627532efaac6caceae1d39ee7365b 100644
 --- a/apps/server/src/assets/AssetAccess.test.ts
 +++ b/apps/server/src/assets/AssetAccess.test.ts
-@@ -11,6 +11,7 @@ import {
-   ProjectId,
-   ProviderDriverKind,
-   ProviderInstanceId,
-+  type ProjectLucideIcon,
-   SOURCE_CONTROL_MEDIA_ASSET,
-   ThreadId,
+@@ -16,6 +16,7 @@ import {
    TurnItemId,
-@@ -1516,6 +1517,44 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
+ } from "@t3tools/contracts/baseSchemas";
+ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
++import type { ProjectLucideIcon } from "@t3tools/contracts/project";
+ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+ import { PROJECT_FAVICON_FALLBACK_MARKER } from "@t3tools/shared/projectFavicon";
+ import { MCP_APP_MAX_HTML_BYTES } from "@t3tools/shared/mcpApp";
+@@ -1520,6 +1521,44 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
        ).toEqual({ kind: "file", path: attachmentPath });
      }).pipe(Effect.provide(layerTest)),
    );
@@ -69,18 +69,18 @@ index fe338ee652c3f21084cafff7167368c1476f243b..91aff925b4915b8145270de8d6d67d43
      Effect.gen(function* () {
        const fileSystem = yield* FileSystem.FileSystem;
 diff --git a/apps/server/src/assets/AssetAccess.ts b/apps/server/src/assets/AssetAccess.ts
-index d7ec71f3f834aa2e8b64d6f361bad35da231e3e8..66bcc88818ea40c7d4c0b0240264142a7f44aff1 100644
+index b0b7b529904542593f10f99ecb409f53f30fd54c..93f19a8f3895d1d4bd8b3a5db881975338cb8c90 100644
 --- a/apps/server/src/assets/AssetAccess.ts
 +++ b/apps/server/src/assets/AssetAccess.ts
 @@ -18,6 +18,7 @@ import {
-   NativeAppIconReference,
-   TurnItemId,
-   EnvironmentThemeId,
-+  ProjectLucideIcon,
- } from "@t3tools/contracts";
+ } from "@t3tools/contracts/assets";
+ import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+ import { EnvironmentThemeId } from "@t3tools/contracts/server";
++import { ProjectLucideIcon } from "@t3tools/contracts/project";
  import {
    hostPreviewMimeTypeFromExtension,
-@@ -179,6 +180,13 @@ const AssetClaimsSchema = Schema.Union([
+   isWorkspaceAudioPreviewPath,
+@@ -178,6 +179,13 @@ const AssetClaimsSchema = Schema.Union([
      filePath: Schema.String,
      expiresAt: Schema.Number,
    }),
@@ -94,7 +94,7 @@ index d7ec71f3f834aa2e8b64d6f361bad35da231e3e8..66bcc88818ea40c7d4c0b0240264142a
    Schema.Struct({
      version: Schema.Literal(1),
      kind: Schema.Literal("native-app-icon"),
-@@ -285,6 +293,19 @@ const readToolOutputImage = Effect.fn("AssetAccess.readToolOutputImage")(functio
+@@ -284,6 +292,19 @@ const readToolOutputImage = Effect.fn("AssetAccess.readToolOutputImage")(functio
      : { mimeType: image.mimeType, bytes: Buffer.from(image.data, "base64") };
  });
  
@@ -114,7 +114,7 @@ index d7ec71f3f834aa2e8b64d6f361bad35da231e3e8..66bcc88818ea40c7d4c0b0240264142a
  // Browsers cannot draw .icns; serve its embedded PNG.
  const projectFaviconAsset = Effect.fn("AssetAccess.projectFaviconAsset")(function* (
    filePath: string,
-@@ -627,6 +648,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
+@@ -626,6 +647,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
    readonly resource: AssetResource;
    readonly workspaceRoot?: string;
    readonly projectFaviconPath?: string;
@@ -122,7 +122,7 @@ index d7ec71f3f834aa2e8b64d6f361bad35da231e3e8..66bcc88818ea40c7d4c0b0240264142a
    /** Where a cloned project's checkout stands, while the clone tracker still knows it. */
    readonly projectCheckout?: "pending" | "cloned";
  }) {
-@@ -790,6 +812,28 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
+@@ -789,6 +811,28 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
        break;
      }
      case "project-favicon": {
@@ -151,7 +151,7 @@ index d7ec71f3f834aa2e8b64d6f361bad35da231e3e8..66bcc88818ea40c7d4c0b0240264142a
        const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(input.resource.cwd).pipe(
          Effect.mapError(
            (cause) =>
-@@ -966,7 +1010,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
+@@ -965,7 +1009,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
      }
    }
  
@@ -164,7 +164,7 @@ index d7ec71f3f834aa2e8b64d6f361bad35da231e3e8..66bcc88818ea40c7d4c0b0240264142a
      const issuedAt = yield* Clock.currentTimeMillis;
      expiresAt =
        (Math.floor(issuedAt / PROJECT_FAVICON_TOKEN_BUCKET_MS) + 2) *
-@@ -1121,6 +1169,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
+@@ -1120,6 +1168,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
      return file ? ({ kind: "file", path: background.path, file } satisfies ResolvedAsset) : null;
    }
  
@@ -184,18 +184,18 @@ index d7ec71f3f834aa2e8b64d6f361bad35da231e3e8..66bcc88818ea40c7d4c0b0240264142a
      const nativeAppIconResolver = yield* NativeAppIconResolver.NativeAppIconResolver;
      const iconPath = yield* nativeAppIconResolver.resolve(claims.app);
 diff --git a/apps/server/src/orchestration-v2/http.ts b/apps/server/src/orchestration-v2/http.ts
-index 8fe20c3383b572172fddcef7b2dd47e1ebebf45e..dcb47088bb5682add271f89a41790aca5788c7b6 100644
+index bbbdddb8a01076dd27ec58d1e75e1562f2cd948b..eb33c51a8b18eb07e25456fafe78a4c4bdd60b9c 100644
 --- a/apps/server/src/orchestration-v2/http.ts
 +++ b/apps/server/src/orchestration-v2/http.ts
-@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
+@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
  import * as Result from "effect/Result";
  import * as Predicate from "effect/Predicate";
  import * as Schema from "effect/Schema";
 +import * as HttpServerRequest from "effect/http/HttpServerRequest";
  import * as HttpServerResponse from "effect/http/HttpServerResponse";
  import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
- import { HttpApiSchemaError } from "effect/http-api/HttpApiError";
-@@ -27,6 +28,10 @@ import { traceLocalHandlerWork } from "../cloud/traceRelayRequest.ts";
+ import * as HttpApiError from "effect/http-api/HttpApiError";
+@@ -25,6 +26,10 @@ import { traceLocalHandlerWork } from "../cloud/traceRelayRequest.ts";
  import { matchesIfNoneMatch } from "../httpConditional.ts";
  import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
  import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
@@ -206,7 +206,7 @@ index 8fe20c3383b572172fddcef7b2dd47e1ebebf45e..dcb47088bb5682add271f89a41790aca
  import {
    buildBoundedThreadProjection,
    decodeThreadHistoryCursor,
-@@ -99,6 +104,7 @@ export const layer = HttpApiBuilder.group(
+@@ -97,6 +102,7 @@ export const layer = HttpApiBuilder.group(
          readonly omitOlderSettled: boolean;
          readonly compactShell: boolean;
          readonly compactIds: boolean;
@@ -214,7 +214,7 @@ index 8fe20c3383b572172fddcef7b2dd47e1ebebf45e..dcb47088bb5682add271f89a41790aca
        }) {
          const { snapshot } = yield* loadSubscriberShellSnapshot({
            sql,
-@@ -112,7 +118,10 @@ export const layer = HttpApiBuilder.group(
+@@ -110,7 +116,10 @@ export const layer = HttpApiBuilder.group(
            latestSequence: applicationEvents.latestApplicationSequence,
            options,
          });
@@ -226,7 +226,7 @@ index 8fe20c3383b572172fddcef7b2dd47e1ebebf45e..dcb47088bb5682add271f89a41790aca
          return {
            ...snapshot,
            eventLogId: applicationEvents.eventLogId,
-@@ -125,14 +134,17 @@ export const layer = HttpApiBuilder.group(
+@@ -123,14 +132,17 @@ export const layer = HttpApiBuilder.group(
      );
  
      // A client that holds rows names their cursor; a small answer tells it to keep them.
@@ -252,7 +252,7 @@ index 8fe20c3383b572172fddcef7b2dd47e1ebebf45e..dcb47088bb5682add271f89a41790aca
        const resumeFrom = query.resumeFrom === undefined ? Number.NaN : Number(query.resumeFrom);
        return loadShellUnlessResumable({
          events: applicationEvents,
-@@ -143,6 +155,7 @@ export const layer = HttpApiBuilder.group(
+@@ -141,6 +153,7 @@ export const layer = HttpApiBuilder.group(
            omitOlderSettled: query.omitOlderSettled === "1",
            compactShell: query.compactShell === "1",
            compactIds: query.compactIds === "1",
@@ -260,7 +260,7 @@ index 8fe20c3383b572172fddcef7b2dd47e1ebebf45e..dcb47088bb5682add271f89a41790aca
          }),
        });
      });
-@@ -219,7 +232,9 @@ export const layer = HttpApiBuilder.group(
+@@ -217,7 +230,9 @@ export const layer = HttpApiBuilder.group(
          Effect.fn("environment.orchestration.shellSnapshot")(function* (args) {
            yield* annotateEnvironmentRequest(args.endpoint.identifier);
            yield* requireEnvironmentScope(AuthOrchestrationReadScope);
@@ -273,17 +273,15 @@ index 8fe20c3383b572172fddcef7b2dd47e1ebebf45e..dcb47088bb5682add271f89a41790aca
                failEnvironmentInternal("orchestration_snapshot_failed", cause),
 diff --git a/apps/server/src/project/MobileProjectIcon.test.ts b/apps/server/src/project/MobileProjectIcon.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..840a4fcb29ae979cf981aa577ab86a87c56051d9
+index 0000000000000000000000000000000000000000..b1008416c4527302ce3f385b79933185c1950f9d
 --- /dev/null
 +++ b/apps/server/src/project/MobileProjectIcon.test.ts
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,193 @@
 +import * as NodeZlib from "node:zlib";
 +import { describe, expect, it } from "@effect/vitest";
-+import {
-+  ProjectId,
-+  type OrchestrationProjectShell,
-+  type ProjectIconOverride,
-+} from "@t3tools/contracts";
++import { ProjectId } from "@t3tools/contracts/baseSchemas";
++import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
++import type { ProjectIconOverride } from "@t3tools/contracts/project";
 +import * as Effect from "effect/Effect";
 +
 +import {
@@ -474,15 +472,12 @@ index 0000000000000000000000000000000000000000..840a4fcb29ae979cf981aa577ab86a87
 +});
 diff --git a/apps/server/src/project/MobileProjectIcon.ts b/apps/server/src/project/MobileProjectIcon.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..8e76de5e2253949b5c283f9693c43067228f58ea
+index 0000000000000000000000000000000000000000..3950deb0ed3af65fe31b61d649772f90bdeef0ff
 --- /dev/null
 +++ b/apps/server/src/project/MobileProjectIcon.ts
-@@ -0,0 +1,79 @@
-+import type {
-+  OrchestrationProjectShell,
-+  ProjectIconOverride,
-+  ProjectLucideIcon,
-+} from "@t3tools/contracts";
+@@ -0,0 +1,76 @@
++import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
++import type { ProjectIconOverride, ProjectLucideIcon } from "@t3tools/contracts/project";
 +import * as Effect from "effect/Effect";
 +
 +// Stock mobile renders these via native SF/Material symbols without fetching an asset.
@@ -559,18 +554,18 @@ index 0000000000000000000000000000000000000000..8e76de5e2253949b5c283f9693c43067
 +});
 diff --git a/apps/server/src/project/ProjectLucideIconImage.d.mts b/apps/server/src/project/ProjectLucideIconImage.d.mts
 new file mode 100644
-index 0000000000000000000000000000000000000000..d8eaea9ebf334b499ba255385d82b214f69c9a7a
+index 0000000000000000000000000000000000000000..54e6d4d3af8894439cf8544d0509b7eab94467bf
 --- /dev/null
 +++ b/apps/server/src/project/ProjectLucideIconImage.d.mts
 @@ -0,0 +1,5 @@
-+import type { ProjectLucideIcon } from "@t3tools/contracts";
++import type { ProjectLucideIcon } from "@t3tools/contracts/project";
 +
 +// Keep React's ambient DOM types outside the server's Node-only type environment.
 +export function hasProjectLucideIcon(name: string): boolean;
 +export function renderProjectLucideIconPng(icon: ProjectLucideIcon): Buffer | null;
 diff --git a/apps/server/src/project/ProjectLucideIconImage.mjs b/apps/server/src/project/ProjectLucideIconImage.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..5cea7ef467000f2cac761791b01a47f52ad69aa1
+index 0000000000000000000000000000000000000000..4d635974cee9df713753f13fff6e57654c0b8d45
 --- /dev/null
 +++ b/apps/server/src/project/ProjectLucideIconImage.mjs
 @@ -0,0 +1,634 @@
@@ -585,7 +580,7 @@ index 0000000000000000000000000000000000000000..5cea7ef467000f2cac761791b01a47f5
 +const DEFAULT_STROKE_WIDTH = 2;
 +const MAX_CACHE_ENTRIES = 256;
 +
-+/** @satisfies {Record<import("@t3tools/contracts").ProjectIconColor, readonly [number, number, number]>} */
++/** @satisfies {Record<import("@t3tools/contracts/project").ProjectIconColor, readonly [number, number, number]>} */
 +const COLORS_RGB = {
 +  gray: [0x6b, 0x72, 0x80],
 +  red: [0xef, 0x44, 0x44],
@@ -1188,7 +1183,7 @@ index 0000000000000000000000000000000000000000..5cea7ef467000f2cac761791b01a47f5
 +  return lucideIconByName(name) !== undefined;
 +}
 +
-+/** @param {import("@t3tools/contracts").ProjectLucideIcon} icon */
++/** @param {import("@t3tools/contracts/project").ProjectLucideIcon} icon */
 +export function renderProjectLucideIconPng(icon) {
 +  const cacheKey = `${icon.name}:${icon.color}`;
 +  const cached = pngCache.get(cacheKey);
@@ -1209,10 +1204,10 @@ index 0000000000000000000000000000000000000000..5cea7ef467000f2cac761791b01a47f5
 +  return png;
 +}
 diff --git a/apps/server/src/ws.test.ts b/apps/server/src/ws.test.ts
-index dcad6976695061465a67690a54aec2935f486128..452d7b14cb52812162bb3ccd48ac77663a9e0848 100644
+index 5cd5fa6edbaf430931842c6f16611880e5a30b32..5388241b29006641f8af00f7ad47b74728b379d1 100644
 --- a/apps/server/src/ws.test.ts
 +++ b/apps/server/src/ws.test.ts
-@@ -620,6 +620,81 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
+@@ -637,6 +637,81 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
      );
    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer));
  
@@ -1295,10 +1290,10 @@ index dcad6976695061465a67690a54aec2935f486128..452d7b14cb52812162bb3ccd48ac7766
    resumeSkipsUnknownTypes("thread"),
  );
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840d55efbae 100644
+index 3e061396e1697671e8b3a150d49837ab19f4097f..3456906e8c84d4768daf3ae535fd66b557c3b0f0 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -235,6 +235,11 @@ import {
+@@ -253,6 +253,11 @@ import {
  } from "./orchestration-v2/WireProjection.ts";
  import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
  import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
@@ -1310,7 +1305,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
  import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
  import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
  import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
-@@ -1864,6 +1869,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1882,6 +1887,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      readonly compactShell?: boolean;
      readonly compactIds?: boolean;
      readonly acceptShellDeltas?: boolean;
@@ -1318,7 +1313,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
    }) {
      const sql = yield* SqlClient.SqlClient;
      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
-@@ -1871,6 +1877,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1889,6 +1895,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      const projects = yield* ProjectStore.ProjectStoreV2;
      const projectService = yield* ProjectService.ProjectService;
      const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
@@ -1333,7 +1328,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
      let subagentThreadIds = new Set<string>();
      const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
        shouldPublishShellApplicationEvent(stored, subagentThreadIds);
-@@ -1879,11 +1893,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1897,11 +1911,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
      const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
        function* (snapshotSequence: number) {
          const enriched = yield* enrichProjectShells(yield* projects.listShells());
@@ -1347,7 +1342,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
              threads: [],
              archivedThreads: [],
            } as OrchestrationV2ShellSnapshot,
-@@ -1909,11 +1924,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1927,11 +1942,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
        });
        subagentThreadIds = forSubscriber.subagentThreadIds;
        const enriched = yield* enrichProjectShells(forSubscriber.snapshot.projects);
@@ -1361,7 +1356,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
          } as OrchestrationV2ShellSnapshot,
          resolvedRepositoryIdentityRoots: enriched.resolvedRepositoryIdentityRoots,
        };
-@@ -1929,18 +1945,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -1947,18 +1963,18 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
          };
        }
        const project = yield* projectService.getShell(stored.aggregateId);
@@ -1389,7 +1384,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
      });
  
      const projectShellItems = Effect.fn("ws.orchestrationV2.projectShellItems")(function* (
-@@ -2027,12 +2043,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+@@ -2045,12 +2061,14 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
              ]),
            );
            const snapshotSequence = yield* applicationEvents.latestApplicationSequence;
@@ -1410,7 +1405,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
            return shellStreamItemFromEnrichmentRefresh({
              snapshot: {
                schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
-@@ -3102,171 +3120,181 @@ export const layerAuthAccessWsRpc = (currentSessionId: AuthSessionId) =>
+@@ -3120,171 +3138,181 @@ export const layerAuthAccessWsRpc = (currentSessionId: AuthSessionId) =>
      }),
    );
  
@@ -1749,7 +1744,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
  
  export const layerOrchestrationDispatchWsRpc = (options: {
    readonly currentSession: EnvironmentAuth.AuthenticatedSession;
-@@ -3463,7 +3491,9 @@ const layerWsRpc = (
+@@ -3481,7 +3509,9 @@ const layerWsRpc = (
      }),
      layerServerLifecycleAndTelemetryWsRpc(currentSession.sessionId),
      layerAuthAccessWsRpc(currentSession.sessionId),
@@ -1760,7 +1755,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
      layerOrchestrationDispatchWsRpc({
        currentSession,
        clientAnalyticsProps,
-@@ -3496,6 +3526,7 @@ const layerWsRpc = (
+@@ -3514,6 +3544,7 @@ const layerWsRpc = (
          const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
          const analytics = yield* AnalyticsService.AnalyticsService;
          const originProps = clientAnalyticsProps;
@@ -1768,7 +1763,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
          const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
          const threadViewers = yield* ThreadViewers.ThreadViewers;
          const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-@@ -3721,7 +3752,9 @@ const layerWsRpc = (
+@@ -3739,7 +3770,9 @@ const layerWsRpc = (
              return {
                schemaVersion: threads.schemaVersion,
                snapshotSequence,
@@ -1779,7 +1774,7 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
                threads: threads.archivedThreads,
                ...(input.compactShell === true ? { compactShell: true as const } : {}),
                ...(input.compactIds === true ? { idTable: true as const } : {}),
-@@ -4932,10 +4965,14 @@ const layerWsRpc = (
+@@ -4950,10 +4983,14 @@ const layerWsRpc = (
                      resource: input.resource,
                    });
                  }
@@ -1795,10 +1790,10 @@ index e9f7805d23eac54a514765f9944a778d8e04fe86..476f896d5c03659a5423f68be3261840
                      ? { projectFaviconPath: project.value.faviconPath }
                      : {}),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 6f140eed54bf987ff096763af783847d226157d4..c7b53a21e3e242cea71b2620dd2a865912434f47 100644
+index 35dad697c8f37c960edb6d5bfd1a33bc7929db02..aff12ff303b598128deb5667f9b0259e5cb756ce 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
-@@ -66,7 +66,7 @@
+@@ -65,7 +65,7 @@
      "html-url-attributes": "^3.0.1",
      "jszip": "catalog:",
      "katex": "^0.18.2",
@@ -1912,7 +1907,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 4a9e1d08a03a15d5a4eae9a5ff65c55a511edc9a..ad079a1ac3f40ad6abe493b098e02273ed72368a 100644
+index 581d6c02a4a3c357c26d92f9c33e5951698de609..b4537fc67a07d60ef069077b6d3213a2f5efaf22 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -270,6 +270,9 @@ catalogs:
@@ -1925,7 +1920,7 @@ index 4a9e1d08a03a15d5a4eae9a5ff65c55a511edc9a..ad079a1ac3f40ad6abe493b098e02273
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1257,6 +1260,12 @@ importers:
+@@ -1259,6 +1262,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -1938,7 +1933,7 @@ index 4a9e1d08a03a15d5a4eae9a5ff65c55a511edc9a..ad079a1ac3f40ad6abe493b098e02273
        smol-toml:
          specifier: 1.9.1
          version: 1.9.1
-@@ -1517,7 +1526,7 @@ importers:
+@@ -1519,7 +1528,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -1947,7 +1942,7 @@ index 4a9e1d08a03a15d5a4eae9a5ff65c55a511edc9a..ad079a1ac3f40ad6abe493b098e02273
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2521,6 +2530,9 @@ importers:
+@@ -2520,6 +2529,9 @@ importers:
        jszip:
          specifier: 'catalog:'
          version: 3.10.1
@@ -1958,10 +1953,10 @@ index 4a9e1d08a03a15d5a4eae9a5ff65c55a511edc9a..ad079a1ac3f40ad6abe493b098e02273
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index add3d739d155fe4ecf40b9cd755bffec50b0de72..c196c85a331c73472fce1dfdda9d45260fc34a6f 100644
+index 6cf355c593577e37b62a6a4b1696467d43ec02a9..ba5415074a5478b13aedbd9c45c694d230d3f62b 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -89,6 +89,7 @@ catalog:
+@@ -88,6 +88,7 @@ catalog:
    jsonc-parser: 3.3.1
    jszip: 3.10.1
    lightningcss: 1.33.0
