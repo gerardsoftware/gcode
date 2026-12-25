@@ -12636,6 +12636,8 @@
   "73f54a3dc3d14d69": "G Code kan inte installera det här.",
   "5b760bd2319350a5": ["Krymper av sig själv med tiden. Om du återtar utrymmet nu startas G Code om där. Det är offline i cirka ", ["minutes"], " min."],
   "90c955fe97fc870f": ["Uppdatera G Code till ", ["version"], " manuellt på den här datorn."],
+  "de2c358d80b82274": "Kopiera Linux-sökväg",
+  "b104b71705cc7fc0": "Kopiera Windows-sökväg",
   "beb80f02dc0a80b9": ["G Code kan inte installera reläklienten automatiskt på ", ["platform"], "-", ["arch"], "."],
   "e597349188d11104": "Uppdatera den här miljöns G Code-server för att använda sidochattar.",
   "4c2862432d934382": "En agent undersöker ett problem i G Code och hjälper till att skapa ett ärende",

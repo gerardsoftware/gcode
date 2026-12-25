@@ -14,6 +14,7 @@ import {
   DesktopPreviewPickElementInputSchema,
   DesktopPreviewArtifactInputSchema,
   DesktopPreviewConfigInputSchema,
+  DesktopWslPreviewInput,
   DesktopPreviewFindInPageInputSchema,
   DesktopPreviewNavigateInputSchema,
   DesktopPreviewRecordingArtifactSchema,
@@ -46,6 +47,8 @@ import * as NodeURL from "node:url";
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as BrowserImport from "../../preview/BrowserImport/BrowserImport.ts";
+import { DesktopBrowserHost } from "../../preview/DesktopBrowserHost.ts";
+import { canHostWslTab } from "../../wsl/DesktopWslPreview.ts";
 import * as LoopbackTunnel from "../../preview/LoopbackTunnel.ts";
 import * as PreviewManager from "../../preview/Manager.ts";
 import { normalizeCaptureFailure } from "../../preview/captureErrors.ts";
@@ -362,6 +365,20 @@ const resolveClearPartitions = Effect.fn("desktop.ipc.preview.resolveClearPartit
   return [yield* manager.getBrowserPartition(scope, persistent, namespace)];
 });
 
+const checkWslTab = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_CAN_HOST_WSL_TAB_CHANNEL,
+  payload: DesktopWslPreviewInput,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.preview.checkWslTab")(function* (input) {
+    const allowed = yield* canHostWslTab(input);
+    if (!allowed) {
+      const { threadId, tabId, wsl } = input;
+      (yield* DesktopBrowserHost).decline({ threadId, tabId, wsl });
+    }
+    return allowed;
+  }),
+});
+
 const getPreviewConfig = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PREVIEW_GET_CONFIG_CHANNEL,
   payload: DesktopPreviewConfigInputSchema,
@@ -591,6 +608,7 @@ export const methods = [
   clearCookies,
   clearCache,
   getPreviewConfig,
+  checkWslTab,
   resolveTunnelAccess,
   forwardPort,
   stopPortForward,

@@ -12362,6 +12362,8 @@
   "73f54a3dc3d14d69": "G Code can't install it here.",
   "5b760bd2319350a5": ["Shrinks on its own over time. Reclaiming it now restarts G Code there. It will be offline for about ", ["minutes"], " min."],
   "90c955fe97fc870f": ["Update G Code to ", ["version"], " manually on this machine."],
+  "de2c358d80b82274": "Copy Linux path",
+  "b104b71705cc7fc0": "Copy Windows path",
   "beb80f02dc0a80b9": ["G Code cannot install the relay client automatically on ", ["platform"], "-", ["arch"], "."],
   "e597349188d11104": "Update this environment's G Code server to use side chats.",
   "4c2862432d934382": "An agent investigates a G Code problem and helps file an issue",

@@ -109,9 +109,13 @@ export class DesktopWslEnvironment extends Context.Service<
       distro: string | null,
       windowsPath: string,
     ) => Effect.Effect<Option.Option<string>, Cause.TimeoutError>;
+    readonly wslToWindowsPath: (
+      distro: string,
+      linuxPath: string,
+    ) => Effect.Effect<Option.Option<string>>;
     readonly getUserHome: (distro: string | null) => Effect.Effect<Option.Option<string>>;
-    // Use the distro IP to avoid unreliable wslhost localhost forwarding.
-    readonly getDistroIp: (distro: string | null) => Effect.Effect<Option.Option<string>>;
+    readonly getNetwork: (distro: string | null) => Effect.Effect<WslNetwork>;
+    readonly listeningPorts: (distro: string | null) => Effect.Effect<ReadonlySet<number>>;
     // A null t3Home means the distro's login shell has no absolute T3CODE_HOME, so ~/.t3 applies.
     readonly prepareRuntime: (
       distro: string | null,
@@ -1038,16 +1042,24 @@ const preWarmImpl = (
     }),
   ).pipe(Effect.timeoutOption(PRE_WARM_TIMEOUT), Effect.ignore);
 
-export const windowsToWslPathImpl = (distro: string | null, windowsPath: string) => {
+export const runWslPath = (
+  distro: string | null,
+  path: string,
+  direction: "-u" | "-w" = "-u",
+): Effect.Effect<
+  Option.Option<string>,
+  Cause.TimeoutError,
+  ChildProcessSpawner.ChildProcessSpawner
+> => {
   // wsl.exe interprets backslashes as escape chars; normalize to forward slashes.
-  const normalized = windowsPath.replaceAll("\\", "/");
+  const normalized = direction === "-u" ? path.replaceAll("\\", "/") : path;
   return Effect.scoped(
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const command = ChildProcess.make(
         "wsl.exe",
         // --exec skips the distro shell, which would expand `$`, `&` or `;` in folder names.
-        [...buildDistroArgs(distro), "--exec", "wslpath", "-u", normalized],
+        [...buildDistroArgs(distro), "--exec", "wslpath", direction, normalized],
         {
           stdin: "ignore",
           stdout: "pipe",
@@ -1071,36 +1083,42 @@ export const windowsToWslPathImpl = (distro: string | null, windowsPath: string)
 
 const IPV4_PATTERN = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 
-const getDistroIpImpl = (
-  distro: string | null,
-): Effect.Effect<Option.Option<string>, never, ChildProcessSpawner.ChildProcessSpawner> =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      // WSL2's first hostname -I address is reachable directly from Windows without wslhost forwarding.
-      const command = ChildProcess.make(
-        "wsl.exe",
-        [...buildDistroArgs(distro), "--", "sh", "-c", "hostname -I"],
-        {
-          stdin: "ignore",
-          stdout: "pipe",
-          stderr: "ignore",
-          killSignal: "SIGTERM",
-          forceKillAfter: PROCESS_TERMINATE_GRACE,
-        },
-      );
-      const handle = yield* spawner.spawn(command);
-      const stdoutBytes = yield* Stream.runCollect(handle.stdout);
-      const exitCode = yield* handle.exitCode;
-      if ((exitCode as unknown as number) !== 0) return Option.none<string>();
-      const raw = decodeUtf8(concatChunks(stdoutBytes)).trim();
-      const candidate = raw.split(/\s+/).find((part) => IPV4_PATTERN.test(part));
-      return candidate ? Option.some(candidate) : Option.none<string>();
-    }),
+interface WslNetwork {
+  readonly mode: string | null;
+  readonly ip: string | null;
+}
+
+const getNetworkImpl = (distro: string | null) =>
+  runWslShell(
+    distro,
+    'printf "%s\\n" "$(wslinfo --networking-mode 2>/dev/null)"\nhostname -I',
+    USER_HOME_TIMEOUT,
+    { resolveNode: false },
   ).pipe(
-    Effect.timeoutOption(USER_HOME_TIMEOUT),
-    Effect.map(Option.flatten),
-    Effect.orElseSucceed(() => Option.none<string>()),
+    Effect.map(({ stdout }): WslNetwork => {
+      const [mode, addresses] = stdout.split("\n");
+      return {
+        mode: mode?.trim().toLowerCase() || null,
+        ip: addresses?.split(/\s+/).find((part) => IPV4_PATTERN.test(part)) ?? null,
+      };
+    }),
+  );
+
+const listeningPortsImpl = (distro: string | null) =>
+  runWslShell(
+    distro,
+    `awk '$4 == "0A" {print $2}' /proc/net/tcp /proc/net/tcp6`,
+    USER_HOME_TIMEOUT,
+    { resolveNode: false },
+  ).pipe(
+    Effect.map(
+      ({ stdout }) =>
+        new Set(
+          Array.from(stdout.matchAll(/:([0-9a-f]{4})\b/gi), (match) =>
+            Number.parseInt(match[1]!, 16),
+          ),
+        ),
+    ),
   );
 
 const getUserHomeImpl = (
@@ -1290,8 +1308,10 @@ export interface DesktopWslEnvironmentTestStub {
   readonly distros?: ReadonlyArray<WslDistro>;
   readonly distroListError?: DesktopWslDistroListError;
   readonly windowsToWslPath?: (distro: string | null, windowsPath: string) => Option.Option<string>;
+  readonly wslToWindowsPath?: (distro: string, linuxPath: string) => Option.Option<string>;
   readonly getUserHome?: (distro: string | null) => Option.Option<string>;
-  readonly getDistroIp?: (distro: string | null) => Option.Option<string>;
+  readonly getNetwork?: (distro: string | null) => WslNetwork;
+  readonly listeningPorts?: (distro: string | null) => ReadonlySet<number>;
   readonly prepareRuntime?: (
     distro: string | null,
     archive: WslRuntimeArchive,
@@ -1330,11 +1350,19 @@ export const layerTest = (stub: DesktopWslEnvironmentTestStub = {}) => {
           return Effect.succeed(stub.windowsToWslPath?.(distro, windowsPath) ?? Option.none());
         },
       ),
+      wslToWindowsPath: Effect.fn("DesktopWslEnvironment.wslToWindowsPath")(
+        function (distro, linuxPath) {
+          return Effect.succeed(stub.wslToWindowsPath?.(distro, linuxPath) ?? Option.none());
+        },
+      ),
       getUserHome: Effect.fn("DesktopWslEnvironment.getUserHome")(function (distro) {
         return Effect.succeed(stub.getUserHome?.(distro) ?? Option.none<string>());
       }),
-      getDistroIp: Effect.fn("DesktopWslEnvironment.getDistroIp")(function (distro) {
-        return Effect.succeed(stub.getDistroIp?.(distro) ?? Option.none<string>());
+      getNetwork: Effect.fn("DesktopWslEnvironment.getNetwork")(function (distro) {
+        return Effect.succeed(stub.getNetwork?.(distro) ?? { mode: null, ip: null });
+      }),
+      listeningPorts: Effect.fn("DesktopWslEnvironment.listeningPorts")(function (distro) {
+        return Effect.succeed(stub.listeningPorts?.(distro) ?? new Set<number>());
       }),
       prepareRuntime: Effect.fn("DesktopWslEnvironment.prepareRuntime")(
         function (distro, archive, t3Home) {
@@ -1403,7 +1431,7 @@ export const layer = Layer.effect(
     const isAvailable = Effect.succeed(yield* recheckAvailability);
 
     const windowsToWslPath = (distro: string | null, windowsPath: string) =>
-      provideSpawner(windowsToWslPathImpl(distro, windowsPath)).pipe(
+      provideSpawner(runWslPath(distro, windowsPath)).pipe(
         Effect.withSpan("desktop.wsl.windowsToWslPath"),
       );
 
@@ -1416,9 +1444,6 @@ export const layer = Layer.effect(
       if (Option.isSome(resolved)) userHomeCache.set(key, resolved.value);
       return resolved;
     });
-
-    const getDistroIp = (distro: string | null) =>
-      provideSpawner(getDistroIpImpl(distro)).pipe(Effect.withSpan("desktop.wsl.getDistroIp"));
 
     const probeDistros = provideSpawner(probeWslDistros).pipe(
       Effect.withSpan("desktop.wsl.probeDistros"),
@@ -1436,8 +1461,18 @@ export const layer = Layer.effect(
         return provideSpawner(preWarmImpl(distro));
       }),
       windowsToWslPath,
+      wslToWindowsPath: Effect.fn("desktop.wsl.wslToWindowsPath")(function (distro, linuxPath) {
+        return provideSpawner(runWslPath(distro, linuxPath, "-w")).pipe(
+          Effect.orElseSucceed(() => Option.none<string>()),
+        );
+      }),
       getUserHome,
-      getDistroIp,
+      getNetwork: Effect.fn("desktop.wsl.getNetwork")(function (distro) {
+        return provideSpawner(getNetworkImpl(distro));
+      }),
+      listeningPorts: Effect.fn("desktop.wsl.listeningPorts")(function (distro) {
+        return provideSpawner(listeningPortsImpl(distro));
+      }),
       prepareRuntime: Effect.fn("desktop.wsl.prepareRuntime")(function (distro, archive, t3Home) {
         return provideSpawner(
           prepareWslRuntimeImpl(distro, archive, t3Home, windowsToWslPath).pipe(

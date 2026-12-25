@@ -7,6 +7,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
 import { previewBridge } from "~/components/preview/previewBridge";
+import { desktopWslRequiresTunnelAtom } from "~/connection/desktopWslTarget";
 import { environmentCatalog } from "~/connection/catalog";
 
 import { tunnelsEnvironmentLoopback } from "./browserTargetResolver";
@@ -82,9 +83,10 @@ const previewWebviewConfigAtom = Atom.family((key: string) => {
     loadPreviewWebviewConfig(
       environmentId,
       profileId,
-      tunnelsEnvironmentLoopback(
-        get(environmentCatalog.catalogValueAtom).entries.get(environmentId)?.target,
-      ),
+      get(desktopWslRequiresTunnelAtom(environmentId)) ||
+        tunnelsEnvironmentLoopback(
+          get(environmentCatalog.catalogValueAtom).entries.get(environmentId)?.target,
+        ),
     ),
   ).pipe(
     Atom.swr({

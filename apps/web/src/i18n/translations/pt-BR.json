@@ -12856,6 +12856,8 @@
   "73f54a3dc3d14d69": "O G Code não pode instalá-lo aqui.",
   "5b760bd2319350a5": ["Diminui sozinho com o tempo. Recuperar o espaço agora reinicia o G Code nessa máquina. Ele ficará offline por cerca de ", ["minutes"], " min."],
   "90c955fe97fc870f": ["Atualize o G Code manualmente para a versão ", ["version"], " nesta máquina."],
+  "de2c358d80b82274": "Copiar caminho do Linux",
+  "b104b71705cc7fc0": "Copiar caminho do Windows",
   "beb80f02dc0a80b9": ["O G Code não consegue instalar o cliente do relay automaticamente em ", ["platform"], "-", ["arch"], "."],
   "e597349188d11104": "Atualize o servidor do G Code deste ambiente para usar chats paralelos.",
   "4c2862432d934382": "Um agente investiga um problema do G Code e ajuda a abrir uma issue",

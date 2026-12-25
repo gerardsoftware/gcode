@@ -13694,6 +13694,8 @@
   "73f54a3dc3d14d69": "G Code nie może go tutaj zainstalować.",
   "5b760bd2319350a5": ["Z czasem zmniejsza się sama. Odzyskanie przestrzeni teraz uruchamia G Code tam ponownie. Będzie offline przez około ", ["minutes"], " min."],
   "90c955fe97fc870f": ["Zaktualizuj ręcznie G Code do wersji ", ["version"], " na tym komputerze."],
+  "de2c358d80b82274": "Kopiuj ścieżkę systemu Linux",
+  "b104b71705cc7fc0": "Kopiuj ścieżkę systemu Windows",
   "beb80f02dc0a80b9": ["G Code nie może automatycznie zainstalować klienta relay na ", ["platform"], "-", ["arch"], "."],
   "e597349188d11104": "Zaktualizuj serwer G Code tego środowiska, aby korzystać z czatów bocznych.",
   "4c2862432d934382": "Agent bada problem z G Code i pomaga utworzyć zgłoszenie",
