@@ -214,6 +214,7 @@
     "./paletteSearchCopy": "./src/paletteSearchCopy.ts",
     "./markdownTaskEdits": "./src/markdownTaskEdits.ts",
     "./threadFindBlockTags": "./src/threadFindBlockTags.ts",
+    "./lucideIconByName": "./src/lucideIconByName.ts",
     "./assistantInsights": "./src/assistantInsights.ts",
     "./hostRequest": "./src/hostRequest.ts",
     "./turnFoldReplies": "./src/turnFoldReplies.ts"
@@ -229,6 +230,7 @@
     "hast-util-sanitize": "^5.0.2",
     "jsonc-parser": "catalog:",
     "jszip": "catalog:",
+    "lucide-react": "catalog:",
     "mdast-util-directive": "catalog:",
     "mdast-util-to-hast": "^13.2.1",
     "micromark": "catalog:",
