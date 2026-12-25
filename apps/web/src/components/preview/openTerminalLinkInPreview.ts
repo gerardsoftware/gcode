@@ -8,7 +8,12 @@ import type { OpenPreviewMutation } from "~/browser/openFileInPreview";
 import { isPreviewAvailableFor, previewRuntimeFor } from "~/browser/previewRuntime";
 import { recordVisitForThread } from "~/browserHistoryStore";
 import { applyPreviewServerSnapshot } from "~/previewStateStore";
-import { startPanelOpen, useRightPanelStore } from "~/rightPanelStore";
+import {
+  startPanelOpen,
+  type SurfacePlacement,
+  useRightPanelStore,
+  withSurfacePlacement,
+} from "~/rightPanelStore";
 
 const terminalLinkErrorContext = {
   environmentId: Schema.String,
@@ -32,6 +37,7 @@ interface OpenTerminalLinkInPreviewInput<E> {
   readonly openPreview: OpenPreviewMutation<E>;
   readonly fallbackToBrowser: () => void;
   readonly forceBrowser: boolean;
+  readonly placement?: SurfacePlacement;
 }
 
 export async function openTerminalLinkInPreview<E>(
@@ -85,5 +91,9 @@ export async function openTerminalLinkInPreview<E>(
   }
   recordVisitForThread(input.threadRef, input.url);
   applyPreviewServerSnapshot(input.threadRef, result.value);
-  openPanel(() => useRightPanelStore.getState().openBrowser(input.threadRef, result.value.tabId));
+  openPanel(() =>
+    withSurfacePlacement(input.placement, () =>
+      useRightPanelStore.getState().openBrowser(input.threadRef, result.value.tabId),
+    ),
+  );
 }
