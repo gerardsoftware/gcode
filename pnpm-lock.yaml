@@ -270,6 +270,9 @@ catalogs:
     jszip:
       specifier: 3.10.1
       version: 3.10.1
+    lucide-react:
+      specifier: ^0.564.0
+      version: 0.564.0
     mdast-util-directive:
       specifier: 3.1.0
       version: 3.1.0
@@ -1278,6 +1281,12 @@ importers:
       proper-lockfile:
         specifier: 4.1.2
         version: 4.1.2
+      react:
+        specifier: 'catalog:'
+        version: 19.3.0
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.0(react@19.3.0)
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1
@@ -1538,7 +1547,7 @@ importers:
         specifier: ^0.18.2
         version: 0.18.10
       lucide-react:
-        specifier: ^0.564.0
+        specifier: 'catalog:'
         version: 0.564.0(react@19.3.0)
       parse5:
         specifier: 8.0.1
@@ -2573,6 +2582,9 @@ importers:
       jszip:
         specifier: 'catalog:'
         version: 3.10.1
+      lucide-react:
+        specifier: 'catalog:'
+        version: 0.564.0(react@19.3.0)
       mdast-util-directive:
         specifier: 'catalog:'
         version: 3.1.0(supports-color@8.1.1)
