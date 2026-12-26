@@ -6,7 +6,16 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 
 import type { BrowserSettingsReadError, OpenPreviewMutation } from "~/browser/openFileInPreview";
-import { selectThreadRightPanelState, startPanelOpen, useRightPanelStore } from "~/rightPanelStore";
+import {
+  rightPanelHostRef,
+  selectThreadRightPanelState,
+  startPanelOpen,
+  surfacePlacementOf,
+  surfacesInPlacement,
+  useRightPanelStore,
+  withSurfacePlacement,
+  type SurfacePlacement,
+} from "~/rightPanelStore";
 
 import { openPreviewSession } from "./openPreviewSession";
 
@@ -15,12 +24,14 @@ export async function addBrowserSurface<E>(input: {
   readonly openPreview: OpenPreviewMutation<E>;
   readonly profileId?: string | undefined;
   readonly duplicateFrom?: PreviewSessionSnapshot;
+  readonly placement?: SurfacePlacement;
 }): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
   const source = input.duplicateFrom;
   const openPanel = startPanelOpen();
+  const threadRef = rightPanelHostRef(input.threadRef);
   const result = await openPreviewSession({
     openPreview: input.openPreview,
-    threadRef: input.threadRef,
+    threadRef,
     ...(input.profileId === undefined ? {} : { profileId: input.profileId }),
     ...(source === undefined
       ? {}
@@ -34,18 +45,32 @@ export async function addBrowserSurface<E>(input: {
         }),
   });
   return mapAtomCommandResult(result, (snapshot) => {
-    openPanel(() => useRightPanelStore.getState().openBrowser(input.threadRef, snapshot.tabId));
-    if (source) {
-      const panels = useRightPanelStore.getState();
-      const { surfaces } = selectThreadRightPanelState(panels.byThreadKey, input.threadRef);
-      const sourceIndex = surfaces.findIndex(
+    const panels = useRightPanelStore.getState();
+    const thread = selectThreadRightPanelState(panels.byThreadKey, threadRef);
+    const sourceTab =
+      source &&
+      thread.surfaces.find(
         (surface) => surface.kind === "preview" && surface.resourceId === source.tabId,
       );
+    const placement =
+      input.placement ?? (sourceTab ? surfacePlacementOf(thread, sourceTab.id) : undefined);
+    const open = () => panels.openBrowser(threadRef, snapshot.tabId);
+    openPanel(() => withSurfacePlacement(placement, open));
+    if (sourceTab) {
+      const current = selectThreadRightPanelState(
+        useRightPanelStore.getState().byThreadKey,
+        threadRef,
+      );
+      const surfaces = surfacesInPlacement(
+        current,
+        surfacePlacementOf(current, `browser:${snapshot.tabId}`),
+      );
+      const sourceIndex = surfaces.findIndex((surface) => surface.id === sourceTab.id);
       const duplicate = surfaces.find(
         (surface) => surface.kind === "preview" && surface.resourceId === snapshot.tabId,
       );
       if (sourceIndex >= 0 && duplicate) {
-        panels.moveSurface(input.threadRef, duplicate.id, sourceIndex + 1);
+        panels.moveSurface(threadRef, duplicate.id, sourceIndex + 1);
       }
     }
   });

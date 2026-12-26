@@ -12,6 +12,7 @@ import {
   type KeybindingShortcut,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   THREAD_JUMP_KEYBINDING_COMMANDS,
+  TAB_NAVIGATION_COMMANDS,
 } from "@t3tools/contracts/keybindings";
 import {
   type FilePreviewScroll,
@@ -90,6 +91,7 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "thread.previous",
   "thread.next",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
+  ...TAB_NAVIGATION_COMMANDS,
   ...MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
 ]);
 

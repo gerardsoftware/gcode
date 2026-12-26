@@ -6,7 +6,13 @@ import { useNavigate } from "@tanstack/react-router";
 import type { MouseEvent } from "react";
 
 import { readIssueListPreferences } from "../components/issue/issueListPreferences";
-import { ISSUES_PANEL_REF, PULL_REQUESTS_PANEL_REF, useRightPanelStore } from "../rightPanelStore";
+import { usePanePlacement } from "./panePlacementContext";
+import {
+  ISSUES_PANEL_REF,
+  PULL_REQUESTS_PANEL_REF,
+  useRightPanelStore,
+  withSurfacePlacement,
+} from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readProjects } from "../state/entities";
 import { environmentServerConfigsAtom } from "../state/server";
@@ -31,6 +37,7 @@ export function useOpenIssueLink(
   trackers?: IssueTrackerConnectionList,
 ) => boolean {
   const navigate = useNavigate();
+  const panePlacement = usePanePlacement();
   return (event, targetUrl, targetEnvironmentId, trackers) => {
     // Shift and Alt keep their browser meaning (new window, download), as on commit links.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
@@ -82,10 +89,12 @@ export function useOpenIssueLink(
       }
       return true;
     }
-    useRightPanelStore.getState().openIssue(resolvedPanelRef, {
-      ...(resolvedPanelRef.environmentId === environmentId ? {} : { environmentId }),
-      ...surface,
-    });
+    withSurfacePlacement(panePlacement, () =>
+      useRightPanelStore.getState().openIssue(resolvedPanelRef, {
+        ...(resolvedPanelRef.environmentId === environmentId ? {} : { environmentId }),
+        ...surface,
+      }),
+    );
     return true;
   };
 }
