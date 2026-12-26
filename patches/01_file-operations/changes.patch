@@ -99,10 +99,10 @@ index 16f38f1596ff98786ea5ef6bf783b937377c50c7..4cb5c4a7b271649be64a1046944ee3b7
    const group = WsRpcGroup.omit(
      ...[...WsRpcGroup.requests.keys()].filter(
 diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
-index a81e62d707aa362d834196c1fc4b77fef041f689..9eb7059b5e261fdfc98fc11c17f2bcfdd0d416e6 100644
+index 1b905c09014e3d99aa7eefd6b22ee96593564104..415551393ccce6dd927f5eaeb2add937eab0bc86 100644
 --- a/apps/server/src/auth/RpcAuthorization.ts
 +++ b/apps/server/src/auth/RpcAuthorization.ts
-@@ -208,6 +208,10 @@ export const RPC_REQUIRED_SCOPES = {
+@@ -209,6 +209,10 @@ export const RPC_REQUIRED_SCOPES = {
    [WS_METHODS.projectsSearchContents]: AuthFilesystemReadScope,
    [WS_METHODS.projectsSearchEntries]: AuthFilesystemReadScope,
    [WS_METHODS.projectsWriteFile]: AuthFilesystemWriteScope,
@@ -114,10 +114,10 @@ index a81e62d707aa362d834196c1fc4b77fef041f689..9eb7059b5e261fdfc98fc11c17f2bcfd
    [WS_METHODS.projectsCreateNew]: AuthOrchestrationOperateScope,
    [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index 8012184b3e808a6236c7c8f236e0e9b8dec256d4..81f8dc94ed714a31ecaa984d3223e0c4f0316a17 100644
+index a45e39aab00c34fd50ccf5e7645384e55ab4c9f8..b8e628c4e1e4f85452adf08a90c1bbc59a59a2b6 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
-@@ -219,6 +219,10 @@ const RPC_AGGREGATES = {
+@@ -220,6 +220,10 @@ const RPC_AGGREGATES = {
    [WS_METHODS.projectsSearchContents]: "workspace",
    [WS_METHODS.projectsSearchEntries]: "workspace",
    [WS_METHODS.projectsWriteFile]: "workspace",
@@ -129,7 +129,7 @@ index 8012184b3e808a6236c7c8f236e0e9b8dec256d4..81f8dc94ed714a31ecaa984d3223e0c4
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.test.ts b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-index 74fdcee051336eff54297a3db34f1ff998e79fb1..0e42ec6b709635c2d248bed11203708f74f5d7a4 100644
+index d8ca974c8551fb3d13bf93871a9ab9b102f0866c..e86df3586e54655f6ee11c1b7b258f4562e2a1b6 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 @@ -20,6 +20,14 @@ import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
@@ -147,7 +147,7 @@ index 74fdcee051336eff54297a3db34f1ff998e79fb1..0e42ec6b709635c2d248bed11203708f
  const whitespaceFilePaths =
    HostProcess.Platform.defaultValue() === "win32"
      ? [" report.txt"]
-@@ -447,6 +455,322 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
+@@ -462,6 +470,322 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
      );
    });
  
@@ -471,7 +471,7 @@ index 74fdcee051336eff54297a3db34f1ff998e79fb1..0e42ec6b709635c2d248bed11203708f
      it.effect("rejects writes outside a known workspace", () =>
        Effect.gen(function* () {
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.ts b/apps/server/src/workspace/WorkspaceFileSystem.ts
-index 19341e88d16ac92d7f0e0bdf7791fedf39ec7732..d3013b102359b76cbfb5b931a0c323de4877342b 100644
+index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c687dfe5260 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.ts
 @@ -12,6 +12,10 @@ import type {
@@ -485,7 +485,7 @@ index 19341e88d16ac92d7f0e0bdf7791fedf39ec7732..d3013b102359b76cbfb5b931a0c323de
  } from "@t3tools/contracts/project";
  import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
  import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
-@@ -68,6 +72,12 @@ export const Realpath = Context.Reference<(target: string) => Promise<string>>(
+@@ -69,6 +73,12 @@ export const Realpath = Context.Reference<(target: string) => Promise<string>>(
    },
  );
  
@@ -498,7 +498,7 @@ index 19341e88d16ac92d7f0e0bdf7791fedf39ec7732..d3013b102359b76cbfb5b931a0c323de
  export class WorkspaceFileSystemOperationError extends Schema.TaggedError<WorkspaceFileSystemOperationError>()(
    "WorkspaceFileSystemOperationError",
    {
-@@ -154,6 +164,51 @@ export const WorkspaceFileSystemError = Schema.Union([
+@@ -155,6 +165,51 @@ export const WorkspaceFileSystemError = Schema.Union([
  ]);
  export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
  
@@ -550,7 +550,7 @@ index 19341e88d16ac92d7f0e0bdf7791fedf39ec7732..d3013b102359b76cbfb5b931a0c323de
  export class WorkspaceFileSystem extends Context.Service<
    WorkspaceFileSystem,
    {
-@@ -177,6 +232,26 @@ export class WorkspaceFileSystem extends Context.Service<
+@@ -178,6 +233,26 @@ export class WorkspaceFileSystem extends Context.Service<
        | WorkspacePaths.WorkspacePathOutsideRootError
        | KnownWorkspaces.UnknownWorkspaceError
      >;
@@ -577,7 +577,7 @@ index 19341e88d16ac92d7f0e0bdf7791fedf39ec7732..d3013b102359b76cbfb5b931a0c323de
    }
  >()("t3/workspace/WorkspaceFileSystem") {}
  
-@@ -660,9 +735,10 @@ export const make = Effect.gen(function* () {
+@@ -666,9 +741,10 @@ export const make = Effect.gen(function* () {
    });
  
    // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
@@ -591,7 +591,7 @@ index 19341e88d16ac92d7f0e0bdf7791fedf39ec7732..d3013b102359b76cbfb5b931a0c323de
      const target = yield* workspacePaths.resolveRelativePathWithinRoot({
        workspaceRoot: input.cwd,
        relativePath: input.relativePath,
-@@ -847,7 +923,181 @@ export const make = Effect.gen(function* () {
+@@ -859,7 +935,181 @@ export const make = Effect.gen(function* () {
      );
    });
  
@@ -775,7 +775,7 @@ index 19341e88d16ac92d7f0e0bdf7791fedf39ec7732..d3013b102359b76cbfb5b931a0c323de
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index af4092f5d65a078fce7b4604622e543c66a7ebed..3310608d1dbccac0837e9a7acb3587bca4e6905b 100644
+index 3598ae6623f56bead8b19f56cf2049f3900f86af..acf7bed7e02eb9f774c652f702bff4ecf561cc2f 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -89,6 +89,8 @@ import {
@@ -787,7 +787,7 @@ index af4092f5d65a078fce7b4604622e543c66a7ebed..3310608d1dbccac0837e9a7acb3587bc
    ProjectMutationError,
  } from "@t3tools/contracts/project";
  import { ProviderUploadFeedbackError } from "@t3tools/contracts/provider";
-@@ -1244,6 +1246,30 @@ function projectFileFailureContext(
+@@ -1246,6 +1248,30 @@ function projectFileFailureContext(
    }
  }
  
@@ -818,7 +818,7 @@ index af4092f5d65a078fce7b4604622e543c66a7ebed..3310608d1dbccac0837e9a7acb3587bc
  const PROVIDER_STATUS_DEBOUNCE_MS = 200;
  
  // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
-@@ -2496,6 +2522,9 @@ export const layerServerConfigWsRpc = (options: {
+@@ -2460,6 +2486,9 @@ export const layerServerConfigWsRpc = (options: {
            shellThreadFamilies: true,
            threadLinkMetadata: true,
            shellOlderSettled: true,
@@ -828,7 +828,7 @@ index af4092f5d65a078fce7b4604622e543c66a7ebed..3310608d1dbccac0837e9a7acb3587bc
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -4778,6 +4807,54 @@ const layerWsRpc = (
+@@ -4744,6 +4773,54 @@ const layerWsRpc = (
                    }),
                ),
              ),
@@ -1213,12 +1213,12 @@ index 0000000000000000000000000000000000000000..1c549bd238828f7930912bb9bb665ab3
 +  );
 +}
 diff --git a/apps/web/src/components/files/FileBrowserPanel.tsx b/apps/web/src/components/files/FileBrowserPanel.tsx
-index 11968b2ccbc7ca1fa1d4eec76243666e9cc0ac5b..44de19de7c1f5e7836d7b5ba3632b2d39eda2fca 100644
+index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e21a53637 100644
 --- a/apps/web/src/components/files/FileBrowserPanel.tsx
 +++ b/apps/web/src/components/files/FileBrowserPanel.tsx
 @@ -18,7 +18,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
  import * as Cause from "effect/Cause";
- import { T, useGT, useMessages } from "gt-react";
+ import { part, plural, T, useGT, useMessages } from "gt-react";
  import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react";
 -import { type Ref, useEffect, useEffectEvent, useRef, useState } from "react";
 +import { useAtomValue } from "@effect/atom-react";
@@ -1237,25 +1237,25 @@ index 11968b2ccbc7ca1fa1d4eec76243666e9cc0ac5b..44de19de7c1f5e7836d7b5ba3632b2d3
  
  interface FileBrowserPanelProps {
    environmentId: EnvironmentId;
-@@ -69,6 +74,8 @@ interface FileBrowserPanelProps {
-   selectedPathRevealId: number;
+@@ -70,6 +75,8 @@ interface FileBrowserPanelProps {
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
    onOpenFilePreview?: (relativePath: string) => void;
+   onSelectedFilesChange?: (paths: readonly string[]) => void;
 +  onClearSelection?: (() => void) | undefined;
 +  selectedFilePending?: boolean;
    /** Host-folder entries use absolute paths. Avoid full traversal: disable expand-all and search only
     * loaded folders. */
    hostFolder?: boolean;
-@@ -187,6 +194,8 @@ export default function FileBrowserPanel({
-   selectedPathRevealId,
+@@ -189,6 +196,8 @@ export default function FileBrowserPanel({
    onOpenFile,
    onOpenFilePreview,
+   onSelectedFilesChange,
 +  onClearSelection,
 +  selectedFilePending,
    onRefreshSelectedFile,
    workspaceMutationId,
    hostFolder = false,
-@@ -204,6 +213,31 @@ export default function FileBrowserPanel({
+@@ -206,6 +215,31 @@ export default function FileBrowserPanel({
    const fileContextMenu = useFileContextMenu(environmentId);
    const downloadFile = useFileDownload(environmentId);
    const copyFile = useFileCopy(environmentId);
@@ -1287,7 +1287,7 @@ index 11968b2ccbc7ca1fa1d4eec76243666e9cc0ac5b..44de19de7c1f5e7836d7b5ba3632b2d3
    const {
      entries: directoryEntries,
      load,
-@@ -274,6 +308,13 @@ export default function FileBrowserPanel({
+@@ -280,6 +314,13 @@ export default function FileBrowserPanel({
            [
              ...(isFile ? [{ id: "open-in-new-tab", label: gt`Open in new tab` }] : []),
              ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
@@ -1300,8 +1300,8 @@ index 11968b2ccbc7ca1fa1d4eec76243666e9cc0ac5b..44de19de7c1f5e7836d7b5ba3632b2d3
 +              : []),
              ...fileMenuItems,
              ...(downloadFile && item.kind !== "directory"
-               ? [{ id: "download", label: gt({ context: "verb, saves a file" })`Download` }]
-@@ -289,6 +330,21 @@ export default function FileBrowserPanel({
+               ? [
+@@ -303,6 +344,21 @@ export default function FileBrowserPanel({
            pointerIsFresh ? pointer.source : undefined,
          );
          if (clicked === null) return;
@@ -1323,7 +1323,7 @@ index 11968b2ccbc7ca1fa1d4eec76243666e9cc0ac5b..44de19de7c1f5e7836d7b5ba3632b2d3
          // Open-with submenu ids are absent from the top-level item list.
          const isFileMenuAction =
            fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
-@@ -352,6 +408,22 @@ export default function FileBrowserPanel({
+@@ -366,6 +422,22 @@ export default function FileBrowserPanel({
      },
    );
  
@@ -1346,7 +1346,7 @@ index 11968b2ccbc7ca1fa1d4eec76243666e9cc0ac5b..44de19de7c1f5e7836d7b5ba3632b2d3
    const loadingDirectoriesRef = useRef(loadingDirectories);
    const revalidateDirectory = useStableCallback(revalidate);
    const dragMention = createFileTreeDragMentionController({ mentionPath: panelPath });
-@@ -735,6 +807,56 @@ export default function FileBrowserPanel({
+@@ -753,6 +825,56 @@ export default function FileBrowserPanel({
            {gt`${{ error: error ?? pathSearch.error }} Click to retry.`}
          </button>
        ) : null}
@@ -1403,7 +1403,7 @@ index 11968b2ccbc7ca1fa1d4eec76243666e9cc0ac5b..44de19de7c1f5e7836d7b5ba3632b2d3
        {query.trim() && pathSearch.truncated && !pathSearch.isPending ? (
          <div className="px-3 py-1 text-xs text-muted-foreground">
            <T>More matches available. Refine your search.</T>
-@@ -753,16 +875,19 @@ export default function FileBrowserPanel({
+@@ -771,16 +893,19 @@ export default function FileBrowserPanel({
          </div>
        )}
        {hasNoSearchMatches ? (
@@ -1429,10 +1429,10 @@ index 11968b2ccbc7ca1fa1d4eec76243666e9cc0ac5b..44de19de7c1f5e7836d7b5ba3632b2d3
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 54efe6363e6a85ef9829bc7da8bce7fa8d900072..1c4afea84d64133d6d842ce2274ebb1283000ad3 100644
+index c733ec0411fc4f39fe83d3498e0754196c09d26c..09a22718c5714fcbebe6217ee7b9d758773c0634 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -214,6 +214,7 @@ interface FilePreviewPanelProps {
+@@ -215,6 +215,7 @@ interface FilePreviewPanelProps {
    revealRequestId: number;
    onSettleReveal?: ((relativePath: string, revealRequestId: number) => void) | undefined;
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -1440,7 +1440,7 @@ index 54efe6363e6a85ef9829bc7da8bce7fa8d900072..1c4afea84d64133d6d842ce2274ebb12
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1593,6 +1594,7 @@ function FilePreviewPanelContent({
+@@ -1613,6 +1614,7 @@ function FilePreviewPanelContent({
    revealRequestId,
    onSettleReveal,
    onOpenFile,
@@ -1448,20 +1448,20 @@ index 54efe6363e6a85ef9829bc7da8bce7fa8d900072..1c4afea84d64133d6d842ce2274ebb12
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2459,6 +2461,8 @@ function FilePreviewPanelContent({
-                   setRenderMarkdownPreferred(true);
+@@ -2503,6 +2505,8 @@ function FilePreviewPanelContent({
                    onOpenFile(path);
                  }}
+                 onSelectedFilesChange={setSelectedFiles}
 +                onClearSelection={onClearSelection}
 +                selectedFilePending={selectedFilePending}
                  answersPanelFind={!previewPath}
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index cf10d662817626281acd6fadfb37d4e32ad387cd..4cca1824713014deb89f5ad4df58f28da555ecd3 100644
+index d8053a5a825d7bdc3b94e426d442e24078547c00..f635754bcc1ec8dc06030721899dacd409845b62 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -13245,5 +13245,28 @@
+@@ -13389,5 +13389,28 @@
    "76185a608b08fc36": "gcode konnte nicht installiert werden",
    "f3c9d571827c4a3d": "gcode konnte nicht entfernt werden",
    "12c34fefa04d0e49": ["Die CLI von G Code als `gcode` in jedem Terminal in WSL (", ["distro"], ") ausführen."],
@@ -1492,10 +1492,10 @@ index cf10d662817626281acd6fadfb37d4e32ad387cd..4cca1824713014deb89f5ad4df58f28d
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 00ea18d1e89bb978548fb5533a8d5bfd48e488ee..d6e0381ccb5e7a4d0d6bb328f617db6328f8fb37 100644
+index a7b414352e5bf0d3413b354a6720453a324b03c7..a2ea6ed87082a4ee025f3d63cca323aaa92a33f4 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -12462,5 +12462,28 @@
+@@ -12606,5 +12606,28 @@
    "76185a608b08fc36": "Could not install gcode",
    "f3c9d571827c4a3d": "Could not remove gcode",
    "12c34fefa04d0e49": ["Run G Code's CLI as `gcode` from any terminal in WSL (", ["distro"], ")."],
@@ -1526,10 +1526,10 @@ index 00ea18d1e89bb978548fb5533a8d5bfd48e488ee..d6e0381ccb5e7a4d0d6bb328f617db63
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 5ee422516b083a452345c11ce4d285e4834bf7ef..608a9f05784a59100e331a0736aae23db1954843 100644
+index 11e115ac301830fc783a53a1b7d56387cfe13bdc..c6bd6400079153e696661f931e5da0e4f012688f 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -12996,5 +12996,28 @@
+@@ -13140,5 +13140,28 @@
    "76185a608b08fc36": "No se pudo instalar gcode",
    "f3c9d571827c4a3d": "No se pudo quitar gcode",
    "12c34fefa04d0e49": ["Ejecuta la CLI de G Code como `gcode` desde cualquier terminal en WSL (", ["distro"], ")."],
@@ -1560,10 +1560,10 @@ index 5ee422516b083a452345c11ce4d285e4834bf7ef..608a9f05784a59100e331a0736aae23d
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 5d933caeded89f031c059ad51512e0ca18836c14..041b4b93eb2edf048e5df19d4a8b2391e3d06c8d 100644
+index cadaa9646c66b00f1e7089a902da83aea457b597..73a05a4b26334d020a1d4e32fd6d810f29d6b6ad 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -13055,5 +13055,28 @@
+@@ -13199,5 +13199,28 @@
    "76185a608b08fc36": "Impossible d’installer gcode",
    "f3c9d571827c4a3d": "Impossible de supprimer gcode",
    "12c34fefa04d0e49": ["Exécutez la CLI de G Code sous le nom `gcode` depuis n’importe quel terminal dans WSL (", ["distro"], ")."],
@@ -1594,10 +1594,10 @@ index 5d933caeded89f031c059ad51512e0ca18836c14..041b4b93eb2edf048e5df19d4a8b2391
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index bb9b9ffb800b359ccb1ce67fc3f97dcb191b8a64..2663fe47c0603515edb8687cbb157c8f8279fe40 100644
+index 24928b9158003b6f9b38df46d0f686504d9ae70e..3ece8b11067d768a83639b1606fdc5fc0601b22f 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -13078,5 +13078,28 @@
+@@ -13222,5 +13222,28 @@
    "76185a608b08fc36": "gcode をインストールできませんでした",
    "f3c9d571827c4a3d": "gcode を削除できませんでした",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ") のどのターミナルからでも、G Code の CLI を `gcode` として実行できるようにします。"],
@@ -1628,10 +1628,10 @@ index bb9b9ffb800b359ccb1ce67fc3f97dcb191b8a64..2663fe47c0603515edb8687cbb157c8f
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 13b318e10660881b2e09b9e24e9f0c281cd57e10..57b5975e7a4ff1c90323d3dc16317e8bb4a55b11 100644
+index bf50b91c7c57b73399b2456fda6c4e9c2169366a..d2261935d7c23ec84337d86e7448c19957647cf7 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -12236,5 +12236,28 @@
+@@ -12380,5 +12380,28 @@
    "76185a608b08fc36": "gcode를 설치할 수 없습니다",
    "f3c9d571827c4a3d": "gcode를 제거할 수 없습니다",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ")의 어느 터미널에서나 G Code의 CLI를 `gcode`로 실행합니다."],
@@ -1662,10 +1662,10 @@ index 13b318e10660881b2e09b9e24e9f0c281cd57e10..57b5975e7a4ff1c90323d3dc16317e8b
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index e84c930944877b17f67681f2f0dd4de24c3fc57c..3a7a0517f6bdb4a37fa8739079a8c21ba456eb09 100644
+index bb8bc14666e7f541fc6482968a57177a3c5f5b62..1ee3ac7d23240a079b0708e4dcc198dc2ae3b112 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -13794,5 +13794,28 @@
+@@ -13954,5 +13954,28 @@
    "76185a608b08fc36": "Nie udało się zainstalować gcode",
    "f3c9d571827c4a3d": "Nie udało się usunąć gcode",
    "12c34fefa04d0e49": ["Uruchamiaj CLI G Code jako `gcode` z dowolnego terminala w WSL (", ["distro"], ")."],
@@ -1696,10 +1696,10 @@ index e84c930944877b17f67681f2f0dd4de24c3fc57c..3a7a0517f6bdb4a37fa8739079a8c21b
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 52708a201b17b1b8d300de72219f26de5e502b09..24e58e1a01d314454a6b8ed11871e13b363da827 100644
+index 12eb093615b7223e79ba31b596811d2c8d7e677e..942e04fac8734163f502ebe3cd423b586a08421a 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -12956,5 +12956,28 @@
+@@ -13100,5 +13100,28 @@
    "76185a608b08fc36": "Não foi possível instalar o gcode",
    "f3c9d571827c4a3d": "Não foi possível remover o gcode",
    "12c34fefa04d0e49": ["Execute o CLI do G Code como `gcode` em qualquer terminal no WSL (", ["distro"], ")."],
@@ -1730,10 +1730,10 @@ index 52708a201b17b1b8d300de72219f26de5e502b09..24e58e1a01d314454a6b8ed11871e13b
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index f29baf47b755d560845e1c1c990eb28869ec8996..a17fbb9ffa6a6aed8accd1207f1c1cfa4bb7c5a5 100644
+index 8d37eacf843b32570947225de4d83ddc04d3ddc6..e550e260180f7d180ced1c9725b65ade195670d9 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -13724,5 +13724,28 @@
+@@ -13884,5 +13884,28 @@
    "76185a608b08fc36": "Не удалось установить gcode",
    "f3c9d571827c4a3d": "Не удалось удалить gcode",
    "12c34fefa04d0e49": ["Запускайте CLI G Code как `gcode` из любого терминала в WSL (", ["distro"], ")."],
@@ -1764,10 +1764,10 @@ index f29baf47b755d560845e1c1c990eb28869ec8996..a17fbb9ffa6a6aed8accd1207f1c1cfa
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 9e6c247a0e7169ad7a0a1347b698928ea40dd976..58f271a3eb56073b86bb9058c41814512f74fd11 100644
+index 73090506c4a072aacd7f33ec84fed0b5407c42bf..d0508dd6b603d58333d0d7ef84bdc887c27e61e1 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -12736,5 +12736,28 @@
+@@ -12880,5 +12880,28 @@
    "76185a608b08fc36": "Kunde inte installera gcode",
    "f3c9d571827c4a3d": "Kunde inte ta bort gcode",
    "12c34fefa04d0e49": ["Kör G Codes CLI som `gcode` från valfri terminal i WSL (", ["distro"], ")."],
@@ -1798,10 +1798,10 @@ index 9e6c247a0e7169ad7a0a1347b698928ea40dd976..58f271a3eb56073b86bb9058c4181451
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 8de5a35514908e8ff7034ba31aae59fa8eb66afc..926c97280b540c9a905f010a917a51b7fc6a6dd8 100644
+index 226886da00c795277c51b1efbdcad9385eec7bf1..a9f7ef6896db6e4051117b1d051f2c116a4b60cf 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -12023,5 +12023,28 @@
+@@ -12167,5 +12167,28 @@
    "76185a608b08fc36": "无法安装 gcode",
    "f3c9d571827c4a3d": "无法移除 gcode",
    "12c34fefa04d0e49": ["在 WSL (", ["distro"], ") 的任意终端通过 `gcode` 运行 G Code 的 CLI。"],
@@ -1856,10 +1856,10 @@ index ededb90d66b0d464f644fb0c23126a7ba25708d1..e0a8aeaea7c90dc02dcfc6b6e543a7c5
  
  Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
 diff --git a/docs/user/remote-access.md b/docs/user/remote-access.md
-index 743d2e1cb96dfd3e9fe56201457d3eb61fadca31..e2c13aa84634e614208d09e57dc3c7fa33018764 100644
+index 760723b786fa6884b8f433bcae1dead44994edcf..826dd151e3af9ef788f76d67e4edef82f223d0f2 100644
 --- a/docs/user/remote-access.md
 +++ b/docs/user/remote-access.md
-@@ -156,6 +156,8 @@ Open a device to revoke it on every environment shown that lists it and that you
+@@ -160,6 +160,8 @@ Open a device to revoke it on every environment shown that lists it and that you
  
  Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
  
@@ -2184,10 +2184,10 @@ index e04f164e003bbe4ff461594e0f88b72e1cdc2375..70799759cbb57dbfd8d91e4f4fb21591
    // Stopping a server signals its processes, as closing a terminal does.
    [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
 diff --git a/packages/contracts/src/project.ts b/packages/contracts/src/project.ts
-index 1582adeeec2d6e9bd65f918ea826e4ae698eb75e..8fbf823b5e2e276eb090f02b552d3e0c50d6f161 100644
+index fa14067090dd146cbb271ba1dce15c49268c7b5e..b70465c0ce7bede1d4ecb2baff01dc6ee321f5a2 100644
 --- a/packages/contracts/src/project.ts
 +++ b/packages/contracts/src/project.ts
-@@ -576,6 +576,58 @@ export const ProjectWriteFileResult = Schema.Struct({
+@@ -580,6 +580,58 @@ export const ProjectWriteFileResult = Schema.Struct({
  });
  export type ProjectWriteFileResult = typeof ProjectWriteFileResult.Type;
  
@@ -2247,7 +2247,7 @@ index 1582adeeec2d6e9bd65f918ea826e4ae698eb75e..8fbf823b5e2e276eb090f02b552d3e0c
    projectId: ProjectId,
  });
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index 342759fea8effb5ab9debe4de8d48de85d049311..29ac5b0a967622008330caeee1b96991b70acf09 100644
+index d30f5d94f094bb89eeaa06f88ca6d10b1631f416..4dea7eea904777058ddf049a44954206c9faf1ac 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
 @@ -342,6 +342,12 @@ import {
@@ -2263,7 +2263,7 @@ index 342759fea8effb5ab9debe4de8d48de85d049311..29ac5b0a967622008330caeee1b96991
    ProjectWriteFileInput,
    ProjectWriteFileResult,
  } from "./project.ts";
-@@ -549,6 +555,10 @@ export const WS_METHODS = {
+@@ -550,6 +556,10 @@ export const WS_METHODS = {
    projectsSearchContents: "projects.searchContents",
    projectsSearchEntries: "projects.searchEntries",
    projectsWriteFile: "projects.writeFile",
@@ -2274,7 +2274,7 @@ index 342759fea8effb5ab9debe4de8d48de85d049311..29ac5b0a967622008330caeee1b96991
    projectsMutate: "projects.mutate",
    projectsEnsureScratch: "projects.ensureScratch",
    projectsCreateNew: "projects.createNew",
-@@ -1868,6 +1878,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
+@@ -1876,6 +1886,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
    error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
  });
  
@@ -2304,7 +2304,7 @@ index 342759fea8effb5ab9debe4de8d48de85d049311..29ac5b0a967622008330caeee1b96991
  const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
    payload: ProjectMutation,
    success: Project,
-@@ -2974,6 +3007,10 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2983,6 +3016,10 @@ export const WsRpcGroup = RpcGroup.make(
    WsProjectsCreateFromThreadRpc,
    WsThreadsMoveWorkspaceRpc,
    WsProjectsWriteFileRpc,
