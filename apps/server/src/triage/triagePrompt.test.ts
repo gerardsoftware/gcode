@@ -7,7 +7,6 @@ import { assert, it } from "@effect/vitest";
 import { TRIAGE_PLAYBOOK } from "./triagePrompt.ts";
 
 it("stays byte-identical to .github/triage/PLAYBOOK.md", () => {
-  // Older releases fetch the repository playbook.
   const canonicalPath = NodePath.join(
     import.meta.dirname,
     "../../../../.github/triage/PLAYBOOK.md",

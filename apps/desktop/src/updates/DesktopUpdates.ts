@@ -738,7 +738,7 @@ export const make = Effect.gen(function* () {
     yield* logUpdaterWarning(message);
   });
 
-  const updateRestartMarkerDir = environment.path.join(environment.baseDir, "runtime");
+  const updateRestartMarkerDir = environment.path.join(environment.baseDir, "gcode");
 
   const updateDownloadAttempts = Effect.fn("desktop.updates.updateDownloadAttempts")(
     function* (path: string, version: string, action: "background" | "explicit" | "complete") {
@@ -1708,7 +1708,7 @@ export const make = Effect.gen(function* () {
       if (Option.isSome(channelBlockedReason(nextChannel))) {
         return yield* new DesktopUpdateChannelManagedError({
           channel: nextChannel,
-          policyMessage: policy.message ?? "Your administrator manages T3 Code updates.",
+          policyMessage: policy.message ?? "Your administrator manages G Code updates.",
         });
       }
       // A background check holds the updater only briefly, so wait it out instead of refusing.
