@@ -33,6 +33,7 @@ export type ThreadActionMenuId =
   | "continue-elsewhere"
   | "copy"
   | "copy-path"
+  | "copy-windows-path"
   | "copy-branch"
   | "copy-thread"
   | "copy-thread-id"
@@ -45,6 +46,7 @@ export type GroupMenuId = "groups" | "group" | `group:${string}` | "ungroup";
 export type DraftActionMenuId =
   | "copy"
   | "copy-path"
+  | "copy-windows-path"
   | "copy-branch"
   | "project-settings"
   | "discard";
@@ -52,6 +54,7 @@ export type DraftActionMenuId =
 export function buildDraftActionMenuItems(
   options: {
     readonly hasPath: boolean;
+    readonly wsl?: boolean;
     readonly hasBranch: boolean;
     readonly hasProject: boolean;
   },
@@ -64,15 +67,7 @@ export function buildDraftActionMenuItems(
       icon: "copy",
       disabled: !options.hasPath && !options.hasBranch,
       children: [
-        ...(options.hasPath
-          ? [
-              {
-                id: "copy-path" as const,
-                label: resolve(msg({ context: "copy the file path" })`Path`),
-                icon: "folder",
-              },
-            ]
-          : []),
+        ...(options.hasPath ? workspaceCopyItems(options.wsl, resolve) : []),
         ...(options.hasBranch
           ? [
               {
@@ -105,6 +100,7 @@ export function buildDraftActionMenuItems(
 
 export interface ThreadActionMenuState {
   readonly canOperate: boolean;
+  readonly wsl?: boolean;
   /** Settle, snooze and their undo stay available until the host denies the operate scope. */
   readonly canTriage?: boolean;
   readonly canFind?: boolean;
@@ -175,6 +171,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "share-guest",
     "copy",
     "copy-path",
+    "copy-windows-path",
     "copy-branch",
     "copy-thread",
     "copy-thread-id",
@@ -293,9 +290,36 @@ function snoozeChildren(
   ];
 }
 
+function workspaceCopyItems(
+  wsl: boolean | undefined,
+  resolve: MessageResolver,
+  separatorBefore = false,
+) {
+  return [
+    {
+      id: "copy-path" as const,
+      label: wsl
+        ? resolve(msg("Copy Linux path"))
+        : resolve(msg({ context: "copy the file path" })`Path`),
+      icon: "folder" as const,
+      ...(separatorBefore ? { separatorBefore } : {}),
+    },
+    ...(wsl
+      ? [
+          {
+            id: "copy-windows-path" as const,
+            label: resolve(msg("Copy Windows path")),
+            icon: "folder" as const,
+          },
+        ]
+      : []),
+  ];
+}
+
 /** Thread identifiers first, then workspace details. */
 function copyChildren(
   branch: string | null,
+  wsl: boolean | undefined,
   resolve: MessageResolver,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   return [
@@ -310,12 +334,7 @@ function copyChildren(
           },
         ]
       : []),
-    {
-      id: "copy-path",
-      label: resolve(msg({ context: "copy the file path" })`Path`),
-      icon: "folder",
-      separatorBefore: !branch,
-    },
+    ...workspaceCopyItems(wsl, resolve, !branch),
   ];
 }
 
@@ -513,7 +532,9 @@ export function buildSidebarThreadMenuItems(
       {
         id: "copy",
         label: resolve(msg({ context: "submenu of other things to copy" })`Copy other`),
-        children: copyChildren(state.branch, resolve).map(({ icon: _icon, ...child }) => child),
+        children: copyChildren(state.branch, state.wsl, resolve).map(
+          ({ icon: _icon, ...child }) => child,
+        ),
       },
     ],
     [
@@ -692,7 +713,7 @@ export function buildThreadActionMenuItems(
       id: "copy",
       label: resolve(msg({ context: "submenu of other things to copy" })`Copy other`),
       icon: "copy",
-      children: copyChildren(state.branch, resolve),
+      children: copyChildren(state.branch, state.wsl, resolve),
     },
     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
     {

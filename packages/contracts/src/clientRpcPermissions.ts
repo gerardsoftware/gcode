@@ -27,6 +27,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mcpGatewaySignInComplete]: AuthProvidersManageScope,
   [WS_METHODS.mcpGatewaySignOut]: AuthProvidersManageScope,
   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
+  [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsCreateFile]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsCreateDirectory]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsRenameEntry]: AuthFilesystemWriteScope,

@@ -3,7 +3,10 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewCloseInput, PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 
-import { rendersServerTabNatively } from "~/browser/previewRuntime";
+import {
+  desktopBrowserEnvironmentIdsAtom,
+  rendersServerTabNatively,
+} from "~/browser/previewRuntime";
 import type { SurfacePlacement } from "~/rightPanelStore";
 import { useClosedViewStore } from "~/closedViewStore";
 import {
@@ -12,7 +15,6 @@ import {
   markPreviewSessionClosing,
 } from "~/previewStateStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 
 interface ClosePreviewSessionInput<E> {
   readonly closePreview: (input: {
@@ -32,7 +34,7 @@ export async function closePreviewSession<E>(
   // server has unloaded it.
   const keepMounted = rendersServerTabNatively(
     input.threadRef.environmentId,
-    appAtomRegistry.get(primaryEnvironmentIdAtom),
+    appAtomRegistry.get(desktopBrowserEnvironmentIdsAtom),
     input.snapshot,
   );
   let fallbackTabId: string | undefined;
