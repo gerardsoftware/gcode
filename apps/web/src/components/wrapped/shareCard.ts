@@ -14,7 +14,7 @@ import {
   formatHourLabel,
   type Rect,
   type Scene,
-  T3_MARK,
+  G_CODE_MARK,
   text,
 } from "./scene";
 import * as format from "./format";
@@ -92,11 +92,11 @@ export function buildShareCard(
   const nameDim = frame === "light" ? "rgba(11,13,18,.62)" : "rgba(244,239,230,.66)";
   const nameSize = capH / CAP_HEIGHT;
   const nameBase = edge + (band - capH) / 2 - 7 + capH;
-  const markScale = capH / T3_MARK.h;
-  const codeX = edge + 8 + T3_MARK.w * markScale + capH * 0.3;
+  const markScale = capH / G_CODE_MARK.h;
+  const codeX = edge + 8 + G_CODE_MARK.w * markScale + capH * 0.3;
   o.push({
     k: "mark",
-    mark: T3_MARK,
+    mark: G_CODE_MARK,
     x: edge + 8,
     y: nameBase - capH,
     scale: markScale,
