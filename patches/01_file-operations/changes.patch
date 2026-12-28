@@ -775,7 +775,7 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 7d4872642c7022102dfae7578945596408726d92..76cc534a73d300dfff7e80439ce8f37a48a1e7d2 100644
+index da9572144e11f79f245b6e1333b9dae2fb179b1a..8fdfc17ceb12f794f57ae08d976e7a66921e4272 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -89,6 +89,8 @@ import {
@@ -1458,10 +1458,10 @@ index 3e4e2f6001be29c6a1f18070ecf541445cc70ead..4324518b482fe5b99b8eac2b9b8ce316
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 95defee6cab5a8913b03a10869173adee878729a..a8f4927a85460930bbc89e75b5f5b5666fa61728 100644
+index 32d68c48859496715ebfd1e9c7f576600e7690d0..e0652126443800e851a5388e83e112ada052ff4a 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -13405,5 +13405,28 @@
+@@ -13407,5 +13407,28 @@
    "76185a608b08fc36": "gcode konnte nicht installiert werden",
    "f3c9d571827c4a3d": "gcode konnte nicht entfernt werden",
    "12c34fefa04d0e49": ["Die CLI von G Code als `gcode` in jedem Terminal in WSL (", ["distro"], ") ausführen."],
@@ -1492,10 +1492,10 @@ index 95defee6cab5a8913b03a10869173adee878729a..a8f4927a85460930bbc89e75b5f5b566
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 62807b5c5b14d389b9205fc05574c772f401d38f..662a74dbddf0bc6a7c5b8bdc77b4af28c6e5a37c 100644
+index c91485cbced2e6240e45b9f1e66c47640b505bde..0272f55a925b10d4aa5d61483e747e1684f5d693 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -12622,5 +12622,28 @@
+@@ -12624,5 +12624,28 @@
    "76185a608b08fc36": "Could not install gcode",
    "f3c9d571827c4a3d": "Could not remove gcode",
    "12c34fefa04d0e49": ["Run G Code's CLI as `gcode` from any terminal in WSL (", ["distro"], ")."],
@@ -1526,10 +1526,10 @@ index 62807b5c5b14d389b9205fc05574c772f401d38f..662a74dbddf0bc6a7c5b8bdc77b4af28
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 8feb540b4d0b5f8d8cb881f454ea7f8c35f074be..30977ce3e157fbaaf4133bdc9cfe2cb8762c8ea5 100644
+index 5ca77da987e62f093eda9294a0410fb4c4fbbb53..bb1db0aeaeec2491563d5e34d8823f7aaef10c93 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -13156,5 +13156,28 @@
+@@ -13158,5 +13158,28 @@
    "76185a608b08fc36": "No se pudo instalar gcode",
    "f3c9d571827c4a3d": "No se pudo quitar gcode",
    "12c34fefa04d0e49": ["Ejecuta la CLI de G Code como `gcode` desde cualquier terminal en WSL (", ["distro"], ")."],
@@ -1560,10 +1560,10 @@ index 8feb540b4d0b5f8d8cb881f454ea7f8c35f074be..30977ce3e157fbaaf4133bdc9cfe2cb8
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 651441cd9cc135bcc675acff8decc706772c49d1..aa81aa36e1908d80c3f039793e60b5b56b075019 100644
+index 2ad66d8890c95974402b41a3391c4ce28f8e5532..14d6b684d1d7cd9c4573b5776b76195205210d29 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -13215,5 +13215,28 @@
+@@ -13217,5 +13217,28 @@
    "76185a608b08fc36": "Impossible d’installer gcode",
    "f3c9d571827c4a3d": "Impossible de supprimer gcode",
    "12c34fefa04d0e49": ["Exécutez la CLI de G Code sous le nom `gcode` depuis n’importe quel terminal dans WSL (", ["distro"], ")."],
@@ -1594,10 +1594,10 @@ index 651441cd9cc135bcc675acff8decc706772c49d1..aa81aa36e1908d80c3f039793e60b5b5
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index d4acb79b66779d4796643debf488096382a37d65..191c59107ccd1c940d32afeb166e48332df3fd2b 100644
+index 8ab882f38970f14e41aae7e870fff43253d87d76..0643a852add36efdcfcc4a4f800c50a5edaad42f 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -13238,5 +13238,28 @@
+@@ -13240,5 +13240,28 @@
    "76185a608b08fc36": "gcode をインストールできませんでした",
    "f3c9d571827c4a3d": "gcode を削除できませんでした",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ") のどのターミナルからでも、G Code の CLI を `gcode` として実行できるようにします。"],
@@ -1628,10 +1628,10 @@ index d4acb79b66779d4796643debf488096382a37d65..191c59107ccd1c940d32afeb166e4833
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 0b121495d443f0172d34e4e0e63b8e8a20029151..4a4b89b71332d4640ffa92bd018a368a4e637f1f 100644
+index 97582cac29a469f3707d1aad48157413474decbd..a2aee4b243524affe79783a541498a6854666e63 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -12396,5 +12396,28 @@
+@@ -12398,5 +12398,28 @@
    "76185a608b08fc36": "gcode를 설치할 수 없습니다",
    "f3c9d571827c4a3d": "gcode를 제거할 수 없습니다",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ")의 어느 터미널에서나 G Code의 CLI를 `gcode`로 실행합니다."],
@@ -1662,10 +1662,10 @@ index 0b121495d443f0172d34e4e0e63b8e8a20029151..4a4b89b71332d4640ffa92bd018a368a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 4268aef077b705440b7b89e11c85e566b2868d92..3cf660baf48f7bb3db4f6114000a8d6f22be969a 100644
+index 15b04146984b15216563829ac354fedce23bda1f..774c8a86bfcc161ccbd662d8e1b6802751869a0c 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -13981,5 +13981,28 @@
+@@ -13983,5 +13983,28 @@
    "76185a608b08fc36": "Nie udało się zainstalować gcode",
    "f3c9d571827c4a3d": "Nie udało się usunąć gcode",
    "12c34fefa04d0e49": ["Uruchamiaj CLI G Code jako `gcode` z dowolnego terminala w WSL (", ["distro"], ")."],
@@ -1696,10 +1696,10 @@ index 4268aef077b705440b7b89e11c85e566b2868d92..3cf660baf48f7bb3db4f6114000a8d6f
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index ad79a355c404868e99e7748dab883f57bb42f08a..7d534654409f616c48b1a7bff91340b96cc65265 100644
+index 4829f0454432a839be43b752346396dfbd1927b8..65376bc66e0f2115d1f35d11c3f11da881d7e903 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -13116,5 +13116,28 @@
+@@ -13118,5 +13118,28 @@
    "76185a608b08fc36": "Não foi possível instalar o gcode",
    "f3c9d571827c4a3d": "Não foi possível remover o gcode",
    "12c34fefa04d0e49": ["Execute o CLI do G Code como `gcode` em qualquer terminal no WSL (", ["distro"], ")."],
@@ -1730,10 +1730,10 @@ index ad79a355c404868e99e7748dab883f57bb42f08a..7d534654409f616c48b1a7bff91340b9
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index c10bf9d4c7c92ea2e37d259b56642c4944d25d00..62492393b357a84f0c1a80c279579ef2bc476cec 100644
+index df047cb481a56ac95af3197ea06477720fa9bcc3..c4aa4d6229b0e22d207d1b80015d1a94e9e4a1d7 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -13911,5 +13911,28 @@
+@@ -13913,5 +13913,28 @@
    "76185a608b08fc36": "Не удалось установить gcode",
    "f3c9d571827c4a3d": "Не удалось удалить gcode",
    "12c34fefa04d0e49": ["Запускайте CLI G Code как `gcode` из любого терминала в WSL (", ["distro"], ")."],
@@ -1764,10 +1764,10 @@ index c10bf9d4c7c92ea2e37d259b56642c4944d25d00..62492393b357a84f0c1a80c279579ef2
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 033f9d1f32b9ee6aa6e0869f316fa6b92a807c29..c4edd5b75bf16ba1343a384faebcae755f6cbd66 100644
+index 7c3418a84abd47c0649f6239d106440d766d721d..e9df1e90f3055e1b228e7e410b6517f202420442 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -12896,5 +12896,28 @@
+@@ -12898,5 +12898,28 @@
    "76185a608b08fc36": "Kunde inte installera gcode",
    "f3c9d571827c4a3d": "Kunde inte ta bort gcode",
    "12c34fefa04d0e49": ["Kör G Codes CLI som `gcode` från valfri terminal i WSL (", ["distro"], ")."],
@@ -1798,10 +1798,10 @@ index 033f9d1f32b9ee6aa6e0869f316fa6b92a807c29..c4edd5b75bf16ba1343a384faebcae75
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 1f061922ce07231ac1ddc955c9fc57fad7b965c5..eb21852094ba14a2c09e6c08c851231d774f3ca3 100644
+index f5cebb18febdd3dfbb88e40c8117870813b38e66..fcff029b662ca92c573689ed7a5ac3cad482a88c 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -12183,5 +12183,28 @@
+@@ -12185,5 +12185,28 @@
    "76185a608b08fc36": "无法安装 gcode",
    "f3c9d571827c4a3d": "无法移除 gcode",
    "12c34fefa04d0e49": ["在 WSL (", ["distro"], ") 的任意终端通过 `gcode` 运行 G Code 的 CLI。"],
@@ -1832,10 +1832,10 @@ index 1f061922ce07231ac1ddc955c9fc57fad7b965c5..eb21852094ba14a2c09e6c08c851231d
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index 7f839ed6e8a2aec8bf5b5757dd94cb50028eddb8..506055e5ffd245791a8fd6c106ab45483c40c2e0 100644
+index 40a8ccb00484e3c92a0657f1c34b7f22bd4d0bc8..f5fac8d4bfde19fe181f044fd908a4b210cc8aae 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
-@@ -213,6 +213,19 @@ Select an image or video attachment or link to preview it.
+@@ -216,6 +216,19 @@ Select an image or video attachment or link to preview it.
  
  File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
  

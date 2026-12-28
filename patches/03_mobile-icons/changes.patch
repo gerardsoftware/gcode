@@ -1204,10 +1204,10 @@ index 0000000000000000000000000000000000000000..4d635974cee9df713753f13fff6e5765
 +  return png;
 +}
 diff --git a/apps/server/src/ws.test.ts b/apps/server/src/ws.test.ts
-index d9e3190489d586cfaa4990e1756a28466185dc7a..b9fc67adbadf61c47579884051027b646bbdae90 100644
+index ab7e49f0eae0eb8e3e1cd61e1645edc440acdcf3..34e6fc8a38fda6d9945fab40efaa7248c9af9daf 100644
 --- a/apps/server/src/ws.test.ts
 +++ b/apps/server/src/ws.test.ts
-@@ -649,6 +649,81 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
+@@ -650,6 +650,81 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
      );
    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer));
  
@@ -1290,7 +1290,7 @@ index d9e3190489d586cfaa4990e1756a28466185dc7a..b9fc67adbadf61c47579884051027b64
    resumeSkipsUnknownTypes("thread"),
  );
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 76cc534a73d300dfff7e80439ce8f37a48a1e7d2..a357c8650f264c305c4ec5ba9da6b67922e391de 100644
+index 8fdfc17ceb12f794f57ae08d976e7a66921e4272..e31b927e20d57379de1162c473ea3cb5c9ef5e3b 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -255,6 +255,11 @@ import {
@@ -1855,10 +1855,10 @@ index b70465c0ce7bede1d4ecb2baff01dc6ee321f5a2..140241bba05a5e4b512930d623a98073
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 41134e6f80b9619472b20eadcdf8f5d7689b8b90..79ee28d37d21d05e60fa274f1dbd5947dadadb18 100644
+index 2e5c839e7a89771ddba38fd3b75d716e1b941469..5adee7abfdcce0d61822de45a4f94dc36877f0e1 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -221,6 +221,7 @@
+@@ -222,6 +222,7 @@
      "./paletteSearchCopy": "./src/paletteSearchCopy.ts",
      "./markdownTaskEdits": "./src/markdownTaskEdits.ts",
      "./threadFindBlockTags": "./src/threadFindBlockTags.ts",
@@ -1866,7 +1866,7 @@ index 41134e6f80b9619472b20eadcdf8f5d7689b8b90..79ee28d37d21d05e60fa274f1dbd5947
      "./assistantInsights": "./src/assistantInsights.ts",
      "./hostRequest": "./src/hostRequest.ts",
      "./turnFoldReplies": "./src/turnFoldReplies.ts"
-@@ -236,6 +237,7 @@
+@@ -237,6 +238,7 @@
      "hast-util-sanitize": "^5.0.2",
      "jsonc-parser": "catalog:",
      "jszip": "catalog:",
@@ -1907,7 +1907,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 4a200818ec571b127c17e0d968c186c5fa4aa8cd..6ff28c735d9a4560b875b988d949ffc2bfe4915e 100644
+index c2803924726a9f5764658d4e87092b70b614ab78..c53ea36544dc2b2d4299e48046ab87f9c67fbb0b 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -270,6 +270,9 @@ catalogs:
@@ -1942,7 +1942,7 @@ index 4a200818ec571b127c17e0d968c186c5fa4aa8cd..6ff28c735d9a4560b875b988d949ffc2
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2577,6 +2586,9 @@ importers:
+@@ -2602,6 +2611,9 @@ importers:
        jszip:
          specifier: 'catalog:'
          version: 3.10.1
