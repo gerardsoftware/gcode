@@ -100,7 +100,7 @@ export const OpenInPicker = memo(function OpenInPicker({
   );
   // Remote editors run on the viewing machine; only desktop can probe that PATH.
   const effectiveEditors = remote.mode === "local-exec" ? availableEditors : remoteCapableEditors;
-  const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors);
+  const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors, environmentId);
   const isEditorUnavailable = (editor: EditorId | null) =>
     editor === "file-manager" && fileManagerAction === "unavailable";
 
@@ -122,7 +122,7 @@ export const OpenInPicker = memo(function OpenInPicker({
       const opened = await openRemoteEditorUrl(url);
       if (!opened) return false;
       markRemoteHintSeen();
-      setPreferredEditor(editor);
+      if (editorId !== null) setPreferredEditor(editor);
       return true;
     }
     if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
@@ -135,8 +135,9 @@ export const OpenInPicker = memo(function OpenInPicker({
         ...(fileManagerAction === "reveal" && editor === "file-manager" ? { reveal: true } : {}),
       },
     });
-    setPreferredEditor(editor);
-    return (await result)._tag === "Success";
+    if ((await result)._tag !== "Success") return false;
+    if (editorId !== null) setPreferredEditor(editor);
+    return true;
   };
 
   const backgroundThread = use(BackgroundThreadContext);
@@ -216,7 +217,7 @@ export const OpenInPicker = memo(function OpenInPicker({
       {...(enableShortcut && !backgroundThread ? { [OPEN_FAVORITE_EDITOR_ATTRIBUTE]: "" } : {})}
       onClick={() => {
         if (!primaryOption) return;
-        void openInEditor(primaryOption.value).then((opened) => {
+        void openInEditor(null).then((opened) => {
           if (opened) announce(gt`Opened in ${{ editor: primaryOption.label }}`);
         });
       }}
