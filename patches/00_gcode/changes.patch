@@ -41,10 +41,10 @@ index 56e3f03525e0135bbcd15806f21de6598c63db30..044b488abb49b8a706df7e78cf7cc12d
 -and safe harbor terms for good-faith research.
 +For vulnerabilities in upstream T3 Code or services operated by T3 Tools, follow the [T3 Code security policy](https://t3.codes/security-policy).
 diff --git a/.github/pull_request_template.md b/.github/pull_request_template.md
-index 611785a4f535139d6c6259a96d5c44ca46172ca0..db45c1540d2f9298e9b4e7e9963f47d9d66127df 100644
+index 611785a4f535139d6c6259a96d5c44ca46172ca0..3389de0660b7a95d36351a19d72e60ed9c0ffa35 100644
 --- a/.github/pull_request_template.md
 +++ b/.github/pull_request_template.md
-@@ -1,50 +1,17 @@
+@@ -1,50 +1,18 @@
  <!--
 -Read CONTRIBUTING.md before opening a PR. Review capacity is limited, and meeting
 -the requirements does not guarantee review or merging. Solve one underlying problem.
@@ -87,7 +87,8 @@ index 611785a4f535139d6c6259a96d5c44ca46172ca0..db45c1540d2f9298e9b4e7e9963f47d9
 -small fix of an obvious bug, say why it needs no issue. If a maintainer asked for
 -this PR, link the request. -->
 +<!-- Show an after-only screenshot or demo. For UI changes, show the interaction in
-+light and dark modes. Store patch media beside the patch README. -->
++light and dark modes. Record interactions as 60 fps MP4s. Store patch media
++beside the patch README on dev. -->
  
  ## Verification
  
@@ -4208,10 +4209,10 @@ index ee2f7e7711daa104ffa494fc5bd418d77b0aea83..bc9c750a4adf4fb49f83280e564e0749
  
  ## Documentation
 diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
-index 8780eda18a5d1c87fcf598eb4ec6dac5133a3655..2ec2e15490838a56168628d05cbd0de344208d9b 100644
+index 8780eda18a5d1c87fcf598eb4ec6dac5133a3655..b35319d5d40fb4306aaebded5e2b51e628aefa13 100644
 --- a/CONTRIBUTING.md
 +++ b/CONTRIBUTING.md
-@@ -1,147 +1,67 @@
+@@ -1,147 +1,73 @@
 -# Contributing
 +# Contributing to G Code
  
@@ -4233,11 +4234,11 @@ index 8780eda18a5d1c87fcf598eb4ec6dac5133a3655..2ec2e15490838a56168628d05cbd0de3
 +## Change a Patch
  
 -If you're looking for things to contribute, here's my advice: Don't.
-+1. Clone `https://github.com/gerardsoftware/gcode.git` and keep the root checkout on `main`. Develop and test application changes in a checkout under `.worktrees/`, such as `git worktree add .worktrees/02_tabs 02_tabs`. Use the [development runbook](docs/operations/00_development.md#first-checkout) for tool setup, not for cloning.
-+2. Put each patch in `patches/NN_name/` on `dev` with a `changes.patch` file and a `README.md` file. Set `title` and `branch` in YAML front matter. The title is the patch's entry in the feature list. If the patch changes how users install, configure, or use G Code, update the matching guide under [`docs/`](docs/README.md) in the same patch.
++1. Clone `https://github.com/gerardsoftware/gcode.git` and keep the root checkout on `main`. Develop and test application changes in a checkout under `.worktrees/`, such as `git worktree add .worktrees/tabs feature/tabs`. Use the [development runbook](docs/operations/00_development.md#first-checkout) for tool setup, not for cloning.
++2. Put each patch in `patches/NN_name/` on `dev` with a `changes.patch` file and a `README.md` file. Set `title` and `branch` in the README’s YAML front matter. The number belongs to the folder. Use `feature/<name>` for the branch, so `patches/02_tabs/` maps to `feature/tabs`. The title is the patch's entry in the feature list. If the patch changes how users install, configure, or use G Code, update the matching guide under [`docs/`](docs/README.md) in the same patch.
 +3. Give each patch a unique two-digit prefix. The assembler applies patches in ascending order:
 +   - `00_gcode` comes first. It holds the G Code changes that stay the same between releases: branding, packaging, the build workflow, and the repository identity files (README, NOTICE, AGENTS, CONTRIBUTING, SECURITY, and GitHub templates).
-+   - `01` to `98` are feature and fix patches. Develop them on top of `00_gcode`.
++   - `01` to `98` are feature and fix patches. Develop them above `feature/gcode` in patch order. Keep a `PULL_REQUEST.md` beside each feature README.
 +   - `99_release` is not stored in `patches/`. The release workflow generates it from the release record and the release notes. It writes [CHANGELOG.md](CHANGELOG.md) and the feature list in [README.md](README.md).
 +4. Export the diff with `git diff --binary --full-index --no-renames <base> <tip>`. Use the commits immediately before and after the patch so its diff excludes earlier patches. Refresh any later patches affected by the change.
 +5. Add a [Changeset](https://github.com/gerardsoftware/gcode/tree/dev/.changeset) for the `gcode` package. Start each user-facing section with a `####` heading. If the change does not need a release, such as a README or contributor guide update, add an empty Changeset with `npx changeset add --empty` instead. The change then ships with the next release. To show it on `main` sooner, push the same change to `main`. A push to `main` starts a build only when `.gcode-release/release.json` changes.
@@ -4251,12 +4252,12 @@ index 8780eda18a5d1c87fcf598eb4ec6dac5133a3655..2ec2e15490838a56168628d05cbd0de3
 -So who should contribute? Daily users hitting specific bugs that haven't been addressed by us in a
 -meaningful way.
 +- Write a subject-style title in title case and record the feature branch in the patch README front matter. Explain what changes for the user in the body.
-+- Include an after-only screenshot or demo. For UI changes, show the interaction in light and dark modes. Include any animation that helps explain the behavior.
++- Include an after-only screenshot or demo. For UI changes, show the interaction in light and dark modes. For interactions, record an MP4 at 60 fps. Show the result of the action and check that the recording matches the current app.
 +- Store media beside the patch README and link it with inline Markdown links that use `./` paths.
 +- In the PR, summarize the change, show the after-only evidence, and state what you verified on the assembled app.
  
 -Things we are explicitly NOT interested in (and we will auto close):
-+## Update the Upstream Nightly
++### Preparing a T3 Code Pull Request
  
 -- New features (vouched contributors have [an exception](#vouched-features))
 -- UI overhauls
@@ -4265,65 +4266,68 @@ index 8780eda18a5d1c87fcf598eb4ec6dac5133a3655..2ec2e15490838a56168628d05cbd0de3
 -- New source control methods and providers
 -- Different auth methods
 -- Support for additional platforms (I already regret Windows ARM)
-+[Check for an upstream nightly](.github/workflows/upstream-nightly.yml) reports when the latest nightly differs from the approved pin.
++Use the H1 in `PULL_REQUEST.md` as the conventional commit title and the rest as the body. Follow [T3 Code’s template](https://github.com/pingdotgg/t3code/blob/main/.github/pull_request_template.md). Record the problem, change, affected surfaces, scope, and observed verification results. Credit the model and harness used.
  
 -In case we haven't made this clear: The reason to contribute is fixing bugs. If you want anything from
 -the list above that the [vouched exception](#vouched-features) does not cover, the "issues" and "discussion" tabs are there for a reason :)
++Check [upstream’s contribution rules](https://github.com/pingdotgg/t3code/blob/main/CONTRIBUTING.md) before submitting. The feature branches form a stack. Apply only the intended change to a clean upstream base and review the complete diff. Leave G Code branding, release tooling, and fork-only changes here. Upload before and after screenshots and any motion recording to the upstream PR.
+ 
+-Now that all of this has been said, let's discuss the best practices when contributing to T3 Code.
++## Update the Upstream Nightly
+ 
+-## The best way to help
++[Check for an upstream nightly](.github/workflows/upstream-nightly.yml) reports when the latest nightly differs from the approved pin.
+ 
+-Help us find things we can close.
 +1. Verify the published nightly tag and the commit it points to. Pin both in `release/source.json`.
 +2. Replay the patch stack on that commit. If assembly reports upstream icon changes, review them, update the distribution patch as needed, and set `iconBase` to the reviewed commit.
 +3. Add highlights to `release/upstream/<tag>.md`. For an upstream-only update, add a `patch` Changeset with an empty body.
 +4. Open a PR to `dev` and wait for **Check release inputs**.
  
--Now that all of this has been said, let's discuss the best practices when contributing to T3 Code.
+-- **Duplicates.** Comment with a link to the original issue or PR.
+-- **Fixed bugs.** If an open issue no longer happens on the latest release, say so and give the version.
+-- **Dead PRs.** If a PR is superseded or abandoned, link what replaced it.
 +## Validate Locally
  
--## The best way to help
+-A +1 on an existing PR is ALWAYS better than another PR. Search the open PRs before you start. If one
+-covers your bug, react to it, test it, and comment with what you saw.
 +Use Node.js 24 and jq. Run these commands from a `dev` checkout that contains your proposed release inputs. Run version validation when the PR adds or updates a Changeset.
  
--Help us find things we can close.
+-Report bugs in issues. Put feature requests in
+-[Ideas discussions](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
 +```sh
 +npm ci --ignore-scripts
 +npm test
 +node release/scripts/version.mjs validate
  
--- **Duplicates.** Comment with a link to the original issue or PR.
--- **Fixed bugs.** If an open issue no longer happens on the latest release, say so and give the version.
--- **Dead PRs.** If a PR is superseded or abandoned, link what replaced it.
+-## Rules for a PR
 +mkdir -p .worktrees
 +candidate="$(mktemp -d .worktrees/gcode.XXXXXX)"
 +node release/scripts/assemble.mjs "$candidate" https://github.com/gerardsoftware/gcode.git
 +node release/scripts/check-catalogs.mjs "$candidate" "$(jq -r .upstream.commit release/source.json)"
 +```
  
--A +1 on an existing PR is ALWAYS better than another PR. Search the open PRs before you start. If one
--covers your bug, react to it, test it, and comment with what you saw.
+-These rules apply to every PR from outside the team, drafts included. The team is the logins in
+-[.github/TRIAGE_EXEMPTIONS.td](.github/TRIAGE_EXEMPTIONS.td). A PR that follows the rules can still be
+-closed. We do not owe a review or a merge.
 +Run tests for the affected application code in the assembled checkout.
  
--Report bugs in issues. Put feature requests in
--[Ideas discussions](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
+-<a id="prior-approval"></a>
 +## Publish a Release
  
--## Rules for a PR
+-### Fix a bug
 +1. Merge the input PRs you want to ship. [Prepare G Code release](.github/workflows/release-prepare.yml) uses the pending Changesets to generate the version and the release notes under `release/versions/`. It opens or updates the release PR from `release`.
 +2. Review the release notes, source record, and PR checks. The record pins the upstream commit and the exact `dev` commit containing the numbered patches.
 +3. Merge the release PR after **Check release inputs** passes. [Assemble G Code release](.github/workflows/release-assemble.yml) replays the record and pushes the assembled app to `main`.
 +4. Follow **Build and publish G Code** through artifact verification and check that the release appears on [GitHub Releases](https://github.com/gerardsoftware/gcode/releases). Finish publication before advancing to the next release.
  
--These rules apply to every PR from outside the team, drafts included. The team is the logins in
--[.github/TRIAGE_EXEMPTIONS.td](.github/TRIAGE_EXEMPTIONS.td). A PR that follows the rules can still be
--closed. We do not owe a review or a merge.
-+If assembly fails, rerun **Assemble G Code release** or dispatch it on `dev` for the recorded version. If the build or upload fails, rerun the original `main` build so it uses the same assembled commit.
- 
--<a id="prior-approval"></a>
-+### Publishing Credentials
- 
--### Fix a bug
--
 -A PR must fix a bug. A crash, a regression, and a real performance problem are bugs. A change to how
 -the product behaves is a feature, even when the PR calls it a fix.
--
++If assembly fails, rerun **Assemble G Code release** or dispatch it on `dev` for the recorded version. If the build or upload fails, rerun the original `main` build so it uses the same assembled commit.
+ 
 -A small fix for an obvious bug needs no issue. For a larger fix, link the issue that shows the bug.
--
++### Publishing Credentials
+ 
 -A maintainer can ask you to open a PR that is not a bug fix. Link the request.
 -
 -<a id="vouched-features"></a>

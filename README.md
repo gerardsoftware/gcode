@@ -4,6 +4,8 @@ G Code is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code). 
 
 To install G Code, see the [README on `main`](https://github.com/gerardsoftware/gcode/blob/main/README.md). To change a patch or publish a release, see [CONTRIBUTING.md on `main`](https://github.com/gerardsoftware/gcode/blob/main/CONTRIBUTING.md).
 
+The numbers in `patches/` set the application order. For example, `patches/02_tabs/` corresponds to `feature/tabs`. Each feature README links to a pull request draft. Check its scope and verification notes before extracting that patch for upstream. The first layer, `feature/gcode`, contains the fork’s identity and packaging.
+
 ## Features
 
 <!-- BEGIN GENERATED FEATURES -->

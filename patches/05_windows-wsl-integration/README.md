@@ -1,6 +1,6 @@
 ---
 title: Use Windows Editors, File Explorer, and Browser Tabs With WSL Projects
-branch: fix/windows-wsl-integration
+branch: feature/windows-wsl-integration
 ---
 
 Run your project, terminal, and agents in WSL. In the Windows desktop app, use **Open in** to launch VS Code or VS Code Insiders in the running distribution, or choose File Explorer to browse its files. VS Code needs the WSL extension. G Code remembers your preferred editor separately for each environment.
@@ -12,3 +12,5 @@ When you or an agent opens a development server, the integrated browser uses Win
 ![The editor menu for an Ubuntu project in light mode](./editor-light.png)
 
 ![The same Ubuntu project in dark mode](./editor-dark.png)
+
+[Pull request draft](./PULL_REQUEST.md)

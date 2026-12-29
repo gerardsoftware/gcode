@@ -1,6 +1,6 @@
 ---
 title: Brand and Package G Code Builds
-branch: 00_gcode
+branch: feature/gcode
 ---
 
 G Code uses its own branding, downloads, and support links. About credits the upstream nightly, and privacy notices identify T3 Tools as the recipient of usage data when reporting is enabled. The distribution workflow builds desktop installers, packages the CLI, and publishes releases and updater manifests. The repository identifies G Code as an unofficial fork. On `main`, the README introduces G Code with a screenshot, its features, and install steps. The contributing guide and agent instructions describe how to change patches, update the upstream nightly, and publish releases. The release layer adds the changelog and the current feature list. The notice, security contacts, and GitHub templates direct changes to `dev`.

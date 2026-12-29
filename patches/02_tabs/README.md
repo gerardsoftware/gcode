@@ -1,6 +1,6 @@
 ---
 title: Give Each Workspace Panel Its Own Tabs
-branch: 02_tabs
+branch: feature/tabs
 ---
 
 Open thread views, such as Files, Terminal, Diff, and Browser, as workspace tabs. The main panel, the bottom panel, and the side panel each keep their own tabs. To open another panel, choose **Split down** or **Split right** from the **+** menu in the main tab bar.
@@ -12,3 +12,5 @@ Side chats and subagents follow **Settings → Chat → Open subagents and side 
 ![Splitting down to open a terminal, dragging a file tab into the bottom panel, then splitting right and dragging the terminal into the side panel, in light mode](./preview.webp)
 
 ![The main panel, the bottom panel, and the side panel, each with its own tabs, in the Ocean dark theme](./panes-dark.webp)
+
+[Pull request draft](./PULL_REQUEST.md)
