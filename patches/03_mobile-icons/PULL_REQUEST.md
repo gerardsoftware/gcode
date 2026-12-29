@@ -22,6 +22,8 @@ This fixes how an existing project preference appears on mobile. It adds no new 
 
 ## Verification
 
-Server tests checked native client detection, the SVG response and color, and the fallback for unknown icons. WebSocket and asset tests confirmed that a mobile connection can retrieve the generated icon and desktop metadata stays intact. I did not verify rendering on a device.
+Server tests checked native client detection, the SVG response and color, and the fallback for unknown icons. WebSocket and asset tests confirmed that a mobile connection can retrieve the generated icon and desktop metadata stays intact.
+
+On an Android emulator, I checked that the blue compass, purple palette and orange rocket matched across Chats and the project picker in both light and dark mode. I did not verify rendering on iOS or in Nitro.
 
 Agent: GPT-6.3 Astra in Codex.

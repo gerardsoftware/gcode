@@ -26,6 +26,8 @@ In Chromium, I split the workspace below the editor and dragged `colors.ts` into
 
 Store and shortcut tests covered moves between all three panels, browser visibility, and restoring saved selections. I did not test dragging across displays on macOS.
 
-Mobile tests covered moving and reopening tabs, cycling through chat and open tabs, and updating file paths after a folder move or deletion. I could not verify the native layouts or shortcuts on an iOS or Android device.
+Mobile tests covered moving and reopening tabs, cycling through chat and open tabs, and updating file paths after a folder move or deletion.
+
+On an Android emulator, I moved `colors.ts` below the chat, closed it and chose **Reopen closed tab**. The file reopened in the bottom panel. I repeated the close and reopen steps with Ctrl+W and Ctrl+Alt+T. I did not test the layout or shortcuts on iOS or in Nitro.
 
 Agent: GPT-6.3 Astra in Codex.

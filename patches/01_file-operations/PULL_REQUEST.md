@@ -28,6 +28,6 @@ In Chromium, I created `src/ui/card.ts` and renamed it to `src/ui/tile.ts`. Only
 
 On Linux, a regression test created the destination just before the move. Both files retained their original contents. Tests also covered unsaved edits in descendants. I did not run the native macOS or Windows rename paths.
 
-Mobile checks covered command permissions, cancellation and the destination returned by the workspace host. I could not verify the native menus on an iOS or Android device.
+Mobile tests covered command permissions, cancellation and the destination returned by the workspace host. On an Android emulator, I used **Rename or move** on `colors.ts` and entered `src/palette.ts`. I verified the new path in the tree and on the workspace host. I did not test the menus on iOS or in Nitro.
 
 Agent: GPT-6.3 Astra in Codex.

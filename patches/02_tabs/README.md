@@ -12,3 +12,5 @@ Side chats and subagents follow **Settings → Chat → Open subagents and side 
 On mobile, open a file or tool in a thread, then use the tab menu to move it between panels. The side panel opens as a sheet on narrow screens. Choose **Chat** to return to the conversation.
 
 [Watch a tab move to a split panel, close, and reopen in the same panel (MP4, 60 fps)](./preview.mp4)
+
+[Watch a file tab move below the chat, close, and reopen on Android in light and dark mode (MP4, 60 fps)](./preview-mobile.mp4)
