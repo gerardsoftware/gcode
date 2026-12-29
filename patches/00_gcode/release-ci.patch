@@ -1,0 +1,21 @@
+diff --git a/.github/workflows/gcode-build.yml b/.github/workflows/gcode-build.yml
+index e9d7c4fd4cba2dadb8f87966a00696d187da6ab1..ee96407d3837baf7c822c751f0068df9a362e4f8 100644
+--- a/.github/workflows/gcode-build.yml
++++ b/.github/workflows/gcode-build.yml
+@@ -400,3 +400,16 @@ jobs:
+           PREVIOUS_TAG: ${{ needs.preflight.outputs.previous_tag }}
+           NOTES: .gcode-release/notes.md
+         run: bash scripts/gcode-publish.sh
++
++  notify-homebrew:
++    needs: [preflight, publish]
++    permissions:
++      contents: read
++    uses: gerardsoftware/actions/.github/workflows/notify-homebrew.yml@e82d32a4d0f9119a7d2ed270c5f1e156ab770ddd
++    with:
++      package: gcode
++      version: ${{ needs.preflight.outputs.version }}
++      assets: ${{ format('{{"macos-arm64":"G-Code-{0}-arm64.dmg"}}', needs.preflight.outputs.version) }}
++    secrets:
++      RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
++      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

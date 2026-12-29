@@ -24,13 +24,13 @@ export function hasPatchSource(source) {
     : source?.patchFormat === undefined && Array.isArray(source?.patches);
 }
 
-function numberedPatches(source) {
+export function numberedPatches(source, sourceRoot = root) {
   function fromCommit(...args) {
-    return execFileSync("git", args, { cwd: root, maxBuffer: 128 * 1024 * 1024 });
+    return execFileSync("git", args, { cwd: sourceRoot, maxBuffer: 128 * 1024 * 1024 });
   }
 
   const commit = source.patchesCommit;
-  const directory = new URL("patches/", root);
+  const directory = new URL("patches/", sourceRoot);
   const names = (commit
     ? fromCommit("ls-tree", "--name-only", "-z", `${commit}:patches`).toString().split("\0").filter(Boolean)
     : readdirSync(directory)).sort();
@@ -64,7 +64,17 @@ function numberedPatches(source) {
       return readFileSync(url);
     }
 
-    return { name, changes: readFile("changes.patch") };
+    // Keep release infrastructure separate from the large core patch without
+    // adding a user-facing feature layer. Numbered historical records read the
+    // optional file from their pinned commit, never from the current checkout.
+    const files = name === "00_gcode"
+      ? (commit
+        ? fromCommit("ls-tree", "--name-only", "-z", `${commit}:patches/${name}`).toString().split("\0")
+        : readdirSync(new URL(`${name}/`, directory)))
+      : [];
+    const changes = [readFile("changes.patch")];
+    if (files.includes("release-ci.patch")) changes.push(readFile("release-ci.patch"));
+    return { name, changes };
   });
 }
 
@@ -105,10 +115,12 @@ export function assemble(directory, source, origin, upstream = upstreamUrl) {
     const date = git("show", "-s", "--format=%aI", "HEAD");
     for (const { name, changes } of numberedPatches(source)) {
       try {
-        execFileSync("git", ["-C", directory, "apply", "--index", "--binary", "-"], {
-          input: changes,
-          stdio: ["pipe", "ignore", "inherit"],
-        });
+        for (const patch of changes) {
+          execFileSync("git", ["-C", directory, "apply", "--index", "--binary", "-"], {
+            input: patch,
+            stdio: ["pipe", "ignore", "inherit"],
+          });
+        }
         execFileSync("git", ["-C", directory, "commit", "--quiet", "-m", `Apply ${name}`], {
           env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
         });

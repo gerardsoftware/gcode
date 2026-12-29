@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { assemble, nightlyPattern } from "../scripts/assemble.mjs";
+import { assemble, nightlyPattern, numberedPatches } from "../scripts/assemble.mjs";
 import { checkCatalogs } from "../scripts/check-catalogs.mjs";
 import { updateReadme } from "../scripts/update-readme.mjs";
 import { changelog, releaseNotes, releasesPackage, validateUpstreamHighlight } from "../scripts/version.mjs";
@@ -172,4 +172,27 @@ test("feature list links each numbered patch from its front matter", (t) => {
   );
   patch("02_tabs", "title: Tabs\nsummary: Tabs.");
   assert.throws(() => updateReadme(readme, "", patches), /one-line branch in patches\/02_tabs/);
+});
+
+test("the supplemental core CI patch follows the release's pinned patch commit", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "gcode-core-patches-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
+  git("init", "-qb", "main");
+  const core = join(dir, "patches", "00_gcode");
+  mkdirSync(core, { recursive: true });
+  writeFileSync(join(core, "changes.patch"), "core");
+  git("add", "patches");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "commit", "-qm", "core");
+  const old = git("rev-parse", "HEAD");
+  writeFileSync(join(core, "release-ci.patch"), "notify");
+  git("add", "patches");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "commit", "-qm", "CI");
+  const current = git("rev-parse", "HEAD");
+  writeFileSync(join(core, "release-ci.patch"), "uncommitted");
+  const sourceRoot = new URL(`file://${dir}/`);
+  const changes = (source) => numberedPatches(source, sourceRoot)[0].changes.map(String);
+  assert.deepEqual(changes({ patchesCommit: old }), ["core"]);
+  assert.deepEqual(changes({ patchesCommit: current }), ["core", "notify"]);
+  assert.deepEqual(changes({}), ["core", "uncommitted"]);
 });
