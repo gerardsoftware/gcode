@@ -4077,7 +4077,7 @@ index 0000000000000000000000000000000000000000..e9d7c4fd4cba2dadb8f87966a00696d1
 +          NOTES: .gcode-release/notes.md
 +        run: bash scripts/gcode-publish.sh
 diff --git a/.github/workflows/release-desktop.yml b/.github/workflows/release-desktop.yml
-index 52bf0cd809ec9d2ad3efd9f29fb1b43f81c45eef..4ae1ae16d9d98829981976995b42fdbe0da57b76 100644
+index 52bf0cd809ec9d2ad3efd9f29fb1b43f81c45eef..cb5e9880911aca99276af69a0b21bef1f0790c9e 100644
 --- a/.github/workflows/release-desktop.yml
 +++ b/.github/workflows/release-desktop.yml
 @@ -92,6 +92,9 @@ on:
@@ -4090,7 +4090,34 @@ index 52bf0cd809ec9d2ad3efd9f29fb1b43f81c45eef..4ae1ae16d9d98829981976995b42fdbe
        ref:
          required: true
          type: string
-@@ -194,6 +197,15 @@ jobs:
+@@ -150,13 +153,13 @@ jobs:
+           echo "::error::untrusted_bundle cannot be combined with launch_check or cli_archive, which run the bundle."
+           exit 1
+ 
+-      # Both the CLI archive and the desktop installer must be signed before publication.
+-      - name: Require signing for stable and nightly releases
++      - name: Check signing policy for stable and nightly releases
+         if: >-
+           (inputs.release_channel == 'stable' || inputs.release_channel == 'nightly') &&
+           (inputs.platform == 'mac' || inputs.platform == 'win')
+         shell: bash
+         env:
++          GCODE_UNSIGNED_RELEASE: ${{ github.repository == 'gerardsoftware/gcode' && inputs.release_channel == 'stable' && inputs.upstream_tag != '' }}
+           SIGNING_CONFIGURED: >-
+             ${{ (inputs.platform == 'mac' &&
+               secrets.CSC_LINK != '' && secrets.CSC_KEY_PASSWORD != '' &&
+@@ -170,7 +173,9 @@ jobs:
+               secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME != '' &&
+               secrets.AZURE_TRUSTED_SIGNING_PUBLISHER_NAME != '') }}
+         run: |
+-          if [[ "$SIGNING_CONFIGURED" != "true" ]]; then
++          if [[ "$GCODE_UNSIGNED_RELEASE" == "true" && "$SIGNING_CONFIGURED" != "true" ]]; then
++            echo "::notice::G Code ships without publisher signing for ${{ inputs.platform }}."
++          elif [[ "$SIGNING_CONFIGURED" != "true" ]]; then
+             echo "::error::Missing signing configuration for ${{ inputs.platform }}. See docs/operations/03_release.md."
+             exit 1
+           fi
+@@ -194,6 +199,15 @@ jobs:
            git sparse-checkout set --no-cone '/*' '!/.repos/'
            git -c checkout.workers=0 checkout --detach FETCH_HEAD
  
@@ -4106,7 +4133,7 @@ index 52bf0cd809ec9d2ad3efd9f29fb1b43f81c45eef..4ae1ae16d9d98829981976995b42fdbe
        - uses: ./.github/actions/setup-apt-mirrors
          if: inputs.platform == 'linux'
  
-@@ -520,6 +532,7 @@ jobs:
+@@ -520,6 +534,7 @@ jobs:
          env:
            # The executable bundles the server again, so it needs the same stamp
            # as release.yml's JS bundle.
@@ -4114,7 +4141,7 @@ index 52bf0cd809ec9d2ad3efd9f29fb1b43f81c45eef..4ae1ae16d9d98829981976995b42fdbe
            T3CODE_TELEMETRY_CHANNEL: ${{ github.repository == 'pingdotgg/t3code' && inputs.release_channel || 'dev' }}
          run: node apps/server/scripts/cli.ts build-exe --verbose ${{ inputs.platform == 'win' && format('--target win-{0}', inputs.arch) || '' }}
  
-@@ -784,7 +797,7 @@ jobs:
+@@ -784,7 +799,7 @@ jobs:
            elif [[ "${{ inputs.platform }}" == "win" ]]; then
              # Embed the Linux CLI archive built by the same-arch Linux job as
              # the WSL runtime. Required for a working WSL backend on Windows.
@@ -4123,7 +4150,7 @@ index 52bf0cd809ec9d2ad3efd9f29fb1b43f81c45eef..4ae1ae16d9d98829981976995b42fdbe
              if has_all \
                "$AZURE_TENANT_ID" \
                "$AZURE_CLIENT_ID" \
-@@ -877,7 +890,7 @@ jobs:
+@@ -877,7 +892,7 @@ jobs:
              appimage=$(ls "$GITHUB_WORKSPACE"/release/*.AppImage)
              chmod +x "$appimage"
              (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract >/dev/null)
