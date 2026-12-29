@@ -1,5 +1,5 @@
 diff --git a/apps/server/package.json b/apps/server/package.json
-index b56175e4cffd4802b13d86df731990e284190a1b..ebe72015fb44b879c3098342bd0b77deedba97e8 100644
+index 68322c0899561c8800a8a9e2b4ccc12ae17a5ab3..b5b418ef8f29434e226ffd9dbbb2e1868df3ab3c 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
 @@ -79,6 +79,8 @@
@@ -12,7 +12,7 @@ index b56175e4cffd4802b13d86df731990e284190a1b..ebe72015fb44b879c3098342bd0b77de
      "speech-rule-engine": "4.1.5",
      "stream-chain": "^4.2.5",
 diff --git a/apps/server/src/assets/AssetAccess.test.ts b/apps/server/src/assets/AssetAccess.test.ts
-index a27ae0784080e4d0a14ae72096c5261304fc728b..71120737a15627532efaac6caceae1d39ee7365b 100644
+index be906d8e494c47982e830aee652c668a5129f674..4e1910726d90e85e48f7272332b20a18f66bf297 100644
 --- a/apps/server/src/assets/AssetAccess.test.ts
 +++ b/apps/server/src/assets/AssetAccess.test.ts
 @@ -16,6 +16,7 @@ import {
@@ -23,11 +23,11 @@ index a27ae0784080e4d0a14ae72096c5261304fc728b..71120737a15627532efaac6caceae1d3
  import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
  import { PROJECT_FAVICON_FALLBACK_MARKER } from "@t3tools/shared/projectFavicon";
  import { MCP_APP_MAX_HTML_BYTES } from "@t3tools/shared/mcpApp";
-@@ -1520,6 +1521,44 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
+@@ -1530,6 +1531,41 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
        ).toEqual({ kind: "file", path: attachmentPath });
      }).pipe(Effect.provide(layerTest)),
    );
-+  it.effect("serves a signed Lucide PNG for project-favicon when projectLucideIcon is set", () =>
++  it.effect("serves a signed Lucide SVG for project-favicon when projectLucideIcon is set", () =>
 +    Effect.gen(function* () {
 +      const fileSystem = yield* FileSystem.FileSystem;
 +      const root = yield* fileSystem.makeTempDirectoryScoped({
@@ -39,26 +39,23 @@ index a27ae0784080e4d0a14ae72096c5261304fc728b..71120737a15627532efaac6caceae1d3
 +          resource: {
 +            _tag: "project-favicon",
 +            cwd: root,
-+            path: `lucide/${selected.name}/${selected.color}.png`,
++            path: `lucide/${selected.name}/${selected.color}.svg`,
 +          },
 +          projectLucideIcon: selected,
 +        });
 +      const blue = yield* issue(icon);
 +      const red = yield* issue({ ...icon, color: "red" });
 +      const [token, fileName] = blue.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/");
-+      expect(fileName).toMatch(/^lucide-[0-9a-f]{64}\.png$/);
++      expect(fileName).toMatch(/^lucide-[0-9a-f]{64}\.svg$/);
 +      expect(red.relativeUrl.split("/").at(-1)).not.toBe(fileName);
-+      expect(yield* resolveAsset(token!, "other.png")).toBeNull();
++      expect(yield* resolveAsset(token!, "other.svg")).toBeNull();
 +
 +      const asset = yield* resolveAsset(token!, fileName!);
-+      expect(asset).toMatchObject({ kind: "bytes", mimeType: "image/png" });
-+      const png = asset?.kind === "bytes" ? Buffer.from(asset.bytes) : Buffer.alloc(0);
-+      expect(png.subarray(0, 8)).toEqual(
-+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-+      );
-+      expect(png.readUInt32BE(16)).toBe(96);
-+      expect(png.readUInt32BE(20)).toBe(96);
-+      expect(png.byteLength).toBeLessThan(32 * 1024);
++      expect(asset).toMatchObject({ kind: "bytes", mimeType: "image/svg+xml" });
++      const svg = asset?.kind === "bytes" ? Buffer.from(asset.bytes).toString("utf8") : "";
++      expect(svg).toMatch(/^<svg\b/);
++      expect(svg).toContain('stroke="#3b82f6"');
++      expect(svg).toContain("<path");
 +
 +      const unknown = yield* issue({ ...icon, name: "create-lucide-icon" });
 +      expect(unknown.relativeUrl).toContain(PROJECT_FAVICON_FALLBACK_MARKER);
@@ -69,7 +66,7 @@ index a27ae0784080e4d0a14ae72096c5261304fc728b..71120737a15627532efaac6caceae1d3
      Effect.gen(function* () {
        const fileSystem = yield* FileSystem.FileSystem;
 diff --git a/apps/server/src/assets/AssetAccess.ts b/apps/server/src/assets/AssetAccess.ts
-index dda52e97c4f2b1096f65057d96b16c4f35a13487..6909c4bdbbb93ccb42453c394cb13143c3f8330d 100644
+index dda52e97c4f2b1096f65057d96b16c4f35a13487..1be72d00296f0a3dd2e0eafca20db78956d57fcb 100644
 --- a/apps/server/src/assets/AssetAccess.ts
 +++ b/apps/server/src/assets/AssetAccess.ts
 @@ -18,6 +18,7 @@ import {
@@ -102,7 +99,7 @@ index dda52e97c4f2b1096f65057d96b16c4f35a13487..6909c4bdbbb93ccb42453c394cb13143
 +  Effect.tryPromise({
 +    try: async () => {
 +      const renderer = await import("../project/ProjectLucideIconImage.mjs");
-+      return renderer.renderProjectLucideIconPng(icon);
++      return renderer.renderProjectLucideIconSvg(icon);
 +    },
 +    catch: (cause) =>
 +      new AssetProjectFaviconInspectionError({
@@ -127,17 +124,17 @@ index dda52e97c4f2b1096f65057d96b16c4f35a13487..6909c4bdbbb93ccb42453c394cb13143
      }
      case "project-favicon": {
 +      if (input.projectLucideIcon) {
-+        const png = yield* renderProjectLucideIcon(input.projectLucideIcon, input.resource);
-+        if (png !== null) {
++        const svg = yield* renderProjectLucideIcon(input.projectLucideIcon, input.resource);
++        if (svg !== null) {
 +          const digest = yield* Digest.Digest;
-+          const revision = yield* digest.digest(Digest.sha256, png).pipe(
++          const revision = yield* digest.digest(Digest.sha256, svg).pipe(
 +            Effect.map(Hex.encode),
 +            Effect.mapError(
 +              (cause) =>
 +                new AssetProjectFaviconInspectionError({ resource: input.resource, cause }),
 +            ),
 +          );
-+          fileName = `lucide-${revision}.png`;
++          fileName = `lucide-${revision}.svg`;
 +          claims = {
 +            version: 1,
 +            kind: "project-lucide-icon",
@@ -164,7 +161,7 @@ index dda52e97c4f2b1096f65057d96b16c4f35a13487..6909c4bdbbb93ccb42453c394cb13143
      const issuedAt = yield* Clock.currentTimeMillis;
      expiresAt =
        (Math.floor(issuedAt / PROJECT_FAVICON_TOKEN_BUCKET_MS) + 2) *
-@@ -1122,6 +1170,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
+@@ -1122,6 +1170,20 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
      return file ? ({ kind: "file", path: background.path, file } satisfies ResolvedAsset) : null;
    }
  
@@ -177,7 +174,9 @@ index dda52e97c4f2b1096f65057d96b16c4f35a13487..6909c4bdbbb93ccb42453c394cb13143
 +      Effect.tapError((cause) => Effect.logError("Failed to render project Lucide icon.", cause)),
 +      Effect.orElseSucceed(() => null),
 +    );
-+    return bytes ? ({ kind: "bytes", bytes, mimeType: "image/png" } satisfies ResolvedAsset) : null;
++    return bytes
++      ? ({ kind: "bytes", bytes, mimeType: "image/svg+xml" } satisfies ResolvedAsset)
++      : null;
 +  }
 +
    if (claims.kind === "native-app-icon") {
@@ -273,11 +272,10 @@ index 876234efee88ae81a470d82f03cadd7344527218..73f889c4f087da2a4554140422145ab9
                failEnvironmentInternal("orchestration_snapshot_failed", cause),
 diff --git a/apps/server/src/project/MobileProjectIcon.test.ts b/apps/server/src/project/MobileProjectIcon.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..b1008416c4527302ce3f385b79933185c1950f9d
+index 0000000000000000000000000000000000000000..aca7bc88716fa31a11a8bedaa3aa6d49a7aa62f6
 --- /dev/null
 +++ b/apps/server/src/project/MobileProjectIcon.test.ts
-@@ -0,0 +1,193 @@
-+import * as NodeZlib from "node:zlib";
+@@ -0,0 +1,122 @@
 +import { describe, expect, it } from "@effect/vitest";
 +import { ProjectId } from "@t3tools/contracts/baseSchemas";
 +import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
@@ -289,9 +287,7 @@ index 0000000000000000000000000000000000000000..b1008416c4527302ce3f385b79933185
 +  adaptProjectShellsForMobileClient,
 +  isMobileAppUserAgent,
 +} from "./MobileProjectIcon.ts";
-+import { hasProjectLucideIcon, renderProjectLucideIconPng } from "./ProjectLucideIconImage.mjs";
-+
-+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
++import { hasProjectLucideIcon, renderProjectLucideIconSvg } from "./ProjectLucideIconImage.mjs";
 +
 +function makeProjectShell(
 +  projectIcon: ProjectIconOverride | null,
@@ -310,38 +306,6 @@ index 0000000000000000000000000000000000000000..b1008416c4527302ce3f385b79933185
 +    createdAt: now,
 +    updatedAt: now,
 +  };
-+}
-+
-+function decodePngRgba(png: Buffer): { width: number; height: number; rgba: Buffer } {
-+  expect(png.subarray(0, 8)).toEqual(PNG_SIGNATURE);
-+  let offset = 8;
-+  let width = 0;
-+  let height = 0;
-+  const idatChunks: Array<Buffer> = [];
-+  while (offset + 12 <= png.length) {
-+    const length = png.readUInt32BE(offset);
-+    const type = png.toString("ascii", offset + 4, offset + 8);
-+    const data = png.subarray(offset + 8, offset + 8 + length);
-+    if (type === "IHDR") {
-+      width = data.readUInt32BE(0);
-+      height = data.readUInt32BE(4);
-+      expect(data[8]).toBe(8);
-+      expect(data[9]).toBe(6);
-+    } else if (type === "IDAT") {
-+      idatChunks.push(data);
-+    } else if (type === "IEND") {
-+      break;
-+    }
-+    offset += 12 + length;
-+  }
-+  const raw = NodeZlib.inflateSync(Buffer.concat(idatChunks));
-+  const stride = width * 4;
-+  const rgba = Buffer.alloc(width * height * 4);
-+  for (let y = 0; y < height; y += 1) {
-+    expect(raw[y * (stride + 1)]).toBe(0);
-+    raw.copy(rgba, y * stride, y * (stride + 1) + 1, (y + 1) * (stride + 1));
-+  }
-+  return { width, height, rgba };
 +}
 +
 +describe("isMobileAppUserAgent", () => {
@@ -404,7 +368,7 @@ index 0000000000000000000000000000000000000000..b1008416c4527302ce3f385b79933185
 +      ]);
 +
 +      expect(adapted[0]?.projectIcon).toBeNull();
-+      expect(adapted[0]?.faviconPath).toBe("lucide/rocket/blue.png");
++      expect(adapted[0]?.faviconPath).toBe("lucide/rocket/blue.svg");
 +      expect(adapted[1]).toEqual(scratchProject);
 +      expect(adapted[2]).toEqual(unknownLucideProject);
 +      expect(adapted[3]).toEqual(emojiProject);
@@ -413,66 +377,30 @@ index 0000000000000000000000000000000000000000..b1008416c4527302ce3f385b79933185
 +
 +      const single = yield* adaptProjectShellForMobileClient(lucideProject);
 +      expect(single.projectIcon).toBeNull();
-+      expect(single.faviconPath).toBe("lucide/rocket/blue.png");
++      expect(single.faviconPath).toBe("lucide/rocket/blue.svg");
 +    }),
 +  );
 +});
 +
-+describe("renderProjectLucideIconPng", () => {
-+  it("renders valid transparent colored 96x96 RGBA PNGs and caches results", () => {
-+    expect(hasProjectLucideIcon("rocket")).toBe(true);
-+    expect(hasProjectLucideIcon("alarm-check")).toBe(true);
++describe("renderProjectLucideIconSvg", () => {
++  it("renders only built-in icons with a fixed size and the selected project color", () => {
++    const icon = { kind: "lucide", name: "rocket", color: "blue" } as const;
++    const rocket = renderProjectLucideIconSvg(icon);
++    expect(renderProjectLucideIconSvg(icon)).toBe(rocket);
++    const svg = rocket?.toString("utf8");
++    expect(svg).toContain('width="96"');
++    expect(svg).toContain('height="96"');
++    expect(svg).toContain('viewBox="0 0 24 24"');
++    expect(svg).toContain('stroke="#3b82f6"');
++    expect(svg).toContain('fill="none"');
++    expect(svg).toContain("<path");
 +    expect(hasProjectLucideIcon("create-lucide-icon")).toBe(false);
-+
-+    const blueRocket = renderProjectLucideIconPng({
-+      kind: "lucide",
-+      name: "rocket",
-+      color: "blue",
-+    });
-+    expect(blueRocket).not.toBeNull();
-+    expect(renderProjectLucideIconPng({ kind: "lucide", name: "rocket", color: "blue" })).toBe(
-+      blueRocket,
-+    );
-+
-+    const decoded = decodePngRgba(blueRocket!);
-+    expect(decoded.width).toBe(96);
-+    expect(decoded.height).toBe(96);
-+    // Top-left corner pixel is transparent.
-+    expect(decoded.rgba[3]).toBe(0);
-+
-+    let opaqueBluePixels = 0;
-+    for (let i = 0; i < decoded.rgba.length; i += 4) {
-+      if ((decoded.rgba[i + 3] ?? 0) > 128) {
-+        expect(decoded.rgba[i]).toBe(0x3b);
-+        expect(decoded.rgba[i + 1]).toBe(0x82);
-+        expect(decoded.rgba[i + 2]).toBe(0xf6);
-+        opaqueBluePixels += 1;
-+      }
-+    }
-+    expect(opaqueBluePixels).toBeGreaterThan(200);
-+
-+    for (const name of ["alarm-check", "folder-code", "circle", "square", "sparkles", "terminal"]) {
-+      const png = renderProjectLucideIconPng({ kind: "lucide", name, color: "purple" });
-+      expect(png).not.toBeNull();
-+      expect(png!.byteLength).toBeLessThan(32 * 1024);
-+      const { width, height, rgba } = decodePngRgba(png!);
-+      expect(width).toBe(96);
-+      expect(height).toBe(96);
-+      let visible = 0;
-+      for (let i = 3; i < rgba.length; i += 4) {
-+        if ((rgba[i] ?? 0) > 128) visible += 1;
-+      }
-+      expect(visible).toBeGreaterThan(100);
-+    }
-+
-+    expect(
-+      renderProjectLucideIconPng({ kind: "lucide", name: "create-lucide-icon", color: "blue" }),
-+    ).toBeNull();
++    expect(renderProjectLucideIconSvg({ ...icon, name: "create-lucide-icon" })).toBeNull();
 +  });
 +});
 diff --git a/apps/server/src/project/MobileProjectIcon.ts b/apps/server/src/project/MobileProjectIcon.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..3950deb0ed3af65fe31b61d649772f90bdeef0ff
+index 0000000000000000000000000000000000000000..95249df283b5f6a7282b5662ec0b77f6f29da5a1
 --- /dev/null
 +++ b/apps/server/src/project/MobileProjectIcon.ts
 @@ -0,0 +1,76 @@
@@ -507,7 +435,7 @@ index 0000000000000000000000000000000000000000..3950deb0ed3af65fe31b61d649772f90
 +}
 +
 +function mobileLucideFaviconPath(icon: ProjectLucideIcon): string {
-+  return `lucide/${icon.name}/${icon.color}.png`;
++  return `lucide/${icon.name}/${icon.color}.svg`;
 +}
 +
 +export const adaptProjectShellsForMobileClient = Effect.fn(
@@ -554,7 +482,7 @@ index 0000000000000000000000000000000000000000..3950deb0ed3af65fe31b61d649772f90
 +});
 diff --git a/apps/server/src/project/ProjectLucideIconImage.d.mts b/apps/server/src/project/ProjectLucideIconImage.d.mts
 new file mode 100644
-index 0000000000000000000000000000000000000000..54e6d4d3af8894439cf8544d0509b7eab94467bf
+index 0000000000000000000000000000000000000000..7ab6c016fd3376b70be1a7403ca369941835717a
 --- /dev/null
 +++ b/apps/server/src/project/ProjectLucideIconImage.d.mts
 @@ -0,0 +1,5 @@
@@ -562,621 +490,22 @@ index 0000000000000000000000000000000000000000..54e6d4d3af8894439cf8544d0509b7ea
 +
 +// Keep React's ambient DOM types outside the server's Node-only type environment.
 +export function hasProjectLucideIcon(name: string): boolean;
-+export function renderProjectLucideIconPng(icon: ProjectLucideIcon): Buffer | null;
++export function renderProjectLucideIconSvg(icon: ProjectLucideIcon): Buffer | null;
 diff --git a/apps/server/src/project/ProjectLucideIconImage.mjs b/apps/server/src/project/ProjectLucideIconImage.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..4d635974cee9df713753f13fff6e57654c0b8d45
+index 0000000000000000000000000000000000000000..19d682b3deaaf82a90f654a29b940df6ee78f968
 --- /dev/null
 +++ b/apps/server/src/project/ProjectLucideIconImage.mjs
-@@ -0,0 +1,634 @@
-+import * as NodeZlib from "node:zlib";
+@@ -0,0 +1,36 @@
 +import { lucideIconByName } from "@t3tools/shared/lucideIconByName";
++import { PROJECT_ICON_COLORS } from "@t3tools/shared/mobileTheme";
 +import { createElement } from "react";
 +import { renderToStaticMarkup } from "react-dom/server";
 +
-+const ICON_SIZE = 96;
-+const VIEWBOX_SIZE = 24;
-+const SCALE = ICON_SIZE / VIEWBOX_SIZE;
-+const DEFAULT_STROKE_WIDTH = 2;
 +const MAX_CACHE_ENTRIES = 256;
 +
-+/** @satisfies {Record<import("@t3tools/contracts/project").ProjectIconColor, readonly [number, number, number]>} */
-+const COLORS_RGB = {
-+  gray: [0x6b, 0x72, 0x80],
-+  red: [0xef, 0x44, 0x44],
-+  orange: [0xf9, 0x73, 0x16],
-+  amber: [0xf5, 0x9e, 0x0b],
-+  yellow: [0xea, 0xb3, 0x08],
-+  lime: [0x84, 0xcc, 0x16],
-+  green: [0x22, 0xc5, 0x5e],
-+  emerald: [0x10, 0xb9, 0x81],
-+  teal: [0x14, 0xb8, 0xa6],
-+  cyan: [0x06, 0xb6, 0xd4],
-+  sky: [0x0e, 0xa5, 0xe9],
-+  blue: [0x3b, 0x82, 0xf6],
-+  indigo: [0x63, 0x66, 0xf1],
-+  violet: [0x8b, 0x5c, 0xf6],
-+  purple: [0xa8, 0x55, 0xf7],
-+  fuchsia: [0xd9, 0x46, 0xef],
-+  pink: [0xec, 0x48, 0x99],
-+  rose: [0xf4, 0x3f, 0x5e],
-+};
-+
 +/** @type {Map<string, Buffer>} */
-+const pngCache = new Map();
-+
-+const CRC_TABLE = (() => {
-+  const table = new Uint32Array(256);
-+  for (let n = 0; n < 256; n += 1) {
-+    let c = n;
-+    for (let k = 0; k < 8; k += 1) {
-+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-+    }
-+    table[n] = c >>> 0;
-+  }
-+  return table;
-+})();
-+
-+/** @param {Uint8Array} bytes */
-+function crc32(bytes) {
-+  let c = 0xffffffff;
-+  for (let i = 0; i < bytes.length; i += 1) {
-+    c = (CRC_TABLE[(c ^ bytes[i]) & 0xff] ?? 0) ^ (c >>> 8);
-+  }
-+  return (c ^ 0xffffffff) >>> 0;
-+}
-+
-+/**
-+ * @param {string} type
-+ * @param {Uint8Array} data
-+ */
-+function pngChunk(type, data) {
-+  const chunk = Buffer.allocUnsafe(12 + data.length);
-+  chunk.writeUInt32BE(data.length, 0);
-+  chunk.write(type, 4, 4, "ascii");
-+  chunk.set(data, 8);
-+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + data.length)), 8 + data.length);
-+  return chunk;
-+}
-+
-+/**
-+ * @param {number} width
-+ * @param {number} height
-+ * @param {Uint8Array} rgba
-+ */
-+function encodePngRgba(width, height, rgba) {
-+  const stride = width * 4;
-+  const raw = Buffer.allocUnsafe((stride + 1) * height);
-+  for (let y = 0; y < height; y += 1) {
-+    const rowOffset = y * (stride + 1);
-+    raw[rowOffset] = 0;
-+    raw.set(rgba.subarray(y * stride, (y + 1) * stride), rowOffset + 1);
-+  }
-+  const ihdr = Buffer.allocUnsafe(13);
-+  ihdr.writeUInt32BE(width, 0);
-+  ihdr.writeUInt32BE(height, 4);
-+  ihdr[8] = 8; // 8-bit depth
-+  ihdr[9] = 6; // RGBA
-+  ihdr[10] = 0;
-+  ihdr[11] = 0;
-+  ihdr[12] = 0;
-+  return Buffer.concat([
-+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-+    pngChunk("IHDR", ihdr),
-+    pngChunk("IDAT", NodeZlib.deflateSync(raw, { level: 9 })),
-+    pngChunk("IEND", Buffer.alloc(0)),
-+  ]);
-+}
-+
-+/**
-+ * @param {string} attrString
-+ * @returns {Record<string, string>}
-+ */
-+function parseAttributes(attrString) {
-+  /** @type {Record<string, string>} */
-+  const attrs = {};
-+  const re = /([a-zA-Z_:][\w:.-]*)\s*=\s*"([^"]*)"/g;
-+  let match;
-+  while ((match = re.exec(attrString)) !== null) {
-+    const key = match[1];
-+    const value = match[2];
-+    if (key !== undefined && value !== undefined) {
-+      attrs[key] = value;
-+    }
-+  }
-+  return attrs;
-+}
-+
-+/** @param {string | undefined} value */
-+function num(value, fallback = 0) {
-+  if (value === undefined) return fallback;
-+  const parsed = Number.parseFloat(value);
-+  return Number.isFinite(parsed) ? parsed : fallback;
-+}
-+
-+function addCubicSegments(segments, x0, y0, x1, y1, x2, y2, x3, y3) {
-+  const steps = 16;
-+  let px = x0;
-+  let py = y0;
-+  for (let i = 1; i <= steps; i += 1) {
-+    const t = i / steps;
-+    const u = 1 - t;
-+    const nx = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3;
-+    const ny = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
-+    segments.push([px, py, nx, ny]);
-+    px = nx;
-+    py = ny;
-+  }
-+}
-+
-+function addQuadraticSegments(segments, x0, y0, x1, y1, x2, y2) {
-+  const steps = 12;
-+  let px = x0;
-+  let py = y0;
-+  for (let i = 1; i <= steps; i += 1) {
-+    const t = i / steps;
-+    const u = 1 - t;
-+    const nx = u * u * x0 + 2 * u * t * x1 + t * t * x2;
-+    const ny = u * u * y0 + 2 * u * t * y1 + t * t * y2;
-+    segments.push([px, py, nx, ny]);
-+    px = nx;
-+    py = ny;
-+  }
-+}
-+
-+// W3C SVG 1.1 F.6.5-F.6.6 endpoint-to-center arc conversion.
-+function addArcSegments(segments, x1, y1, rxIn, ryIn, phiDeg, largeArc, sweep, x2, y2) {
-+  if (x1 === x2 && y1 === y2) return;
-+  let rx = Math.abs(rxIn);
-+  let ry = Math.abs(ryIn);
-+  if (rx < 1e-6 || ry < 1e-6) {
-+    segments.push([x1, y1, x2, y2]);
-+    return;
-+  }
-+  const phi = (phiDeg * Math.PI) / 180;
-+  const cosPhi = Math.cos(phi);
-+  const sinPhi = Math.sin(phi);
-+  const dx = (x1 - x2) / 2;
-+  const dy = (y1 - y2) / 2;
-+  const x1p = cosPhi * dx + sinPhi * dy;
-+  const y1p = -sinPhi * dx + cosPhi * dy;
-+  const rxSq = rx * rx;
-+  const rySq = ry * ry;
-+  const x1pSq = x1p * x1p;
-+  const y1pSq = y1p * y1p;
-+  const lambda = x1pSq / rxSq + y1pSq / rySq;
-+  if (lambda > 1) {
-+    const root = Math.sqrt(lambda);
-+    rx *= root;
-+    ry *= root;
-+  }
-+  const rx2 = rx * rx;
-+  const ry2 = ry * ry;
-+  const numTerm = Math.max(0, rx2 * ry2 - rx2 * y1pSq - ry2 * x1pSq);
-+  const denTerm = rx2 * y1pSq + ry2 * x1pSq;
-+  const coef = (largeArc === sweep ? -1 : 1) * Math.sqrt(denTerm > 0 ? numTerm / denTerm : 0);
-+  const cxp = (coef * rx * y1p) / ry;
-+  const cyp = (-coef * ry * x1p) / rx;
-+  const cx = cosPhi * cxp - sinPhi * cyp + (x1 + x2) / 2;
-+  const cy = sinPhi * cxp + cosPhi * cyp + (y1 + y2) / 2;
-+
-+  /**
-+   * @param {number} ux
-+   * @param {number} uy
-+   * @param {number} vx
-+   * @param {number} vy
-+   */
-+  const angle = (ux, uy, vx, vy) => {
-+    const dot = ux * vx + uy * vy;
-+    const len = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-+    const cos = len > 0 ? Math.max(-1, Math.min(1, dot / len)) : 1;
-+    return (ux * vy - uy * vx < 0 ? -1 : 1) * Math.acos(cos);
-+  };
-+
-+  const ux = (x1p - cxp) / rx;
-+  const uy = (y1p - cyp) / ry;
-+  const vx = (-x1p - cxp) / rx;
-+  const vy = (-y1p - cyp) / ry;
-+  const theta1 = angle(1, 0, ux, uy);
-+  let deltaTheta = angle(ux, uy, vx, vy);
-+  if (sweep === 0 && deltaTheta > 0) deltaTheta -= 2 * Math.PI;
-+  if (sweep === 1 && deltaTheta < 0) deltaTheta += 2 * Math.PI;
-+
-+  const steps = Math.max(8, Math.ceil(Math.abs(deltaTheta) / (Math.PI / 16)));
-+  let px = x1;
-+  let py = y1;
-+  for (let i = 1; i <= steps; i += 1) {
-+    const theta = theta1 + (deltaTheta * i) / steps;
-+    const cosT = Math.cos(theta);
-+    const sinT = Math.sin(theta);
-+    const nx = cx + cosPhi * rx * cosT - sinPhi * ry * sinT;
-+    const ny = cy + sinPhi * rx * cosT + cosPhi * ry * sinT;
-+    segments.push([px, py, nx, ny]);
-+    px = nx;
-+    py = ny;
-+  }
-+}
-+
-+/**
-+ * @param {string} d
-+ * @param {Array<[number, number, number, number]>} segments
-+ */
-+function parsePathData(d, segments) {
-+  let index = 0;
-+  const len = d.length;
-+  const skipWs = () => {
-+    while (index < len) {
-+      const ch = d.charCodeAt(index);
-+      if (ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 44) {
-+        index += 1;
-+      } else {
-+        break;
-+      }
-+    }
-+  };
-+  const readNumber = () => {
-+    skipWs();
-+    const match = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(d.slice(index));
-+    if (!match) return null;
-+    index += match[0].length;
-+    return Number.parseFloat(match[0]);
-+  };
-+  const readFlag = () => {
-+    skipWs();
-+    const ch = d[index];
-+    if (ch !== "0" && ch !== "1") return null;
-+    index += 1;
-+    return ch === "1" ? 1 : 0;
-+  };
-+  const hasMoreNumbers = () => {
-+    skipWs();
-+    if (index >= len) return false;
-+    const ch = d[index] ?? "";
-+    return (ch >= "0" && ch <= "9") || ch === "+" || ch === "-" || ch === ".";
-+  };
-+
-+  let cx = 0;
-+  let cy = 0;
-+  let sx = 0;
-+  let sy = 0;
-+  let lastCmd = "";
-+  let lastCtrlX = 0;
-+  let lastCtrlY = 0;
-+
-+  while (index < len) {
-+    skipWs();
-+    if (index >= len) break;
-+    const ch = d[index];
-+    if (ch === undefined) break;
-+    let cmd = ch;
-+    if ((ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z")) {
-+      index += 1;
-+    } else if (lastCmd !== "") {
-+      cmd = lastCmd === "M" ? "L" : lastCmd === "m" ? "l" : lastCmd;
-+    } else {
-+      break;
-+    }
-+
-+    const rel = cmd >= "a" && cmd <= "z";
-+    const upper = cmd.toUpperCase();
-+
-+    if (upper === "Z") {
-+      if (cx !== sx || cy !== sy) {
-+        segments.push([cx, cy, sx, sy]);
-+      }
-+      cx = sx;
-+      cy = sy;
-+      lastCmd = cmd;
-+      continue;
-+    }
-+
-+    let isFirstPair = true;
-+    while (isFirstPair || hasMoreNumbers()) {
-+      if (upper === "M" || upper === "L") {
-+        const x = readNumber();
-+        const y = readNumber();
-+        if (x === null || y === null) break;
-+        const nx = rel ? cx + x : x;
-+        const ny = rel ? cy + y : y;
-+        if (upper === "M" && isFirstPair) {
-+          sx = nx;
-+          sy = ny;
-+        } else {
-+          segments.push([cx, cy, nx, ny]);
-+        }
-+        cx = nx;
-+        cy = ny;
-+        lastCmd = upper === "M" && !isFirstPair ? (rel ? "l" : "L") : cmd;
-+        isFirstPair = false;
-+      } else if (upper === "H") {
-+        isFirstPair = false;
-+        const x = readNumber();
-+        if (x === null) break;
-+        const nx = rel ? cx + x : x;
-+        segments.push([cx, cy, nx, cy]);
-+        cx = nx;
-+        lastCmd = cmd;
-+      } else if (upper === "V") {
-+        isFirstPair = false;
-+        const y = readNumber();
-+        if (y === null) break;
-+        const ny = rel ? cy + y : y;
-+        segments.push([cx, cy, cx, ny]);
-+        cy = ny;
-+        lastCmd = cmd;
-+      } else if (upper === "C") {
-+        isFirstPair = false;
-+        const x1 = readNumber();
-+        const y1 = readNumber();
-+        const x2 = readNumber();
-+        const y2 = readNumber();
-+        const x = readNumber();
-+        const y = readNumber();
-+        if (x1 === null || y1 === null || x2 === null || y2 === null || x === null || y === null) {
-+          break;
-+        }
-+        const ax1 = rel ? cx + x1 : x1;
-+        const ay1 = rel ? cy + y1 : y1;
-+        const ax2 = rel ? cx + x2 : x2;
-+        const ay2 = rel ? cy + y2 : y2;
-+        const ax = rel ? cx + x : x;
-+        const ay = rel ? cy + y : y;
-+        addCubicSegments(segments, cx, cy, ax1, ay1, ax2, ay2, ax, ay);
-+        lastCtrlX = ax2;
-+        lastCtrlY = ay2;
-+        cx = ax;
-+        cy = ay;
-+        lastCmd = cmd;
-+      } else if (upper === "S") {
-+        isFirstPair = false;
-+        const x2 = readNumber();
-+        const y2 = readNumber();
-+        const x = readNumber();
-+        const y = readNumber();
-+        if (x2 === null || y2 === null || x === null || y === null) break;
-+        const prevUpper = lastCmd.toUpperCase();
-+        const ax1 = prevUpper === "C" || prevUpper === "S" ? 2 * cx - lastCtrlX : cx;
-+        const ay1 = prevUpper === "C" || prevUpper === "S" ? 2 * cy - lastCtrlY : cy;
-+        const ax2 = rel ? cx + x2 : x2;
-+        const ay2 = rel ? cy + y2 : y2;
-+        const ax = rel ? cx + x : x;
-+        const ay = rel ? cy + y : y;
-+        addCubicSegments(segments, cx, cy, ax1, ay1, ax2, ay2, ax, ay);
-+        lastCtrlX = ax2;
-+        lastCtrlY = ay2;
-+        cx = ax;
-+        cy = ay;
-+        lastCmd = cmd;
-+      } else if (upper === "Q") {
-+        isFirstPair = false;
-+        const x1 = readNumber();
-+        const y1 = readNumber();
-+        const x = readNumber();
-+        const y = readNumber();
-+        if (x1 === null || y1 === null || x === null || y === null) break;
-+        const ax1 = rel ? cx + x1 : x1;
-+        const ay1 = rel ? cy + y1 : y1;
-+        const ax = rel ? cx + x : x;
-+        const ay = rel ? cy + y : y;
-+        addQuadraticSegments(segments, cx, cy, ax1, ay1, ax, ay);
-+        lastCtrlX = ax1;
-+        lastCtrlY = ay1;
-+        cx = ax;
-+        cy = ay;
-+        lastCmd = cmd;
-+      } else if (upper === "T") {
-+        isFirstPair = false;
-+        const x = readNumber();
-+        const y = readNumber();
-+        if (x === null || y === null) break;
-+        const prevUpper = lastCmd.toUpperCase();
-+        const ax1 = prevUpper === "Q" || prevUpper === "T" ? 2 * cx - lastCtrlX : cx;
-+        const ay1 = prevUpper === "Q" || prevUpper === "T" ? 2 * cy - lastCtrlY : cy;
-+        const ax = rel ? cx + x : x;
-+        const ay = rel ? cy + y : y;
-+        addQuadraticSegments(segments, cx, cy, ax1, ay1, ax, ay);
-+        lastCtrlX = ax1;
-+        lastCtrlY = ay1;
-+        cx = ax;
-+        cy = ay;
-+        lastCmd = cmd;
-+      } else if (upper === "A") {
-+        isFirstPair = false;
-+        const rx = readNumber();
-+        const ry = readNumber();
-+        const rot = readNumber();
-+        const largeArc = readFlag();
-+        const sweep = readFlag();
-+        const x = readNumber();
-+        const y = readNumber();
-+        if (
-+          rx === null ||
-+          ry === null ||
-+          rot === null ||
-+          largeArc === null ||
-+          sweep === null ||
-+          x === null ||
-+          y === null
-+        ) {
-+          break;
-+        }
-+        const ax = rel ? cx + x : x;
-+        const ay = rel ? cy + y : y;
-+        addArcSegments(segments, cx, cy, rx, ry, rot, largeArc, sweep, ax, ay);
-+        cx = ax;
-+        cy = ay;
-+        lastCmd = cmd;
-+      } else {
-+        break;
-+      }
-+    }
-+  }
-+}
-+
-+/**
-+ * @param {string} pointsAttr
-+ * @param {boolean} closed
-+ * @param {Array<[number, number, number, number]>} segments
-+ */
-+function addPolylineSegments(pointsAttr, closed, segments) {
-+  const nums = pointsAttr.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g);
-+  if (!nums || nums.length < 4) return;
-+  const pts = [];
-+  for (let i = 0; i + 1 < nums.length; i += 2) {
-+    pts.push([Number.parseFloat(nums[i] ?? "0"), Number.parseFloat(nums[i + 1] ?? "0")]);
-+  }
-+  for (let i = 1; i < pts.length; i += 1) {
-+    const a = pts[i - 1];
-+    const b = pts[i];
-+    if (a && b) segments.push([a[0] ?? 0, a[1] ?? 0, b[0] ?? 0, b[1] ?? 0]);
-+  }
-+  if (closed && pts.length > 2) {
-+    const first = pts[0];
-+    const last = pts[pts.length - 1];
-+    if (first && last) segments.push([last[0] ?? 0, last[1] ?? 0, first[0] ?? 0, first[1] ?? 0]);
-+  }
-+}
-+
-+function addEllipseSegments(cx, cy, rx, ry, segments) {
-+  if (rx <= 0 || ry <= 0) {
-+    segments.push([cx, cy, cx, cy]);
-+    return;
-+  }
-+  const steps = 36;
-+  let px = cx + rx;
-+  let py = cy;
-+  for (let i = 1; i <= steps; i += 1) {
-+    const theta = (2 * Math.PI * i) / steps;
-+    const nx = cx + rx * Math.cos(theta);
-+    const ny = cy + ry * Math.sin(theta);
-+    segments.push([px, py, nx, ny]);
-+    px = nx;
-+    py = ny;
-+  }
-+}
-+
-+function addRectSegments(x, y, w, h, rxIn, ryIn, segments) {
-+  if (w <= 0 || h <= 0) return;
-+  let rx = rxIn;
-+  let ry = ryIn;
-+  if (rx <= 0 && ry > 0) rx = ry;
-+  if (ry <= 0 && rx > 0) ry = rx;
-+  rx = Math.min(Math.max(rx, 0), w / 2);
-+  ry = Math.min(Math.max(ry, 0), h / 2);
-+  if (rx === 0 && ry === 0) {
-+    segments.push([x, y, x + w, y]);
-+    segments.push([x + w, y, x + w, y + h]);
-+    segments.push([x + w, y + h, x, y + h]);
-+    segments.push([x, y + h, x, y]);
-+    return;
-+  }
-+  segments.push([x + rx, y, x + w - rx, y]);
-+  addArcSegments(segments, x + w - rx, y, rx, ry, 0, 0, 1, x + w, y + ry);
-+  segments.push([x + w, y + ry, x + w, y + h - ry]);
-+  addArcSegments(segments, x + w, y + h - ry, rx, ry, 0, 0, 1, x + w - rx, y + h);
-+  segments.push([x + w - rx, y + h, x + rx, y + h]);
-+  addArcSegments(segments, x + rx, y + h, rx, ry, 0, 0, 1, x, y + h - ry);
-+  segments.push([x, y + h - ry, x, y + ry]);
-+  addArcSegments(segments, x, y + ry, rx, ry, 0, 0, 1, x + rx, y);
-+}
-+
-+/**
-+ * @param {string} svg
-+ * @returns {Array<[number, number, number, number]>}
-+ */
-+function extractSegments(svg) {
-+  /** @type {Array<[number, number, number, number]>} */
-+  const segments = [];
-+  const elementRe = /<(path|circle|ellipse|rect|line|polyline|polygon)\b([^>]*)\/?>/g;
-+  let match;
-+  while ((match = elementRe.exec(svg)) !== null) {
-+    const tag = match[1];
-+    const attrs = parseAttributes(match[2] ?? "");
-+    if (tag === "path" && attrs.d) {
-+      parsePathData(attrs.d, segments);
-+    } else if (tag === "circle") {
-+      const r = num(attrs.r);
-+      addEllipseSegments(num(attrs.cx), num(attrs.cy), r, r, segments);
-+    } else if (tag === "ellipse") {
-+      addEllipseSegments(num(attrs.cx), num(attrs.cy), num(attrs.rx), num(attrs.ry), segments);
-+    } else if (tag === "rect") {
-+      addRectSegments(
-+        num(attrs.x),
-+        num(attrs.y),
-+        num(attrs.width),
-+        num(attrs.height),
-+        num(attrs.rx),
-+        num(attrs.ry),
-+        segments,
-+      );
-+    } else if (tag === "line") {
-+      segments.push([num(attrs.x1), num(attrs.y1), num(attrs.x2), num(attrs.y2)]);
-+    } else if (tag === "polyline" && attrs.points) {
-+      addPolylineSegments(attrs.points, false, segments);
-+    } else if (tag === "polygon" && attrs.points) {
-+      addPolylineSegments(attrs.points, true, segments);
-+    }
-+  }
-+  return segments;
-+}
-+
-+/**
-+ * @param {Array<[number, number, number, number]>} segments
-+ * @param {readonly [number, number, number]} rgb
-+ */
-+function rasterizeSegmentsToPng(segments, rgb) {
-+  const alpha = new Float32Array(ICON_SIZE * ICON_SIZE);
-+  const radius = (DEFAULT_STROKE_WIDTH / 2) * SCALE;
-+
-+  for (const segment of segments) {
-+    const ax = segment[0] * SCALE;
-+    const ay = segment[1] * SCALE;
-+    const bx = segment[2] * SCALE;
-+    const by = segment[3] * SCALE;
-+    const dx = bx - ax;
-+    const dy = by - ay;
-+    const lenSq = dx * dx + dy * dy;
-+
-+    const minX = Math.max(0, Math.floor(Math.min(ax, bx) - radius - 1));
-+    const maxX = Math.min(ICON_SIZE - 1, Math.ceil(Math.max(ax, bx) + radius + 1));
-+    const minY = Math.max(0, Math.floor(Math.min(ay, by) - radius - 1));
-+    const maxY = Math.min(ICON_SIZE - 1, Math.ceil(Math.max(ay, by) + radius + 1));
-+
-+    for (let py = minY; py <= maxY; py += 1) {
-+      const cy = py + 0.5;
-+      const rowOffset = py * ICON_SIZE;
-+      for (let px = minX; px <= maxX; px += 1) {
-+        const cx = px + 0.5;
-+        let t = 0;
-+        if (lenSq > 1e-8) {
-+          t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / lenSq));
-+        }
-+        const dist = Math.hypot(cx - (ax + t * dx), cy - (ay + t * dy));
-+        const cov = radius + 0.5 - dist;
-+        if (cov > 0) {
-+          const clamped = cov >= 1 ? 1 : cov;
-+          const idx = rowOffset + px;
-+          if (clamped > (alpha[idx] ?? 0)) {
-+            alpha[idx] = clamped;
-+          }
-+        }
-+      }
-+    }
-+  }
-+
-+  const rgba = new Uint8Array(ICON_SIZE * ICON_SIZE * 4);
-+  const [r, g, b] = rgb;
-+  for (let i = 0; i < alpha.length; i += 1) {
-+    const a = alpha[i] ?? 0;
-+    if (a <= 0) continue;
-+    const offset = i * 4;
-+    rgba[offset] = r;
-+    rgba[offset + 1] = g;
-+    rgba[offset + 2] = b;
-+    rgba[offset + 3] = Math.round(a * 255);
-+  }
-+  return encodePngRgba(ICON_SIZE, ICON_SIZE, rgba);
-+}
++const svgCache = new Map();
 +
 +/** @param {string} name */
 +export function hasProjectLucideIcon(name) {
@@ -1184,27 +513,28 @@ index 0000000000000000000000000000000000000000..4d635974cee9df713753f13fff6e5765
 +}
 +
 +/** @param {import("@t3tools/contracts/project").ProjectLucideIcon} icon */
-+export function renderProjectLucideIconPng(icon) {
++export function renderProjectLucideIconSvg(icon) {
 +  const cacheKey = `${icon.name}:${icon.color}`;
-+  const cached = pngCache.get(cacheKey);
++  const cached = svgCache.get(cacheKey);
 +  if (cached !== undefined) return cached;
 +
 +  const component = lucideIconByName(icon.name);
 +  if (!component) return null;
 +
-+  const svg = renderToStaticMarkup(createElement(component, { size: VIEWBOX_SIZE }));
-+  const segments = extractSegments(svg);
-+  const png = rasterizeSegmentsToPng(segments, COLORS_RGB[icon.color]);
-+
-+  if (pngCache.size >= MAX_CACHE_ENTRIES) {
-+    const oldest = pngCache.keys().next().value;
-+    if (oldest !== undefined) pngCache.delete(oldest);
++  const svg = Buffer.from(
++    renderToStaticMarkup(
++      createElement(component, { size: 96, color: PROJECT_ICON_COLORS[icon.color] }),
++    ),
++  );
++  if (svgCache.size >= MAX_CACHE_ENTRIES) {
++    const oldest = svgCache.keys().next().value;
++    if (oldest !== undefined) svgCache.delete(oldest);
 +  }
-+  pngCache.set(cacheKey, png);
-+  return png;
++  svgCache.set(cacheKey, svg);
++  return svg;
 +}
 diff --git a/apps/server/src/ws.test.ts b/apps/server/src/ws.test.ts
-index ab7e49f0eae0eb8e3e1cd61e1645edc440acdcf3..34e6fc8a38fda6d9945fab40efaa7248c9af9daf 100644
+index ab7e49f0eae0eb8e3e1cd61e1645edc440acdcf3..da62f7dfb222a3157147139cc93516c8d63c936d 100644
 --- a/apps/server/src/ws.test.ts
 +++ b/apps/server/src/ws.test.ts
 @@ -650,6 +650,81 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
@@ -1280,7 +610,7 @@ index ab7e49f0eae0eb8e3e1cd61e1645edc440acdcf3..34e6fc8a38fda6d9945fab40efaa7248
 +      const webProject = yield* provideServices(loadFirstSnapshot(false));
 +
 +      assert.deepEqual(mobileProject?.projectIcon, null);
-+      assert.strictEqual(mobileProject?.faviconPath, "lucide/rocket/blue.png");
++      assert.strictEqual(mobileProject?.faviconPath, "lucide/rocket/blue.svg");
 +      assert.deepEqual(webProject?.projectIcon, { kind: "lucide", name: "rocket", color: "blue" });
 +      assert.strictEqual(webProject?.faviconPath, "favicon.ico");
 +    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
@@ -1290,7 +620,7 @@ index ab7e49f0eae0eb8e3e1cd61e1645edc440acdcf3..34e6fc8a38fda6d9945fab40efaa7248
    resumeSkipsUnknownTypes("thread"),
  );
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 8fdfc17ceb12f794f57ae08d976e7a66921e4272..e31b927e20d57379de1162c473ea3cb5c9ef5e3b 100644
+index 227ec06aaa37e812a80bcabfd24e679fafc7e782..03330b9108e1f0c73e3d221a4d851fc9193fee7a 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -255,6 +255,11 @@ import {
@@ -1774,7 +1104,7 @@ index 8fdfc17ceb12f794f57ae08d976e7a66921e4272..e31b927e20d57379de1162c473ea3cb5
                threads: threads.archivedThreads,
                ...(input.compactShell === true ? { compactShell: true as const } : {}),
                ...(input.compactIds === true ? { idTable: true as const } : {}),
-@@ -4963,10 +4996,14 @@ const layerWsRpc = (
+@@ -4961,10 +4994,14 @@ const layerWsRpc = (
                      resource: input.resource,
                    });
                  }
@@ -1790,7 +1120,7 @@ index 8fdfc17ceb12f794f57ae08d976e7a66921e4272..e31b927e20d57379de1162c473ea3cb5
                      ? { projectFaviconPath: project.value.faviconPath }
                      : {}),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 8b8196bf132eaba45ed6b91b6f514b105fd28d47..43972ffaab5eafd73cbc12270abf484a9e048e2d 100644
+index 300a2bd42e59100540d5e42090ad829e9d1f86ae..ee54102369b5c708fdd642af89f500a24fa0c870 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -65,7 +65,7 @@
@@ -1855,10 +1185,10 @@ index b70465c0ce7bede1d4ecb2baff01dc6ee321f5a2..140241bba05a5e4b512930d623a98073
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 2e5c839e7a89771ddba38fd3b75d716e1b941469..5adee7abfdcce0d61822de45a4f94dc36877f0e1 100644
+index 9c9badc4f097f5277072049c14363b5e14d9076b..c4a9d00dbc56e64a0615decdc6e2254ebbb15421 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -222,6 +222,7 @@
+@@ -223,6 +223,7 @@
      "./paletteSearchCopy": "./src/paletteSearchCopy.ts",
      "./markdownTaskEdits": "./src/markdownTaskEdits.ts",
      "./threadFindBlockTags": "./src/threadFindBlockTags.ts",
@@ -1866,7 +1196,7 @@ index 2e5c839e7a89771ddba38fd3b75d716e1b941469..5adee7abfdcce0d61822de45a4f94dc3
      "./assistantInsights": "./src/assistantInsights.ts",
      "./hostRequest": "./src/hostRequest.ts",
      "./turnFoldReplies": "./src/turnFoldReplies.ts"
-@@ -237,6 +238,7 @@
+@@ -238,6 +239,7 @@
      "hast-util-sanitize": "^5.0.2",
      "jsonc-parser": "catalog:",
      "jszip": "catalog:",
@@ -1907,10 +1237,10 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index c2803924726a9f5764658d4e87092b70b614ab78..c53ea36544dc2b2d4299e48046ab87f9c67fbb0b 100644
+index 51045172f28be23bf78640c0e5ec3c65950a0bbf..80ee60bea426447740ff3cd625ed2b3a62c5760c 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -270,6 +270,9 @@ catalogs:
+@@ -273,6 +273,9 @@ catalogs:
      jszip:
        specifier: 3.10.1
        version: 3.10.1
@@ -1920,7 +1250,7 @@ index c2803924726a9f5764658d4e87092b70b614ab78..c53ea36544dc2b2d4299e48046ab87f9
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1282,6 +1285,12 @@ importers:
+@@ -1288,6 +1291,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -1933,7 +1263,7 @@ index c2803924726a9f5764658d4e87092b70b614ab78..c53ea36544dc2b2d4299e48046ab87f9
        smol-toml:
          specifier: 1.9.1
          version: 1.9.1
-@@ -1542,7 +1551,7 @@ importers:
+@@ -1548,7 +1557,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -1942,7 +1272,7 @@ index c2803924726a9f5764658d4e87092b70b614ab78..c53ea36544dc2b2d4299e48046ab87f9
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2602,6 +2611,9 @@ importers:
+@@ -2611,6 +2620,9 @@ importers:
        jszip:
          specifier: 'catalog:'
          version: 3.10.1
@@ -1953,10 +1283,10 @@ index c2803924726a9f5764658d4e87092b70b614ab78..c53ea36544dc2b2d4299e48046ab87f9
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 7cf121829dff906e32bfd166d5d8f195322e7581..0f97e254515d1c6fbb9d0a559565bd0d534c9bd5 100644
+index c46292b4a4f298dcde58449443576f17a4877ec9..929044ddb9064b7cade303062caf116e659ce2ba 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -88,6 +88,7 @@ catalog:
+@@ -89,6 +89,7 @@ catalog:
    jsonc-parser: 3.3.1
    jszip: 3.10.1
    lightningcss: 1.33.0

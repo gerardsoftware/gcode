@@ -2,28 +2,30 @@
 
 ## Problem
 
-Editing a file in the Files panel is straightforward, but creating a sibling file or moving it into a new folder requires a trip to the terminal or another editor. With a remote workspace, the local file manager may not have access to the project at all.
+The Files panel lets you edit an existing file, but creating a sibling or moving a folder requires another tool. A local file manager may have no access to a remote workspace.
 
 ## Change
 
-Add file and folder actions to the tree. Entering a nested path creates missing parent folders. The server checks the workspace boundary and permissions, performs the operation on the workspace host and refreshes the directory listing.
+Add file and folder actions to the tree. A nested path creates any missing parents. The workspace host checks permissions and rejects moves that would overwrite an existing entry, even if another process creates the destination during the move.
+
+Block changes to a file or folder while it contains unsaved edits. Renaming the selected file updates its tab. Deleting it returns the tab to the file tree.
 
 ## Surfaces
 
-- Web / desktop: The shared Files panel offers creation, rename, move and deletion according to the connection’s permissions.
-- Mobile (`apps/mobile`): Missing the file management actions.
-- Nitro (`apps/mobile-nitro`): Missing the same actions.
-- Shared logic in `client-runtime`: Project commands expose guarded RPCs and update file metadata.
-- Agents (MCP tool): The workspace service implements the operations. The patch adds no matching tools for agents.
+- Web / desktop — The Files panel exposes actions according to the connection’s permissions.
+- Mobile (`apps/mobile`) — The mobile file browser lacks these actions.
+- Nitro (`apps/mobile-nitro`) — The Nitro file browser also lacks these actions.
+- Shared logic in `client-runtime` — Guarded project commands update file metadata and share path handling.
+- Agents (MCP tool) — The workspace service implements the operations. There are no corresponding MCP tools yet.
 
 ## Scope
 
-This is a file management feature. It needs upstream approval and client parity before submission. The change does not include the workspace tabs redesign.
+This adds file management within the current workspace. It does not grant access outside the workspace or change the connection’s permissions.
 
 ## Verification
 
-On Linux, 38 tests in `WorkspaceFileSystem.test.ts` passed. One Windows-only case was skipped. Moving a file into a new directory preserved its contents, an occupied destination was rejected and deleting the directory refreshed the listing.
+In Chromium, I created `src/ui/card.ts` and renamed it to `src/ui/tile.ts`. Only the renamed tab remained. Deleting a folder containing the selected file returned the panel to the tree.
 
-The combined fork still needs a check for unsaved edits in other tabs and for clearing the selection after deletion. The destination check and rename are separate operations, so a concurrent writer can still create the destination between them. Before submission, capture the original and updated Files panel and record a completed rename in a 60 fps MP4.
+On Linux, a regression test created the destination just before the move. Both files retained their original contents. Tests also covered unsaved edits in descendants. I did not run the native macOS or Windows rename paths.
 
-Audit and PR draft by GPT-6.3 Astra in Codex.
+Agent: GPT-6.3 Astra in Codex.

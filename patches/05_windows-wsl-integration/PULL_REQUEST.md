@@ -2,28 +2,30 @@
 
 ## Problem
 
-A project can run in WSL while the editor and browser run on Windows. A Linux path alone does not tell a Windows application which distribution owns the file. A Windows service can also occupy the same port as the project’s development server.
+When a project runs in WSL, its Linux path alone does not identify the distribution that a Windows editor should open. A Windows service may also be listening on the same port as the project’s development server.
 
 ## Change
 
-Resolve paths against the running WSL distribution before launching an editor or Explorer. Keep the preferred editor per environment. Use the Windows browser host when it can reach the project safely, with a tunnel or the WSL browser available when direct access fails.
+Resolve editor launches, Explorer paths and native drags against the running distribution. Remember the editor per environment. Keep literal filenames intact when copying paths and interpret line and column numbers only on links.
+
+Use the Windows browser host when it can reach the project safely. Fall back to the preview tunnel or the WSL host if forwarding is unavailable or a Windows listener owns the port.
 
 ## Surfaces
 
-- Web / desktop: Windows Electron handles native file dragging, path conversion, editor launches and local browser hosting. Browser-only clients retain their existing route.
-- Mobile (`apps/mobile`): Windows shell integration requires the Windows Electron host.
-- Nitro (`apps/mobile-nitro`): The same Windows host requirement applies.
-- Shared logic in `client-runtime`: The guarded editor command tries the desktop adapter before the server fallback. Path selection still lives in web.
-- Agents (MCP tool): Existing browser controls use the desktop browser channel. The patch adds no separate editor or clipboard tool.
+- Web / desktop — The Windows Electron host handles native paths, launches, dragging and browser routing. Browser-only connections retain their existing route.
+- Mobile (`apps/mobile`) — The Windows shell and Electron browser host are unavailable on mobile.
+- Nitro (`apps/mobile-nitro`) — The same native Windows operations require Electron.
+- Shared logic in `client-runtime` — The guarded editor command tries the desktop adapter before the server fallback.
+- Agents (MCP tool) — Existing browser controls use the desktop browser channel. This adds no separate clipboard or editor tool.
 
 ## Scope
 
-This patch groups several Windows workflows. Separate editor launching, file transfer and browser routing into focused proposals before asking upstream to review them.
+The change applies to projects hosted in WSL and opened from Windows desktop. It preserves existing behavior for other environments.
 
 ## Verification
 
-On Linux, 23 tests passed across `wslPaths.test.ts`, `editorPreferences.test.ts`, `DesktopWslEnvironment.test.ts` and `DesktopBrowserChannel.test.ts`. The UNC path selected the matching running distribution, and a denied editor launch left the saved preference intact.
+Linux tests covered distribution selection, editor preferences, native drag payloads and the desktop browser channel. With a mocked Windows bridge, copying the Linux filename `report.txt:12:4` preserved its suffix. A link to line 12, column 4 retained the position after conversion.
 
-Native Windows and WSL behavior remains unverified. Check exact Linux filenames ending in `:12`, cancellation of a file drag in a pop-out, and a Windows service listening on the project port. Capture matching before and after screenshots and record the drag and browser routing at 60 fps in MP4.
+I did not run a Windows desktop with WSL to verify native launches, cross-window dragging or a live port collision.
 
-Audit and PR draft by GPT-6.3 Astra in Codex.
+Agent: GPT-6.3 Astra in Codex.

@@ -129,7 +129,7 @@ index 38645fcb03eeb03f718c624bffc61f82ca7f3835..2096268a4139c4b69f13496c6bd08c5b
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.test.ts b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
-index d8ca974c8551fb3d13bf93871a9ab9b102f0866c..e86df3586e54655f6ee11c1b7b258f4562e2a1b6 100644
+index d8ca974c8551fb3d13bf93871a9ab9b102f0866c..58f46153c3ff5790a03d0a0199bb654a29566a1d 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.test.ts
 @@ -20,6 +20,14 @@ import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
@@ -147,7 +147,7 @@ index d8ca974c8551fb3d13bf93871a9ab9b102f0866c..e86df3586e54655f6ee11c1b7b258f45
  const whitespaceFilePaths =
    HostProcess.Platform.defaultValue() === "win32"
      ? [" report.txt"]
-@@ -462,6 +470,322 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
+@@ -462,6 +470,348 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
      );
    });
  
@@ -325,6 +325,32 @@ index d8ca974c8551fb3d13bf93871a9ab9b102f0866c..e86df3586e54655f6ee11c1b7b258f45
 +  });
 +
 +  describe("entry mutations", () => {
++    it.effect("keeps both files when a writer claims the destination during a move", () =>
++      Effect.gen(function* () {
++        const service = yield* WorkspaceFileSystem.WorkspaceFileSystem;
++        const mutations = yield* WorkspaceFileSystem.EntryMutations;
++        const fs = yield* FileSystem.FileSystem;
++        const path = yield* Path.Path;
++        const cwd = yield* makeTempDir;
++        yield* writeTextFile(cwd, "original.txt", "original");
++        const failure = yield* service
++          .renameEntry({ cwd, relativePath: "original.txt", newRelativePath: "dir/target.txt" })
++          .pipe(
++            Effect.provideService(WorkspaceFileSystem.EntryMutations, {
++              ...mutations,
++              rename: async (source, destination) => {
++                await mutations.writeFile(destination, "concurrent", { flag: "wx" });
++                await mutations.rename(source, destination);
++              },
++            }),
++            Effect.flip,
++          );
++        expect(failure).toMatchObject({ reason: "already_exists", relativePath: "dir/target.txt" });
++        expect(yield* fs.readFileString(path.join(cwd, "original.txt"))).toBe("original");
++        expect(yield* fs.readFileString(path.join(cwd, "dir/target.txt"))).toBe("concurrent");
++      }),
++    );
++
 +    it.effect(
 +      "renames files, creates destination parents, allows case changes and refreshes entries",
 +      () =>
@@ -471,10 +497,19 @@ index d8ca974c8551fb3d13bf93871a9ab9b102f0866c..e86df3586e54655f6ee11c1b7b258f45
      it.effect("rejects writes outside a known workspace", () =>
        Effect.gen(function* () {
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.ts b/apps/server/src/workspace/WorkspaceFileSystem.ts
-index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c687dfe5260 100644
+index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..b40da60bc72468c43765d3d564924c1225b1590b 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.ts
-@@ -12,6 +12,10 @@ import type {
+@@ -1,6 +1,8 @@
+ // oxlint-disable effecttsgo/node-builtin-import -- contained reads and writes open with O_NOFOLLOW and O_NONBLOCK, which Effect's FileSystem cannot pass
+ import * as NodeFS from "node:fs";
+ import * as NodeFSP from "node:fs/promises";
++import * as NodeModule from "node:module";
++import * as NodeUtil from "node:util";
+ 
+ import type {
+   FilesystemEntryMetadata,
+@@ -12,6 +14,10 @@ import type {
    ProjectReadFileResult,
    ProjectWriteFileInput,
    ProjectWriteFileResult,
@@ -485,20 +520,97 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
  } from "@t3tools/contracts/project";
  import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
  import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
-@@ -69,6 +73,12 @@ export const Realpath = Context.Reference<(target: string) => Promise<string>>(
+@@ -69,6 +75,89 @@ export const Realpath = Context.Reference<(target: string) => Promise<string>>(
    },
  );
  
-+type EntryMutations = Pick<typeof NodeFSP, "writeFile" | "rename" | "rm">;
++// Node's rename replaces a destination created between a stat and the move. The OS must
++// check and move in one operation, including for directories and symlinks.
++function makeExclusiveRename() {
++  const platform = HostProcess.Platform.defaultValue();
++  const library = "t3-workspace-rename";
++  let binding: typeof import("ffi-rs") | undefined;
++  return async (source: string, destination: string) => {
++    if (platform !== "linux" && platform !== "darwin" && platform !== "win32") {
++      throw new Error("Exclusive rename is unavailable on this platform.");
++    }
++    if (source.includes("\0") || destination.includes("\0")) {
++      throw new Error("Invalid file path.");
++    }
++    if (!binding) {
++      const ffi = NodeModule.createRequire(import.meta.url)("ffi-rs") as typeof import("ffi-rs");
++      const path =
++        platform === "win32"
++          ? "kernel32.dll"
++          : platform === "darwin"
++            ? "/usr/lib/libSystem.B.dylib"
++            : "";
++      ffi.open({ library, path });
++      binding = ffi;
++    }
++    const { DataType, load } = binding;
++    const { I32, String: str, WString } = DataType;
++    const call =
++      platform === "linux"
++        ? {
++            funcName: "renameat2",
++            paramsType: [I32, str, I32, str, I32],
++            // AT_FDCWD, RENAME_NOREPLACE
++            paramsValue: [-100, source, -100, destination, 1],
++          }
++        : platform === "darwin"
++          ? {
++              funcName: "renamex_np",
++              paramsType: [str, str, I32],
++              paramsValue: [source, destination, 0x00000004], // RENAME_EXCL
++            }
++          : {
++              funcName: "MoveFileExW",
++              paramsType: [WString, WString, I32],
++              paramsValue: [source, destination, 0],
++            };
++    const result = await load({
++      library,
++      ...call,
++      retType: DataType.I32,
++      errno: true,
++      runInNewThread: true,
++    });
++    if (typeof result === "number") throw new Error("Missing rename status.");
++    if (platform === "win32" ? result.value !== 0 : result.value === 0) return;
++    const errno = result.errnoCode;
++    const code =
++      platform !== "win32"
++        ? NodeUtil.getSystemErrorName(-errno)
++        : errno === 80 || errno === 183
++          ? "EEXIST"
++          : errno === 2 || errno === 3
++            ? "ENOENT"
++            : errno === 5
++              ? "EACCES"
++              : "UNKNOWN";
++    throw Object.assign(new Error(result.errnoMessage), { code, errno });
++  };
++}
++
++type EntryMutations = Pick<typeof NodeFSP, "writeFile" | "rm"> & {
++  readonly rename: ReturnType<typeof makeExclusiveRename>;
++};
 +export const EntryMutations = Context.Reference<EntryMutations>(
 +  "t3/workspace/WorkspaceFileSystem/EntryMutations",
-+  { defaultValue: () => NodeFSP },
++  {
++    defaultValue: () => ({
++      writeFile: NodeFSP.writeFile,
++      rm: NodeFSP.rm,
++      rename: makeExclusiveRename(),
++    }),
++  },
 +);
 +
  export class WorkspaceFileSystemOperationError extends Schema.TaggedError<WorkspaceFileSystemOperationError>()(
    "WorkspaceFileSystemOperationError",
    {
-@@ -155,6 +165,51 @@ export const WorkspaceFileSystemError = Schema.Union([
+@@ -155,6 +244,51 @@ export const WorkspaceFileSystemError = Schema.Union([
  ]);
  export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
  
@@ -550,7 +662,7 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
  export class WorkspaceFileSystem extends Context.Service<
    WorkspaceFileSystem,
    {
-@@ -178,6 +233,26 @@ export class WorkspaceFileSystem extends Context.Service<
+@@ -178,6 +312,26 @@ export class WorkspaceFileSystem extends Context.Service<
        | WorkspacePaths.WorkspacePathOutsideRootError
        | KnownWorkspaces.UnknownWorkspaceError
      >;
@@ -577,7 +689,7 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
    }
  >()("t3/workspace/WorkspaceFileSystem") {}
  
-@@ -666,9 +741,10 @@ export const make = Effect.gen(function* () {
+@@ -666,9 +820,10 @@ export const make = Effect.gen(function* () {
    });
  
    // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
@@ -591,7 +703,7 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
      const target = yield* workspacePaths.resolveRelativePathWithinRoot({
        workspaceRoot: input.cwd,
        relativePath: input.relativePath,
-@@ -859,7 +935,181 @@ export const make = Effect.gen(function* () {
+@@ -859,7 +1014,187 @@ export const make = Effect.gen(function* () {
      );
    });
  
@@ -649,7 +761,11 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
 +    NodeFSP.mkdir(targetPath),
 +  );
 +
-+  const entryIO = <A>(relativePath: string, operation: () => Promise<A>) =>
++  const entryIO = <A>(
++    relativePath: string,
++    operation: () => Promise<A>,
++    destination = relativePath,
++  ) =>
 +    Effect.tryPromise({
 +      try: operation,
 +      catch: (cause) => {
@@ -665,7 +781,7 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
 +                  ? "permission_denied"
 +                  : "operation_failed";
 +        return new WorkspaceEntryMutationError({
-+          relativePath,
++          relativePath: reason === "already_exists" ? destination : relativePath,
 +          reason,
 +          cause,
 +          message:
@@ -674,7 +790,7 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
 +              : reason === "not_found"
 +                ? `No file or folder exists at '${relativePath}'.`
 +                : reason === "already_exists"
-+                  ? `A file or folder already exists at '${relativePath}'. Choose another path.`
++                  ? `A file or folder already exists at '${destination}'. Choose another path.`
 +                  : reason === "permission_denied"
 +                    ? `Permission denied changing '${relativePath}'.`
 +                    : `Could not change '${relativePath}'. Check the path and folder permissions.`,
@@ -722,29 +838,31 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
 +    const source = yield* resolveEntry(input);
 +    const destination = yield* resolveEntry({ ...input, relativePath: input.newRelativePath });
 +    const mutations = yield* EntryMutations;
-+    yield* entryIO(input.relativePath, async () => {
-+      const stat = await NodeFSP.lstat(source.realTargetPath);
-+      const relative = path.relative(source.realTargetPath, destination.realTargetPath);
-+      if (
-+        stat.isDirectory() &&
-+        relative !== "" &&
-+        !relative.startsWith(`..${path.sep}`) &&
-+        relative !== ".." &&
-+        !path.isAbsolute(relative)
-+      ) {
-+        throw Object.assign(new Error("A folder cannot be moved into itself."), { code: "EINVAL" });
-+      }
-+      const existing = await NodeFSP.lstat(destination.realTargetPath).catch(
-+        (error: NodeJS.ErrnoException) => {
-+          if (error.code === "ENOENT") return null;
-+          throw error;
-+        },
-+      );
-+      if (existing && (existing.ino !== stat.ino || existing.dev !== stat.dev))
-+        throw Object.assign(new Error("Destination exists"), { code: "EEXIST" });
-+      await NodeFSP.mkdir(path.dirname(destination.realTargetPath), { recursive: true });
-+      await mutations.rename(source.realTargetPath, destination.realTargetPath);
-+    });
++    yield* entryIO(
++      input.relativePath,
++      async () => {
++        const stat = await NodeFSP.lstat(source.realTargetPath);
++        const relative = path.relative(source.realTargetPath, destination.realTargetPath);
++        if (
++          stat.isDirectory() &&
++          relative !== "" &&
++          !relative.startsWith(`..${path.sep}`) &&
++          relative !== ".." &&
++          !path.isAbsolute(relative)
++        ) {
++          throw Object.assign(new Error("A folder cannot be moved into itself."), {
++            code: "EINVAL",
++          });
++        }
++        if (source.realTargetPath === destination.realTargetPath) return;
++        await NodeFSP.mkdir(path.dirname(destination.realTargetPath), { recursive: true });
++        await mutations.rename(
++          path.toNamespacedPath(source.realTargetPath),
++          path.toNamespacedPath(destination.realTargetPath),
++        );
++      },
++      input.newRelativePath,
++    );
 +    yield* workspaceEntries.refresh(input.cwd);
 +    return { relativePath: destination.relativePath };
 +  });
@@ -775,7 +893,7 @@ index 5ec211518f504f5ee2b5a3f7ea99821af2d5b103..a8b2f342a2bc6c65734f4c691fd79c68
  
  export const layer = Layer.effect(WorkspaceFileSystem, make);
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index da9572144e11f79f245b6e1333b9dae2fb179b1a..8fdfc17ceb12f794f57ae08d976e7a66921e4272 100644
+index 7807d2a0fbbc9ca1517d68ac421301cc30a14645..227ec06aaa37e812a80bcabfd24e679fafc7e782 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -89,6 +89,8 @@ import {
@@ -828,7 +946,7 @@ index da9572144e11f79f245b6e1333b9dae2fb179b1a..8fdfc17ceb12f794f57ae08d976e7a66
            threadResumeCompletionMarker: true,
            threadSnapshotPagination: true,
            threadFind: true,
-@@ -4786,6 +4815,54 @@ const layerWsRpc = (
+@@ -4784,6 +4813,54 @@ const layerWsRpc = (
                    }),
                ),
              ),
@@ -1046,11 +1164,12 @@ index 0000000000000000000000000000000000000000..0b88139a99934a0f9cf629c7d0c30426
 +}
 diff --git a/apps/web/src/components/files/EntryMutationDialog.tsx b/apps/web/src/components/files/EntryMutationDialog.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..1c549bd238828f7930912bb9bb665ab307325553
+index 0000000000000000000000000000000000000000..5af334bb1a4483de5456699c1aa926fb6e03c5f5
 --- /dev/null
 +++ b/apps/web/src/components/files/EntryMutationDialog.tsx
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,165 @@
 +import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
++import { useAtomValue } from "@effect/atom-react";
 +import * as Cause from "effect/Cause";
 +import { T, Var, useGT } from "gt-react";
 +import { useId, useState } from "react";
@@ -1066,8 +1185,10 @@ index 0000000000000000000000000000000000000000..1c549bd238828f7930912bb9bb665ab3
 +  DialogTitle,
 +} from "~/components/ui/dialog";
 +import { Input } from "~/components/ui/input";
++import { appAtomRegistry } from "~/rpc/atomRegistry";
 +import { projectEnvironment } from "~/state/projects";
 +import { useAtomCommand } from "~/state/use-atom-command";
++import { pendingProjectEntryAtom } from "./projectFilesQueryState";
 +
 +export function EntryMutationDialog({
 +  environmentId,
@@ -1076,7 +1197,6 @@ index 0000000000000000000000000000000000000000..1c549bd238828f7930912bb9bb665ab3
 +  operation,
 +  folder,
 +  canMutate,
-+  hasPendingEdits,
 +  onClose,
 +  onCompleted,
 +}: {
@@ -1086,7 +1206,6 @@ index 0000000000000000000000000000000000000000..1c549bd238828f7930912bb9bb665ab3
 +  operation: "rename" | "delete";
 +  folder: boolean;
 +  canMutate: boolean;
-+  hasPendingEdits: boolean;
 +  onClose: () => void;
 +  onCompleted: (relativePath: string) => void;
 +}) {
@@ -1095,10 +1214,12 @@ index 0000000000000000000000000000000000000000..1c549bd238828f7930912bb9bb665ab3
 +  const [error, setError] = useState<string | null>(null);
 +  const gt = useGT();
 +  const inputId = useId();
++  const pendingEdits = pendingProjectEntryAtom({ environmentId, cwd, relativePath });
++  const hasPendingEdits = useAtomValue(pendingEdits);
 +  const renameEntry = useAtomCommand(projectEnvironment.renameEntry, { reportFailure: false });
 +  const deleteEntry = useAtomCommand(projectEnvironment.deleteEntry, { reportFailure: false });
 +  const submit = async () => {
-+    if (pending || !canMutate || hasPendingEdits || !filePath.trim()) return;
++    if (pending || !canMutate || appAtomRegistry.get(pendingEdits) || !filePath.trim()) return;
 +    setPending(true);
 +    setError(null);
 +    const result =
@@ -1213,10 +1334,21 @@ index 0000000000000000000000000000000000000000..1c549bd238828f7930912bb9bb665ab3
 +  );
 +}
 diff --git a/apps/web/src/components/files/FileBrowserPanel.tsx b/apps/web/src/components/files/FileBrowserPanel.tsx
-index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e21a53637 100644
+index 249a93cf7c23ad1e10fcff6dc97a0605fea5b8ec..fc85c31e71470dde44bc5f5165f01f1b1c2a2948 100644
 --- a/apps/web/src/components/files/FileBrowserPanel.tsx
 +++ b/apps/web/src/components/files/FileBrowserPanel.tsx
-@@ -18,7 +18,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
+@@ -1,5 +1,9 @@
+ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+-import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
++import {
++  projectEntryContains,
++  projectEntryPath,
++  projectPanelPath,
++} from "@t3tools/client-runtime/project-entry-path";
+ import { contextMenuSourceOf } from "../../contextMenuSource";
+ 
+ import { RefreshIcon } from "~/components/ui/refresh-icon";
+@@ -18,7 +22,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
  import * as Cause from "effect/Cause";
  import { part, plural, T, useGT, useMessages } from "gt-react";
  import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react";
@@ -1226,7 +1358,7 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
  
  import { dismissChatOverlaysIn } from "~/components/chat/dismissChatOverlaysIn";
  import { Button } from "~/components/ui/button";
-@@ -60,6 +61,10 @@ import { isMacPlatform } from "~/lib/utils";
+@@ -60,6 +65,10 @@ import { isMacPlatform } from "~/lib/utils";
  import { useOwnerWindow } from "~/lib/ownerWindow";
  import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
  import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -1237,25 +1369,25 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
  
  interface FileBrowserPanelProps {
    environmentId: EnvironmentId;
-@@ -70,6 +75,8 @@ interface FileBrowserPanelProps {
+@@ -70,6 +79,8 @@ interface FileBrowserPanelProps {
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
    onOpenFilePreview?: (relativePath: string) => void;
    onSelectedFilesChange?: (paths: readonly string[]) => void;
 +  onClearSelection?: (() => void) | undefined;
-+  selectedFilePending?: boolean;
++  onRenameSelection?: (relativePath: string) => void;
    /** Host-folder entries use absolute paths. Avoid full traversal: disable expand-all and search only
     * loaded folders. */
    hostFolder?: boolean;
-@@ -189,6 +196,8 @@ export default function FileBrowserPanel({
+@@ -189,6 +200,8 @@ export default function FileBrowserPanel({
    onOpenFile,
    onOpenFilePreview,
    onSelectedFilesChange,
 +  onClearSelection,
-+  selectedFilePending,
++  onRenameSelection,
    onRefreshSelectedFile,
    workspaceMutationId,
    hostFolder = false,
-@@ -206,6 +215,31 @@ export default function FileBrowserPanel({
+@@ -206,6 +219,31 @@ export default function FileBrowserPanel({
    const fileContextMenu = useFileContextMenu(environmentId);
    const downloadFile = useFileDownload(environmentId);
    const copyFile = useFileCopy(environmentId);
@@ -1287,7 +1419,7 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
    const {
      entries: directoryEntries,
      load,
-@@ -280,6 +314,13 @@ export default function FileBrowserPanel({
+@@ -280,6 +318,13 @@ export default function FileBrowserPanel({
            [
              ...(isFile ? [{ id: "open-in-new-tab", label: gt`Open in new tab` }] : []),
              ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
@@ -1301,7 +1433,7 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
              ...fileMenuItems,
              ...(downloadFile && item.kind !== "directory"
                ? [
-@@ -303,6 +344,21 @@ export default function FileBrowserPanel({
+@@ -303,6 +348,21 @@ export default function FileBrowserPanel({
            pointerIsFresh ? pointer.source : undefined,
          );
          if (clicked === null) return;
@@ -1323,7 +1455,7 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
          // Open-with submenu ids are absent from the top-level item list.
          const isFileMenuAction =
            fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
-@@ -366,6 +422,22 @@ export default function FileBrowserPanel({
+@@ -366,6 +426,22 @@ export default function FileBrowserPanel({
      },
    );
  
@@ -1346,7 +1478,7 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
    const loadingDirectoriesRef = useRef(loadingDirectories);
    const revalidateDirectory = useStableCallback(revalidate);
    const dragMention = createFileTreeDragMentionController({ mentionPath: panelPath });
-@@ -753,6 +825,56 @@ export default function FileBrowserPanel({
+@@ -775,6 +851,49 @@ export default function FileBrowserPanel({
            {gt`${{ error: error ?? pathSearch.error }} Click to retry.`}
          </button>
        ) : null}
@@ -1358,20 +1490,15 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
 +          operation={mutation.operation}
 +          folder={mutation.folder}
 +          canMutate={canMutate}
-+          hasPendingEdits={Boolean(
-+            selectedFilePending &&
-+            selectedPath &&
-+            (selectedPath === mutation.path || selectedPath.startsWith(`${mutation.path}/`)),
-+          )}
 +          onClose={() => setMutation(null)}
 +          onCompleted={(newPath) => {
 +            refresh();
-+            if (
-+              selectedPath &&
-+              (selectedPath === mutation.path || selectedPath.startsWith(`${mutation.path}/`))
-+            ) {
++            if (selectedPath && projectEntryContains(mutation.path, selectedPath)) {
 +              if (mutation.operation === "delete") onClearSelection?.();
-+              else onOpenFile(newPath + selectedPath.slice(mutation.path.length));
++              else
++                onRenameSelection?.(
++                  projectPanelPath(newPath + selectedPath.slice(mutation.path.length)),
++                );
 +            }
 +          }}
 +        />
@@ -1393,17 +1520,15 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
 +                pendingExpandedPaths.add(`${segments.slice(0, i).join("/")}/`);
 +              }
 +            }
-+            void loadFileAncestors(relativePath, (directory) => load(directory, true), {
-+              signal: new AbortController().signal,
-+            });
-+            if (creation.kind === "file") onOpenFile(relativePath);
++            void loadFileAncestors(relativePath, (directory) => load(directory, true));
++            if (creation.kind === "file") onOpenFile(projectPanelPath(relativePath));
 +          }}
 +        />
 +      ) : null}
        {query.trim() && pathSearch.truncated && !pathSearch.isPending ? (
          <div className="px-3 py-1 text-xs text-muted-foreground">
            <T>More matches available. Refine your search.</T>
-@@ -771,16 +893,19 @@ export default function FileBrowserPanel({
+@@ -793,16 +912,19 @@ export default function FileBrowserPanel({
          </div>
        )}
        {hasNoSearchMatches ? (
@@ -1428,8 +1553,20 @@ index e4a2b4f255a7389b100a7635611a2680cb54e75b..865e05fbc68bcd951cae8616d315e53e
            onClickCapture={(event) => {
              if (
                event.defaultPrevented ||
+diff --git a/apps/web/src/components/files/FilePreviewDialog.tsx b/apps/web/src/components/files/FilePreviewDialog.tsx
+index dfe9b4dc39fba67382d09f255a8105b5fb39ba92..06f6478d2fb40eb8bc0b3a7bb19c8c97497ffb49 100644
+--- a/apps/web/src/components/files/FilePreviewDialog.tsx
++++ b/apps/web/src/components/files/FilePreviewDialog.tsx
+@@ -248,6 +248,7 @@ export function FilePreviewDialogHost(props: {
+                     settleDialogFileReveal(threadKey, relativePath, revealRequestId)
+                   }
+                   onOpenFile={(path) => openFileLinkFromChat(threadRef, path, undefined)}
++                  onClearSelection={() => closeThreadOverlay(filePreviewDialogAtom)}
+                   onNavigateFolder={(path) => openPanelFile(path || ".")}
+                   folderTrail={undefined}
+                   onPendingChange={props.onPendingChange}
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 3e4e2f6001be29c6a1f18070ecf541445cc70ead..4324518b482fe5b99b8eac2b9b8ce3163b519dfe 100644
+index a047adaef7e19824b0c359a3b81d8f7ca9acbfc5..095647c7c28d0101e8c7d100397c738db98b7d8b 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
 @@ -215,6 +215,7 @@ interface FilePreviewPanelProps {
@@ -1440,7 +1577,7 @@ index 3e4e2f6001be29c6a1f18070ecf541445cc70ead..4324518b482fe5b99b8eac2b9b8ce316
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1613,6 +1614,7 @@ function FilePreviewPanelContent({
+@@ -1618,6 +1619,7 @@ function FilePreviewPanelContent({
    revealRequestId,
    onSettleReveal,
    onOpenFile,
@@ -1448,20 +1585,158 @@ index 3e4e2f6001be29c6a1f18070ecf541445cc70ead..4324518b482fe5b99b8eac2b9b8ce316
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2503,6 +2505,8 @@ function FilePreviewPanelContent({
+@@ -2508,6 +2510,8 @@ function FilePreviewPanelContent({
                    onOpenFile(path);
                  }}
                  onSelectedFilesChange={setSelectedFiles}
 +                onClearSelection={onClearSelection}
-+                selectedFilePending={selectedFilePending}
++                onRenameSelection={(path) => onNavigateFolder(path, path, false)}
                  answersPanelFind={!previewPath}
                  workspaceMutationId={workspaceMutationId}
                  {...(previewPath
+diff --git a/apps/web/src/components/files/projectFilesQueryState.test.ts b/apps/web/src/components/files/projectFilesQueryState.test.ts
+index 94a46d558b10f631e041f81d0a6b179850fc8a82..193ff0f538ea1913477cea43e6fdcc675302739c 100644
+--- a/apps/web/src/components/files/projectFilesQueryState.test.ts
++++ b/apps/web/src/components/files/projectFilesQueryState.test.ts
+@@ -3,6 +3,8 @@ import type { ProjectReadFileResult } from "@t3tools/contracts/project";
+ import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
+ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+ 
++import { appAtomRegistry } from "~/rpc/atomRegistry";
++
+ const registryTasks = vi.hoisted(() => new Set<() => void>());
+ 
+ vi.mock("~/rpc/atomRegistry", async () => {
+@@ -23,6 +25,7 @@ import {
+   confirmProjectFileQueryData,
+   getOptimisticProjectFileQueryData,
+   getUnsavedProjectFile,
++  pendingProjectEntryAtom,
+   resolveProjectFileQueryData,
+   setProjectFileQueryData,
+ } from "./projectFilesQueryState";
+@@ -40,11 +43,35 @@ function drainRegistryTasks(): void {
+ describe("project files queries", () => {
+   afterEach(() => {
+     clearProjectFileQueryData(environmentId, "/repo", "convex.json");
++    clearProjectFileQueryData(environmentId, "/repo", "./~/src/draft.ts");
+     drainRegistryTasks();
+     vi.useRealTimers();
+     vi.unstubAllGlobals();
+   });
+ 
++  it("protects an unsaved file and its parent folders after its tab closes", () => {
++    vi.stubGlobal("window", {});
++    const file = "./~/src/draft.ts";
++    const pending = (relativePath: string, cwd = "/repo", environment = environmentId) =>
++      appAtomRegistry.get(
++        pendingProjectEntryAtom({ environmentId: environment, cwd, relativePath }),
++      );
++    const parent = pendingProjectEntryAtom({ environmentId, cwd: "/repo", relativePath: "~/src" });
++    expect(appAtomRegistry.get(parent)).toBe(false);
++    setProjectFileQueryData(environmentId, "/repo", file, "draft", "original");
++    drainRegistryTasks();
++    expect(appAtomRegistry.get(parent)).toBe(true);
++    expect(pending("~/src/draft.ts")).toBe(true);
++    expect(pending("~/sr")).toBe(false);
++    expect(pending("~/src/sibling.ts")).toBe(false);
++    expect(pending("~/src", "/other")).toBe(false);
++    expect(pending("~/src", "/repo", EnvironmentId.make("other"))).toBe(false);
++    confirmProjectFileQueryData(environmentId, "/repo", file, "older");
++    expect(appAtomRegistry.get(parent)).toBe(true);
++    confirmProjectFileQueryData(environmentId, "/repo", file, "draft");
++    expect(appAtomRegistry.get(parent)).toBe(false);
++  });
++
+   it("keeps the latest optimistic draft when an older write finishes", () => {
+     vi.stubGlobal("window", {});
+     const initial = {
+diff --git a/apps/web/src/components/files/projectFilesQueryState.ts b/apps/web/src/components/files/projectFilesQueryState.ts
+index 9a742f426f7d9f10d776bcd71d02aa097df73fe8..5c9c26714951213e604c2b2bc4c2da5a3f19e3a2 100644
+--- a/apps/web/src/components/files/projectFilesQueryState.ts
++++ b/apps/web/src/components/files/projectFilesQueryState.ts
+@@ -1,4 +1,5 @@
+ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
++import { projectEntryContains } from "@t3tools/client-runtime/project-entry-path";
+ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+ import { useMessages, msg } from "gt-react";
+ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+@@ -38,13 +39,41 @@ export function optimisticFileAtom(
+   return projectEnvironment.optimisticFile({ environmentId, cwd, relativePath });
+ }
+ 
++interface ProjectFilePath {
++  readonly environmentId: EnvironmentId;
++  readonly cwd: string;
++  readonly relativePath: string;
++}
++
+ // Dirty contents must survive a closed preview, including failed or unauthorized saves.
+-const unsavedFileMounts = new Map<ReturnType<typeof optimisticFileAtom>, () => void>();
++const unsavedFileMounts = Atom.make<
++  ReadonlyMap<ReturnType<typeof optimisticFileAtom>, ProjectFilePath & { unmount: () => void }>
++>(new Map()).pipe(Atom.keepAlive, Atom.withLabel("project-file-query:unsaved"));
++
++export const pendingProjectEntryAtom = Atom.family(
++  ({ environmentId, cwd, relativePath }: ProjectFilePath) =>
++    Atom.make((get) => {
++      for (const file of get(unsavedFileMounts).values()) {
++        if (
++          file.environmentId === environmentId &&
++          file.cwd === cwd &&
++          projectEntryContains(relativePath, file.relativePath)
++        ) {
++          return true;
++        }
++      }
++      return false;
++    }),
++);
+ 
+ function releaseUnsavedFile(atom: ReturnType<typeof optimisticFileAtom>): void {
+-  const unmount = unsavedFileMounts.get(atom);
+-  unsavedFileMounts.delete(atom);
+-  unmount?.();
++  const mounts = appAtomRegistry.get(unsavedFileMounts);
++  const file = mounts.get(atom);
++  if (!file) return;
++  const next = new Map(mounts);
++  next.delete(atom);
++  appAtomRegistry.set(unsavedFileMounts, next);
++  file.unmount();
+ }
+ 
+ interface ProjectQueryState<A> {
+@@ -100,8 +129,13 @@ export function setProjectFileQueryData(
+ ): void {
+   const atom = optimisticFileAtom(environmentId, cwd, relativePath);
+   const previous = appAtomRegistry.get(atom);
+-  if (!unsavedFileMounts.has(atom)) {
+-    unsavedFileMounts.set(atom, appAtomRegistry.mount(atom));
++  const mounts = appAtomRegistry.get(unsavedFileMounts);
++  if (!mounts.has(atom)) {
++    const unmount = appAtomRegistry.mount(atom);
++    appAtomRegistry.set(
++      unsavedFileMounts,
++      new Map(mounts).set(atom, { environmentId, cwd, relativePath, unmount }),
++    );
+   }
+   appAtomRegistry.set(atom, {
+     ...(previous?.saved === false
+@@ -163,7 +197,7 @@ export function updateUnsavedProjectFile(
+ 
+ /** Whether a file has typed text that is not on disk, going by the finished saves. */
+ export const hasUnsavedProjectFile = (): boolean =>
+-  [...unsavedFileMounts.keys()].some((atom) => {
++  [...appAtomRegistry.get(unsavedFileMounts).keys()].some((atom) => {
+     const file = appAtomRegistry.get(atom);
+     if (file?.saved !== false) return false;
+     // An edit taken back leaves the text the file already holds.
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 32d68c48859496715ebfd1e9c7f576600e7690d0..e0652126443800e851a5388e83e112ada052ff4a 100644
+index e6f0a902906417d34e0ecf7a0e3edb1821b8e14e..7b8c9dd1ecc85d973924ab5f1786ae56db79dc54 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -13407,5 +13407,28 @@
+@@ -13434,5 +13434,28 @@
    "76185a608b08fc36": "gcode konnte nicht installiert werden",
    "f3c9d571827c4a3d": "gcode konnte nicht entfernt werden",
    "12c34fefa04d0e49": ["Die CLI von G Code als `gcode` in jedem Terminal in WSL (", ["distro"], ") ausführen."],
@@ -1492,10 +1767,10 @@ index 32d68c48859496715ebfd1e9c7f576600e7690d0..e0652126443800e851a5388e83e112ad
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index c91485cbced2e6240e45b9f1e66c47640b505bde..0272f55a925b10d4aa5d61483e747e1684f5d693 100644
+index b3e7e35140875ed876229c6714631b12fe32a382..1f8e4161f444366cca1589e44a22333420c48bf4 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -12624,5 +12624,28 @@
+@@ -12651,5 +12651,28 @@
    "76185a608b08fc36": "Could not install gcode",
    "f3c9d571827c4a3d": "Could not remove gcode",
    "12c34fefa04d0e49": ["Run G Code's CLI as `gcode` from any terminal in WSL (", ["distro"], ")."],
@@ -1526,10 +1801,10 @@ index c91485cbced2e6240e45b9f1e66c47640b505bde..0272f55a925b10d4aa5d61483e747e16
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 5ca77da987e62f093eda9294a0410fb4c4fbbb53..bb1db0aeaeec2491563d5e34d8823f7aaef10c93 100644
+index 9c3515c6d2c4ed7cca782e499b3bfccd366b96bd..e275394f80b3b4e9fb8c5abad9ff3433bbb3e11e 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -13158,5 +13158,28 @@
+@@ -13191,5 +13191,28 @@
    "76185a608b08fc36": "No se pudo instalar gcode",
    "f3c9d571827c4a3d": "No se pudo quitar gcode",
    "12c34fefa04d0e49": ["Ejecuta la CLI de G Code como `gcode` desde cualquier terminal en WSL (", ["distro"], ")."],
@@ -1560,10 +1835,10 @@ index 5ca77da987e62f093eda9294a0410fb4c4fbbb53..bb1db0aeaeec2491563d5e34d8823f7a
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 2ad66d8890c95974402b41a3391c4ce28f8e5532..14d6b684d1d7cd9c4573b5776b76195205210d29 100644
+index 740e981a873d33ff262fc71318f86a32a42ee24e..6d14c6caccfd12d6a2f8733d942fa1f6eb554f81 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -13217,5 +13217,28 @@
+@@ -13244,5 +13244,28 @@
    "76185a608b08fc36": "Impossible d’installer gcode",
    "f3c9d571827c4a3d": "Impossible de supprimer gcode",
    "12c34fefa04d0e49": ["Exécutez la CLI de G Code sous le nom `gcode` depuis n’importe quel terminal dans WSL (", ["distro"], ")."],
@@ -1594,10 +1869,10 @@ index 2ad66d8890c95974402b41a3391c4ce28f8e5532..14d6b684d1d7cd9c4573b5776b761952
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 8ab882f38970f14e41aae7e870fff43253d87d76..0643a852add36efdcfcc4a4f800c50a5edaad42f 100644
+index 1e545d065ae29dba667570e02cdabcb74c999ec7..5eba630351e1d5eebc1fc36586a1214db7674ebd 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -13240,5 +13240,28 @@
+@@ -13267,5 +13267,28 @@
    "76185a608b08fc36": "gcode をインストールできませんでした",
    "f3c9d571827c4a3d": "gcode を削除できませんでした",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ") のどのターミナルからでも、G Code の CLI を `gcode` として実行できるようにします。"],
@@ -1628,10 +1903,10 @@ index 8ab882f38970f14e41aae7e870fff43253d87d76..0643a852add36efdcfcc4a4f800c50a5
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 97582cac29a469f3707d1aad48157413474decbd..a2aee4b243524affe79783a541498a6854666e63 100644
+index cb75a496d2404334b4fb8091ed3898f081b327cf..4e418ec7751d28c0bc8b77876c7bbe69fea37c3c 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -12398,5 +12398,28 @@
+@@ -12425,5 +12425,28 @@
    "76185a608b08fc36": "gcode를 설치할 수 없습니다",
    "f3c9d571827c4a3d": "gcode를 제거할 수 없습니다",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ")의 어느 터미널에서나 G Code의 CLI를 `gcode`로 실행합니다."],
@@ -1662,10 +1937,10 @@ index 97582cac29a469f3707d1aad48157413474decbd..a2aee4b243524affe79783a541498a68
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 15b04146984b15216563829ac354fedce23bda1f..774c8a86bfcc161ccbd662d8e1b6802751869a0c 100644
+index f72d7132923477ecf1f6f5d55ba33f7d77c7f3f7..995ef2fffb7f8f192a570e407bae469262d026af 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -13983,5 +13983,28 @@
+@@ -14058,5 +14058,28 @@
    "76185a608b08fc36": "Nie udało się zainstalować gcode",
    "f3c9d571827c4a3d": "Nie udało się usunąć gcode",
    "12c34fefa04d0e49": ["Uruchamiaj CLI G Code jako `gcode` z dowolnego terminala w WSL (", ["distro"], ")."],
@@ -1696,10 +1971,10 @@ index 15b04146984b15216563829ac354fedce23bda1f..774c8a86bfcc161ccbd662d8e1b68027
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 4829f0454432a839be43b752346396dfbd1927b8..65376bc66e0f2115d1f35d11c3f11da881d7e903 100644
+index ffd6d0af835f5d6aee6b488c4e176caf86f4193a..f6c92d4b0814480992600075015033d6e077afb5 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -13118,5 +13118,28 @@
+@@ -13145,5 +13145,28 @@
    "76185a608b08fc36": "Não foi possível instalar o gcode",
    "f3c9d571827c4a3d": "Não foi possível remover o gcode",
    "12c34fefa04d0e49": ["Execute o CLI do G Code como `gcode` em qualquer terminal no WSL (", ["distro"], ")."],
@@ -1730,10 +2005,10 @@ index 4829f0454432a839be43b752346396dfbd1927b8..65376bc66e0f2115d1f35d11c3f11da8
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index df047cb481a56ac95af3197ea06477720fa9bcc3..c4aa4d6229b0e22d207d1b80015d1a94e9e4a1d7 100644
+index 26e7c9a4bb4e41183ed5d3bd6d5a01cd491e3f3b..b7286541f4f96c399cb5178333e5bed76f1f123b 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -13913,5 +13913,28 @@
+@@ -13940,5 +13940,28 @@
    "76185a608b08fc36": "Не удалось установить gcode",
    "f3c9d571827c4a3d": "Не удалось удалить gcode",
    "12c34fefa04d0e49": ["Запускайте CLI G Code как `gcode` из любого терминала в WSL (", ["distro"], ")."],
@@ -1764,10 +2039,10 @@ index df047cb481a56ac95af3197ea06477720fa9bcc3..c4aa4d6229b0e22d207d1b80015d1a94
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 7c3418a84abd47c0649f6239d106440d766d721d..e9df1e90f3055e1b228e7e410b6517f202420442 100644
+index 2e3b6b0875e7635717ffb636c977f0acc1f882c1..ba339574a0193fad971e0f60cfd36a72e57783e5 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -12898,5 +12898,28 @@
+@@ -12925,5 +12925,28 @@
    "76185a608b08fc36": "Kunde inte installera gcode",
    "f3c9d571827c4a3d": "Kunde inte ta bort gcode",
    "12c34fefa04d0e49": ["Kör G Codes CLI som `gcode` från valfri terminal i WSL (", ["distro"], ")."],
@@ -1798,10 +2073,10 @@ index 7c3418a84abd47c0649f6239d106440d766d721d..e9df1e90f3055e1b228e7e410b6517f2
 +  "dda0b75fc5854fda": "Delete"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index f5cebb18febdd3dfbb88e40c8117870813b38e66..fcff029b662ca92c573689ed7a5ac3cad482a88c 100644
+index 026e786e5d007cc1dd7588a32b7bd3f55c853ede..bacd0c8787b7a1661d1b58a65e4f7f3d31e032d5 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -12185,5 +12185,28 @@
+@@ -12212,5 +12212,28 @@
    "76185a608b08fc36": "无法安装 gcode",
    "f3c9d571827c4a3d": "无法移除 gcode",
    "12c34fefa04d0e49": ["在 WSL (", ["distro"], ") 的任意终端通过 `gcode` 运行 G Code 的 CLI。"],
@@ -1856,7 +2131,7 @@ index 40a8ccb00484e3c92a0657f1c34b7f22bd4d0bc8..f5fac8d4bfde19fe181f044fd908a4b2
  
  Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
 diff --git a/docs/user/remote-access.md b/docs/user/remote-access.md
-index d604f47b189bf77c3a3c8141ef3982d4dfefd5e1..b1ae68f52b50022983f98257403255a2b644680b 100644
+index 88f3f08afbd6ae1ad55eff52ebde97b7d8840337..fd85ef0dd8169890a2a5651b00ef3c6755bff96c 100644
 --- a/docs/user/remote-access.md
 +++ b/docs/user/remote-access.md
 @@ -161,6 +161,8 @@ Open a device to revoke it on every environment shown that lists it and that you
@@ -1868,6 +2143,19 @@ index d604f47b189bf77c3a3c8141ef3982d4dfefd5e1..b1ae68f52b50022983f98257403255a2
  ## Troubleshooting
  
  See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) for step-by-step connection diagnostics, and [Outside agents](./outside-agents.md) for MCP connections.
+diff --git a/packages/client-runtime/src/projectEntryPath.ts b/packages/client-runtime/src/projectEntryPath.ts
+index ca625ff41b94482c3e9a24d3246b08ecf5b40832..66b49dc4215fc959619499a63b024e61e6559269 100644
+--- a/packages/client-runtime/src/projectEntryPath.ts
++++ b/packages/client-runtime/src/projectEntryPath.ts
+@@ -7,3 +7,8 @@ export function projectPanelPath(path: string): string {
+ export function projectEntryPath(path: string): string {
+   return path.startsWith("./~/") || path.startsWith("./~\\") ? path.slice(2) : path;
+ }
++
++export function projectEntryContains(entry: string, path: string): boolean {
++  const file = projectEntryPath(path);
++  return file === entry || file.startsWith(`${entry}/`);
++}
 diff --git a/packages/client-runtime/src/state/fileMetadata.ts b/packages/client-runtime/src/state/fileMetadata.ts
 index e71a77d6220208e76fc0bf13795b177eec786bb7..fb22ff94c6e8b3a223a0533447b363b6b4dc2a33 100644
 --- a/packages/client-runtime/src/state/fileMetadata.ts

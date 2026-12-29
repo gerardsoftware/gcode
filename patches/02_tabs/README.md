@@ -9,8 +9,4 @@ A link, file, diff, pull request, or browser page opens in the panel where you c
 
 Side chats and subagents follow **Settings → Chat → Open subagents and side chats in**. With **Main view**, they open as a tab in the main panel.
 
-![Splitting down to open a terminal, dragging a file tab into the bottom panel, then splitting right and dragging the terminal into the side panel, in light mode](./preview.webp)
-
-![The main panel, the bottom panel, and the side panel, each with its own tabs, in the Ocean dark theme](./panes-dark.webp)
-
-[Pull request draft](./PULL_REQUEST.md)
+[Watch a tab move to a split panel, close, and reopen in the same panel (MP4, 60 fps)](./preview.mp4)

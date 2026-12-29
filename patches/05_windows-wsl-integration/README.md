@@ -12,5 +12,3 @@ When you or an agent opens a development server, the integrated browser uses Win
 ![The editor menu for an Ubuntu project in light mode](./editor-light.png)
 
 ![The same Ubuntu project in dark mode](./editor-dark.png)
-
-[Pull request draft](./PULL_REQUEST.md)

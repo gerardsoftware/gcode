@@ -1,8 +1,8 @@
 diff --git a/apps/server/src/keybindings.test.ts b/apps/server/src/keybindings.test.ts
-index f63abe165fd4ae994650dfb89e7ca6acd61eba7d..4cf4b469d5011652f4f649bb3f28abcac22729d1 100644
+index cc4cfcba6b87730d77be5ecdf115d96892423aac..31ab57630c8ce4c611f58f54293e78d3964b977c 100644
 --- a/apps/server/src/keybindings.test.ts
 +++ b/apps/server/src/keybindings.test.ts
-@@ -273,8 +273,22 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
+@@ -272,8 +272,22 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
        assert.deepEqual(
          persisted.filter((rule) => rule.key.endsWith("+tab")),
          [
@@ -27,7 +27,7 @@ index f63abe165fd4ae994650dfb89e7ca6acd61eba7d..4cf4b469d5011652f4f649bb3f28abca
          ],
        );
        assert.deepEqual(
-@@ -285,7 +299,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
+@@ -284,7 +298,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
        // A user can opt back into recent threads after upgrading.
        yield* keybindings.upsertKeybindingRule({
          ...recent,
@@ -36,7 +36,7 @@ index f63abe165fd4ae994650dfb89e7ca6acd61eba7d..4cf4b469d5011652f4f649bb3f28abca
        });
        yield* keybindings.syncDefaultKeybindingsOnStartup;
        assert.deepEqual((yield* readKeybindingsConfig(keybindingsConfigPath)).at(-1), recent);
-@@ -305,7 +319,14 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
+@@ -304,7 +318,14 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
        const tabRulesAfterSync = Effect.gen(function* () {
          yield* keybindings.syncDefaultKeybindingsOnStartup;
          const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
@@ -52,7 +52,7 @@ index f63abe165fd4ae994650dfb89e7ca6acd61eba7d..4cf4b469d5011652f4f649bb3f28abca
        });
        const tabRulesAfterUpgrade = Effect.fnUntraced(function* (rules: readonly KeybindingRule[]) {
          yield* writeKeybindingsConfig(keybindingsConfigPath, rules);
-@@ -316,8 +337,12 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
+@@ -315,8 +336,12 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
          return yield* tabRulesAfterSync;
        });
        assert.deepEqual(yield* tabRulesAfterUpgrade(saved), [
@@ -67,7 +67,7 @@ index f63abe165fd4ae994650dfb89e7ca6acd61eba7d..4cf4b469d5011652f4f649bb3f28abca
        ]);
  
        // Deleting them afterwards sticks.
-@@ -334,7 +359,11 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
+@@ -333,7 +358,11 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
        // A direction the user moved to another key keeps only that key.
        const remapped: KeybindingRule = { key: "ctrl+alt+y", command: "thread.next" };
        assert.deepEqual(yield* tabRulesAfterUpgrade([...saved, remapped]), [
@@ -119,19 +119,6 @@ index a17b1766439c0a42cb36d59381e3c40afff46f24..c33d865442b1b858a7bca0b700d34e69
            !customConfig.some(
              (entry) =>
                hasSameShortcutContext(entry, add) ||
-diff --git a/apps/web/src/appearanceFonts.ts b/apps/web/src/appearanceFonts.ts
-index cca358d53b0f27f88cae134fc0e859af0c99c8bb..0b1b08f96810a85815d4fe7a5cd8b5555903afd9 100644
---- a/apps/web/src/appearanceFonts.ts
-+++ b/apps/web/src/appearanceFonts.ts
-@@ -11,7 +11,7 @@ import {
- } from "@t3tools/contracts/settings";
- 
- export const DEFAULT_SANS_FONT_STACK =
--  '-apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif';
-+  '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
- 
- // Some engines map `ui-monospace` to a proportional font, so prefer concrete names.
- export const DEFAULT_CODE_FONT_STACK =
 diff --git a/apps/web/src/browser/ElectronBrowserHost.tsx b/apps/web/src/browser/ElectronBrowserHost.tsx
 index 5dbe6db5832dd3f166f3923dda9886c86bbae8dd..f88c27ebbb3094de9869cc132302966517a05b0c 100644
 --- a/apps/web/src/browser/ElectronBrowserHost.tsx
@@ -303,8 +290,32 @@ index a27a0ea46d2133fc9f984afc6b76823313d25d66..891c825582a669615abf0aa81cdf2807
    if (view.kind === "browser") return isSnapshot(view.snapshot);
    if (view.kind !== "panel-tab") return false;
    const surface = view.surface;
+diff --git a/apps/web/src/components/AppSidebarLayout.tsx b/apps/web/src/components/AppSidebarLayout.tsx
+index c610de97b635b5756ed37d18f76d92022e10973f..7c22da43c134ee97f20d660a1a9b8548d917f261 100644
+--- a/apps/web/src/components/AppSidebarLayout.tsx
++++ b/apps/web/src/components/AppSidebarLayout.tsx
+@@ -30,7 +30,7 @@ import { isPreviewFocused } from "../lib/previewFocus";
+ import { isTerminalFocused } from "../lib/terminalFocus";
+ import { isModelPickerOpen } from "../modelPickerVisibility";
+ import { navigateHistory } from "../navigationHistory";
+-import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
++import { isPreviewOpen, isRightPanelOpen } from "../rightPanelStore";
+ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
+ import { cn, isMacPlatform } from "../lib/utils";
+ import { readPagePanelRef } from "../state/pagePanel";
+@@ -149,9 +149,7 @@ function readRoutePanelsOpen(router: AnyRouter) {
+       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
+       routeThreadRef,
+     ).terminalOpen,
+-    previewOpen:
+-      selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
+-      "preview",
++    previewOpen: isPreviewOpen(routeThreadRef),
+     rightPanelOpen: isRightPanelOpen(routeThreadRef),
+   };
+ }
 diff --git a/apps/web/src/components/BranchToolbarBranchSelector.tsx b/apps/web/src/components/BranchToolbarBranchSelector.tsx
-index fb35d7a45ac2b82a001d7ca96d9f9b21f438791d..5f875e189f498d7749e8e0e237282af721b45b2d 100644
+index f284a0dfc96b23ae967e0c9e7066b952857dc9a8..3a08556f0e4797885cb603f6f928782b0ef460f6 100644
 --- a/apps/web/src/components/BranchToolbarBranchSelector.tsx
 +++ b/apps/web/src/components/BranchToolbarBranchSelector.tsx
 @@ -1,7 +1,8 @@
@@ -448,7 +459,7 @@ index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09
                }
              : imageSource._tag === "Direct"
 diff --git a/apps/web/src/components/ChatView.browser.test.tsx b/apps/web/src/components/ChatView.browser.test.tsx
-index 571972b533ce71f40b4060094f0309eb143e5ca6..6c2a4cf09c1a20cc5d2fd61dc8bad10e7a570320 100644
+index a47d26d6d7a4a94ffa040f45a9937cb7bbd4d84e..697c759f41f44c19f47e786a63e5f59c44d096f1 100644
 --- a/apps/web/src/components/ChatView.browser.test.tsx
 +++ b/apps/web/src/components/ChatView.browser.test.tsx
 @@ -1,4 +1,6 @@
@@ -477,7 +488,7 @@ index 571972b533ce71f40b4060094f0309eb143e5ca6..6c2a4cf09c1a20cc5d2fd61dc8bad10e
  import {
    COMPOSER_CONTEXT_CLIPBOARD_MIME,
    decodeComposerContextFragment,
-@@ -67,7 +74,14 @@ import {
+@@ -68,7 +75,14 @@ import {
    readVoiceRecording,
    saveVoiceRecording,
  } from "~/lib/voiceRecordingStore";
@@ -493,7 +504,7 @@ index 571972b533ce71f40b4060094f0309eb143e5ca6..6c2a4cf09c1a20cc5d2fd61dc8bad10e
  import {
    addPreparingComposerImages,
    removePreparingComposerImages,
-@@ -82,6 +96,9 @@ import {
+@@ -83,6 +97,9 @@ import {
    PROJECT_ID,
    answerRpc,
    dispatchedCommands,
@@ -503,7 +514,7 @@ index 571972b533ce71f40b4060094f0309eb143e5ca6..6c2a4cf09c1a20cc5d2fd61dc8bad10e
    installFakeEnvironment,
    pushThreadEvent,
    rejectPendingCommand,
-@@ -90,7 +107,7 @@ import {
+@@ -91,7 +108,7 @@ import {
  } from "../../test/fakeEnvironment";
  import { openApp } from "../../test/openApp";
  import { trackPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
@@ -512,7 +523,7 @@ index 571972b533ce71f40b4060094f0309eb143e5ca6..6c2a4cf09c1a20cc5d2fd61dc8bad10e
  
  const PNG = Uint8Array.from(
    atob(
-@@ -541,7 +558,10 @@ it.each(["new", "existing"] as const)(
+@@ -542,7 +559,10 @@ it.each(["new", "existing"] as const)(
      using _uploads = acceptAttachmentUploads();
      const editor = page.getByTestId("composer-editor");
      await expect.element(editor).toBeVisible();
@@ -524,7 +535,7 @@ index 571972b533ce71f40b4060094f0309eb143e5ca6..6c2a4cf09c1a20cc5d2fd61dc8bad10e
  
      await userEvent.click(editor);
      const clipboardData = new DataTransfer();
-@@ -813,6 +833,391 @@ it("Escape in the empty composer shows Stop as Stopping, like a click", async ()
+@@ -835,6 +855,391 @@ it("Escape in the empty composer dismisses usage limits before stopping the turn
      .toBeDisabled();
  });
  
@@ -916,7 +927,7 @@ index 571972b533ce71f40b4060094f0309eb143e5ca6..6c2a4cf09c1a20cc5d2fd61dc8bad10e
  it("/side sends the draft's attachments and context, and keeps them when it does not start", async () => {
    await page.viewport(1400, 900);
    const thread = threadWithHistory("side-attachments", 1);
-@@ -1304,7 +1709,10 @@ it("opening the right panel keeps the chat on screen", async () => {
+@@ -1326,7 +1731,10 @@ it("opening the right panel keeps the chat on screen", async () => {
  
    // The chat once rendered forever here, and the app's error screen replaced both.
    await vi.waitFor(() =>
@@ -929,7 +940,7 @@ index 571972b533ce71f40b4060094f0309eb143e5ca6..6c2a4cf09c1a20cc5d2fd61dc8bad10e
    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
  });
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b501bdd76 100644
+index 6c6fba525c9526cd958391cbef978f38a49b9cfb..5fb48cb95b38c6fc00aa73e87f4e27f9ce252ec1 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -2,6 +2,14 @@ import {
@@ -964,7 +975,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
  import {
    canResumeThread,
    deriveProviderExtensionStatuses,
-@@ -192,6 +201,7 @@ import {
+@@ -193,6 +202,7 @@ import {
    useRef,
    useState,
  } from "react";
@@ -972,9 +983,11 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
  import { BackgroundThreadContext } from "./chat/backgroundThread";
  import { useLocation, useNavigate } from "@tanstack/react-router";
  import {
-@@ -239,9 +249,14 @@ import {
+@@ -239,10 +249,16 @@ import { PopoverCreateHandle } from "./ui/popover";
+ import {
    selectThreadPanelOpen,
    selectThreadRightPanelState,
++  visiblePreviewSurface,
    withoutConversationSurfaces,
 +  surfacesInPlacement,
 +  withSurfacePlacement,
@@ -988,7 +1001,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
  import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
  import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
  import {
-@@ -477,11 +492,18 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
+@@ -477,11 +493,18 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
  import { useAtomQueryRunner } from "../state/use-atom-query-runner";
  import { observeResize } from "~/lib/observeResize";
  import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
@@ -1009,7 +1022,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
  import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
  import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
  import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
-@@ -1322,12 +1344,39 @@ export default function ChatView(props: ChatViewProps) {
+@@ -1322,12 +1345,38 @@ export default function ChatView(props: ChatViewProps) {
    const rightPanelState = poppedOut
      ? withoutConversationSurfaces(storedRightPanelState)
      : storedRightPanelState;
@@ -1023,8 +1036,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
 +  }
 +  const bottomSurface =
 +    bottomSurfaces.find(({ id }) => id === rightPanelState.bottomActiveSurfaceId) ?? null;
-+  const splitOpen =
-+    !embedded && (bottomSurfaces.length > 0 || openSplitThreadKey === activeThreadKey);
++  const splitOpen = !embedded && (bottomSurface !== null || openSplitThreadKey === activeThreadKey);
 +  const mainSurfaces = surfacesInPlacement(rightPanelState, "main");
 +  const mainSurface = embedded
 +    ? null
@@ -1049,7 +1061,16 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
    const activePreviewMiniPlayer = usePreviewMiniPlayerStore((state) =>
      selectThreadPreviewMiniPlayer(state.byThreadKey, activeThreadRef),
    );
-@@ -1359,22 +1408,44 @@ export default function ChatView(props: ChatViewProps) {
+@@ -1337,7 +1386,7 @@ export default function ChatView(props: ChatViewProps) {
+     ),
+   );
+   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
+-  const previewPanelOpen = activeRightPanelSurface?.kind === "preview" && browserAvailable;
++  const previewPanelOpen = browserAvailable && visiblePreviewSurface(rightPanelState) !== undefined;
+   const rightPanelOpen = rightPanelState.isOpen;
+   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
+     usePanelAnimationSettings();
+@@ -1359,22 +1408,45 @@ export default function ChatView(props: ChatViewProps) {
      rightPanelPresence.value !== null && poppedOut
        ? withoutConversationSurfaces(rightPanelPresence.value)
        : rightPanelPresence.value;
@@ -1065,10 +1086,6 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
 -    activePreviewMiniPlayer?.source ?? null,
 -    renderedRightPanelSurface,
 -  );
-+  const previewMiniPlayerSource = activePreviewMiniPlayer?.source ?? null;
-+  const previewMiniPlayerVisible =
-+    shouldRenderPreviewMiniPlayer(previewMiniPlayerSource, renderedRightPanelSurface) &&
-+    shouldRenderPreviewMiniPlayer(previewMiniPlayerSource, mainSurface);
    const canMaximizeRightPanel = rightPanelOpen;
    // An embedded side chat has no panel; a stale maximized flag would hide its own column.
    const rightPanelMaximized =
@@ -1092,6 +1109,11 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
 +    renderedBottomSurfaces.find(
 +      (surface) => surface.id === renderedBottomState?.bottomActiveSurfaceId,
 +    ) ?? null;
++  const previewMiniPlayerSource = activePreviewMiniPlayer?.source ?? null;
++  const previewMiniPlayerVisible =
++    shouldRenderPreviewMiniPlayer(previewMiniPlayerSource, renderedRightPanelSurface) &&
++    shouldRenderPreviewMiniPlayer(previewMiniPlayerSource, mainSurface) &&
++    shouldRenderPreviewMiniPlayer(previewMiniPlayerSource, renderedBottomSurface);
    const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
    const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
    const [chatCanvasStore] = useState(createChatCanvasStore);
@@ -1099,7 +1121,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
  
    const latestRunSettled = isLatestRunSettled(activeLatestRun, activeRuntime);
    const activeThreadEnvironmentId = activeThread?.environmentId;
-@@ -1917,7 +1988,9 @@ export default function ChatView(props: ChatViewProps) {
+@@ -1918,7 +1990,9 @@ export default function ChatView(props: ChatViewProps) {
    const downloadFileAttachmentStable = useStableCallback(downloadFileAttachment);
    const openFileAttachment = (attachment: ChatFileAttachment) => {
      if (activeThreadRef) {
@@ -1110,7 +1132,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
        return;
      }
    };
-@@ -2312,6 +2385,15 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2313,6 +2387,15 @@ export default function ChatView(props: ChatViewProps) {
      routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
    const steerNextQueuedMessageStable = useStableCallback(steerNextQueuedMessage);
  
@@ -1126,7 +1148,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
    const {
      activatePanelTerminalStable,
      addTerminalContextToDraftStable,
-@@ -2334,6 +2416,11 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2335,6 +2418,11 @@ export default function ChatView(props: ChatViewProps) {
      activeThreadRef,
      activeProject,
      activeRightPanelSurface,
@@ -1138,7 +1160,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
      runningTerminalIds,
      activeServerOrderedTerminalIds,
      activeTerminalLabelsById,
-@@ -2527,6 +2614,45 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2528,6 +2616,48 @@ export default function ChatView(props: ChatViewProps) {
      terminalLabelsById: activeTerminalLabelsById,
    });
    const closeRightPanelSurfaceStable = closeRightPanelSurface;
@@ -1152,18 +1174,21 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
 +  const bottomTabsRef = useRef<RightPanelTabsHandle>(null);
 +  const closeActiveRightPanelSurfaceStable = useStableCallback(
 +    (target: EventTarget | null, isDesktopMenu = false, repeat = false) => {
-+      const placement = focusedSurfacePlacement(target, isDesktopMenu);
++      const placement = rightPanelMaximized
++        ? "sidebar"
++        : (focusedSurfacePlacement(target, isDesktopMenu) ??
++          (mainSurface ? "main" : activeRightPanelSurface ? "sidebar" : "bottom"));
 +      const surface =
 +        placement === "bottom"
 +          ? bottomSurface
 +          : placement === "sidebar"
 +            ? activeRightPanelSurface
-+            : (mainSurface ?? activeRightPanelSurface);
++            : mainSurface;
 +      if (!surface) return false;
 +      const tabs =
 +        placement === "bottom"
 +          ? bottomTabsRef
-+          : placement !== "sidebar" && mainSurface
++          : placement === "main"
 +            ? mainTabsRef
 +            : sidebarTabsRef;
 +      if (!repeat && !tabs.current?.closeSelectedTabs()) closeRightPanelSurfaceStable(surface);
@@ -1184,7 +1209,16 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
    const persistThreadSettingsForNextTurn = async (input: {
      threadId: ThreadId;
      createdAt: string;
-@@ -3346,11 +3472,61 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2937,7 +3067,7 @@ export default function ChatView(props: ChatViewProps) {
+     browserAvailable,
+     canOperatePreview,
+     diffOpen,
+-    previewPanelOpen,
++    rightPanelState,
+     rightPanelOpen,
+     canMaximizeRightPanel,
+     rightPanelMaximized,
+@@ -3360,11 +3490,61 @@ export default function ChatView(props: ChatViewProps) {
      setTerminalUiLaunchContext(null);
    }
  
@@ -1246,7 +1280,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
        terminalFocus: getTerminalFocusOwner(ownerDocument) !== null,
        terminalOpen: Boolean(terminalUiState.terminalOpen),
        previewFocus: isPreviewFocused(ownerDocument),
-@@ -3392,13 +3568,17 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3406,13 +3586,17 @@ export default function ChatView(props: ChatViewProps) {
      }
    });
  
@@ -1269,7 +1303,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
    const findStepRef = useChatShortcuts({
      enabled: activeThreadId !== null && !backgroundThread,
      embedded,
-@@ -3417,11 +3597,18 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3431,11 +3615,18 @@ export default function ChatView(props: ChatViewProps) {
      commands: {
        ...terminalShortcuts,
        ...rightPanelShortcuts,
@@ -1292,7 +1326,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
        "thread.copyReference": ({ event }) => {
          if (!event.repeat) copyActiveThreadReference();
        },
-@@ -3436,6 +3623,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3450,6 +3641,7 @@ export default function ChatView(props: ChatViewProps) {
        "chat.find": () => {
          if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
            return false;
@@ -1300,7 +1334,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
          openThreadFind(activeThreadKey);
        },
        "composer.cycleHost": ({ event }) => {
-@@ -3481,6 +3669,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3495,6 +3687,7 @@ export default function ChatView(props: ChatViewProps) {
          }
          if (!event.repeat && composerRef.current?.requestStop() !== true) void onInterruptStable();
        },
@@ -1308,7 +1342,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
      },
      fallback: (command) => {
        const scriptId = projectScriptIdFromCommand(command);
-@@ -3496,11 +3685,25 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3510,11 +3703,25 @@ export default function ChatView(props: ChatViewProps) {
    useEffect(() => {
      if (embedded || backgroundThread || poppedOut) return;
      return window.desktopBridge?.onMenuAction((action) => {
@@ -1338,7 +1372,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
        }
      });
    }, [
-@@ -3511,6 +3714,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3525,6 +3732,8 @@ export default function ChatView(props: ChatViewProps) {
      toggleRightPanelMaximizedStable,
      closeActiveRightPanelSurfaceStable,
      copyActiveThreadReferenceStable,
@@ -1347,7 +1381,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
    ]);
  
    usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
-@@ -3565,7 +3770,6 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3574,7 +3783,6 @@ export default function ChatView(props: ChatViewProps) {
                      )
                    ? gt`Available once the thread's worktree is set up.`
                    : null;
@@ -1355,24 +1389,29 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
    // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
    const askInSideChatStable = useStableCallback((citation: AssistantCitation) =>
      sideChat.openDraft(formatAssistantCitationForComposer(citation)),
-@@ -4083,72 +4287,159 @@ export default function ChatView(props: ChatViewProps) {
-     runShellCommand: runSideChatShellCommandStable,
+@@ -4092,72 +4300,164 @@ export default function ChatView(props: ChatViewProps) {
+     runShellCommand: runShellCommandStable,
    };
  
++  const openSplit = useStableCallback(() => {
++    const first = bottomSurfaces[0];
++    if (first && activeThreadRef) activateRightPanelSurfaceStable(first);
++    else setOpenSplitThreadKey(activeThreadKey);
++  });
 +  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to command palette split-pane requests for the active thread
 +  useEffect(() => {
 +    if (embedded || !activeThreadKey) return;
 +    const onSplitPane = (event: Event) => {
 +      const detail = (event as CustomEvent<{ action?: "open" | "close" }>).detail;
 +      if (detail?.action === "open") {
-+        setOpenSplitThreadKey(activeThreadKey);
++        openSplit();
 +      } else if (detail?.action === "close") {
 +        setOpenSplitThreadKey(null);
 +      }
 +    };
 +    view.addEventListener("t3code:workspace-split-pane", onSplitPane);
 +    return () => view.removeEventListener("t3code:workspace-split-pane", onSplitPane);
-+  }, [activeThreadKey, embedded, view]);
++  }, [activeThreadKey, embedded, openSplit, view]);
 +
 +  const pinnedThreadTab = { active: !surfaceTabActive, onSelect: selectThreadTab };
 +  const splitMainTerminal = useStableCallback(() =>
@@ -1575,7 +1614,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
      terminalShortcutLabel: shortcutLabelForCommand(keybindings, "terminal.toggle"),
      threadPanelOpen,
      threadPanelPresentation,
-@@ -4158,7 +4449,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4167,7 +4467,7 @@ export default function ChatView(props: ChatViewProps) {
      rightPanelOpen,
      rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
      onToggleTerminal: toggleTerminalVisibilityStable,
@@ -1584,7 +1623,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
      onToggleRightPanel: toggleRightPanelStable,
    } satisfies PanelLayoutControlsProps;
    const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
-@@ -4184,6 +4475,92 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4193,6 +4493,92 @@ export default function ChatView(props: ChatViewProps) {
        {panelToggleControls}
      </WorkspaceTitlebarControls>
    );
@@ -1667,7 +1706,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
 +        key={activeThreadKey}
 +        handleNewSurfaceShortcut={handleMainNewSurfaceShortcut}
 +        threadTab={chatHeader(pinnedThreadTab)}
-+        onSplitDown={splitOpen ? undefined : () => setOpenSplitThreadKey(activeThreadKey)}
++        onSplitDown={splitOpen ? undefined : openSplit}
 +        onSplitRight={rightPanelOpen ? undefined : toggleRightPanelStable}
 +        surfaces={mainSurfaces}
 +        environmentId={activeThreadRef.environmentId}
@@ -1677,7 +1716,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
    const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
      setDragActive: setIsWorkspaceFileDragActive,
      addFiles: addDroppedFilesToComposer,
-@@ -4200,10 +4577,21 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4209,10 +4595,21 @@ export default function ChatView(props: ChatViewProps) {
    } = activeThread;
    const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
  
@@ -1700,7 +1739,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
      >
        {embedded ? null : (
          <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
-@@ -4211,7 +4599,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4220,7 +4617,7 @@ export default function ChatView(props: ChatViewProps) {
        {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
        <div
          className={cn(
@@ -1709,7 +1748,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
            rightPanelMaximized ? "w-0 flex-none" : "flex-1",
          )}
          data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
-@@ -4219,810 +4607,907 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4228,810 +4625,907 @@ export default function ChatView(props: ChatViewProps) {
          style={
            {
              "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
@@ -3387,7 +3426,7 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
        ) : null}
  
        <RevertConfirmHost
-@@ -5068,7 +5553,16 @@ export default function ChatView(props: ChatViewProps) {
+@@ -5077,7 +5571,16 @@ export default function ChatView(props: ChatViewProps) {
        checkpoints={serverProjection?.checkpoints}
        checkpointScopes={serverProjection?.checkpointScopes}
      >
@@ -3406,10 +3445,10 @@ index 5a4ef2843c357f06878ae4abe6a4705f608b77b5..6a50eba76949a965b522c157733d7c0b
    );
  }
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index bef8cfce34a61fa55980a09c8da3d53eb4515206..68e08fe0845a9fdbc29b4399d534f40043551a23 100644
+index 20f1eebb50ad4e499412e863a6931bcf279e2ab7..4b22bd113e957c8c5906e8da87c7bba111d7f53a 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
-@@ -77,6 +77,10 @@ import {
+@@ -78,6 +78,10 @@ import {
    LinkIcon,
    MessageSquareIcon,
    PaletteIcon,
@@ -3420,13 +3459,14 @@ index bef8cfce34a61fa55980a09c8da3d53eb4515206..68e08fe0845a9fdbc29b4399d534f400
    RotateCcwIcon,
    SettingsIcon,
    MonitorIcon,
-@@ -192,10 +196,16 @@ import {
+@@ -193,10 +197,16 @@ import {
  } from "../commandPaletteStore";
  import {
    ISSUES_PANEL_REF,
 +  activeSurfaceIdInPlacement,
    PULL_REQUESTS_PANEL_REF,
-   selectActiveRightPanel,
+-  selectActiveRightPanel,
++  visiblePreviewSurface,
 +  selectThreadRightPanelState,
 +  surfacesInPlacement,
 +  type SurfacePlacement,
@@ -3437,17 +3477,20 @@ index bef8cfce34a61fa55980a09c8da3d53eb4515206..68e08fe0845a9fdbc29b4399d534f400
  import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
  import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
  import {
-@@ -910,6 +920,9 @@ function OpenCommandPaletteDialog(props: {
-   const activeThreadPreviewOpen = useRightPanelStore(
-     (state) => selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef) === "preview",
-   );
+@@ -909,9 +919,10 @@ function OpenCommandPaletteDialog(props: {
+     : activeDraftThread
+       ? scopeThreadRef(activeDraftThread.environmentId, activeDraftThread.threadId)
+       : null;
+-  const activeThreadPreviewOpen = useRightPanelStore(
+-    (state) => selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef) === "preview",
 +  const activeThreadPanelState = useRightPanelStore((state) =>
 +    selectThreadRightPanelState(state.byThreadKey, previewPanelThreadRef),
-+  );
+   );
++  const activeThreadPreviewOpen = visiblePreviewSurface(activeThreadPanelState) !== undefined;
    const supportsThreadFind =
      environments.find((environment) => environment.environmentId === activeThread?.environmentId)
        ?.serverConfig?.threadFind === true;
-@@ -1781,7 +1794,10 @@ function OpenCommandPaletteDialog(props: {
+@@ -1783,7 +1794,10 @@ function OpenCommandPaletteDialog(props: {
          !activeThread.issues?.length,
        icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
        run: async () => {
@@ -3459,7 +3502,7 @@ index bef8cfce34a61fa55980a09c8da3d53eb4515206..68e08fe0845a9fdbc29b4399d534f400
        },
      });
    }
-@@ -1819,6 +1835,110 @@ function OpenCommandPaletteDialog(props: {
+@@ -1821,6 +1835,110 @@ function OpenCommandPaletteDialog(props: {
      });
    }
  
@@ -3521,7 +3564,7 @@ index bef8cfce34a61fa55980a09c8da3d53eb4515206..68e08fe0845a9fdbc29b4399d534f400
 +      }
 +    }
 +
-+    if (bottomSurfaces.length > 0) {
++    if (panelState.bottomActiveSurfaceId) {
 +      actionItems.push({
 +        kind: "action",
 +        value: "action:close-bottom-panel",
@@ -3667,7 +3710,7 @@ index b7b156a82e81ac294a58aa48052d78e56287c1ec..cc9276d28e001b632a671b47686babc7
 +  });
  });
 diff --git a/apps/web/src/components/ReopenClosedViewShortcut.tsx b/apps/web/src/components/ReopenClosedViewShortcut.tsx
-index 61c9d97b9be7347b03854e71370a362fd32fd4cf..5c7f6a6b6b97108118878923777208f7d63e140b 100644
+index 61c9d97b9be7347b03854e71370a362fd32fd4cf..689860b02197400f46ff897bc1e2ae2a48bf63b3 100644
 --- a/apps/web/src/components/ReopenClosedViewShortcut.tsx
 +++ b/apps/web/src/components/ReopenClosedViewShortcut.tsx
 @@ -8,6 +8,7 @@ import {
@@ -3678,7 +3721,16 @@ index 61c9d97b9be7347b03854e71370a362fd32fd4cf..5c7f6a6b6b97108118878923777208f7
  import { linkOptions, useNavigate, useParams, useRouter } from "@tanstack/react-router";
  import * as Effect from "effect/Effect";
  import * as AtomRegistry from "effect/reactivity/AtomRegistry";
-@@ -132,17 +133,24 @@ export function ReopenClosedViewShortcut() {
+@@ -33,7 +34,7 @@ import {
+ import {
+   ISSUES_PANEL_REF,
+   PULL_REQUESTS_PANEL_REF,
+-  selectActiveRightPanel,
++  visiblePreviewSurface,
+   selectSelectedRightPanelSurface,
+   selectThreadRightPanelState,
+   useRightPanelStore,
+@@ -132,17 +133,20 @@ export function ReopenClosedViewShortcut() {
        : draft
          ? (draft.promotedTo ?? scopeThreadRef(draft.environmentId, draft.threadId))
          : null;
@@ -3694,19 +3746,15 @@ index 61c9d97b9be7347b03854e71370a362fd32fd4cf..5c7f6a6b6b97108118878923777208f7
    const rightPanelOpen = useRightPanelStore(
      (state) => selectThreadRightPanelState(state.byThreadKey, threadRef ?? pagePanelRef).isOpen,
    );
-+  const previewOpen = useRightPanelStore((state) => {
-+    const panel = selectThreadRightPanelState(state.byThreadKey, threadRef);
-+    return (
-+      selectActiveRightPanel(state.byThreadKey, threadRef) === "preview" ||
-+      panel.surfaces.some(
-+        (surface) => surface.kind === "preview" && surface.id === panel.mainActiveSurfaceId,
-+      )
-+    );
-+  });
++  const previewOpen = useRightPanelStore(
++    (state) =>
++      visiblePreviewSurface(selectThreadRightPanelState(state.byThreadKey, threadRef)) !==
++      undefined,
++  );
    const keybindings = useAtomValue(primaryServerKeybindingsAtom);
    const hasHistory = useClosedViewStore((state) => state.entries.length > 0);
    const openPreview = useAtomCommand(previewEnvironment.open);
-@@ -417,7 +425,10 @@ export function ReopenClosedViewShortcut() {
+@@ -417,7 +421,10 @@ export function ReopenClosedViewShortcut() {
        context: {
          previewFocus: true,
          previewOpen: true,
@@ -3718,7 +3766,7 @@ index 61c9d97b9be7347b03854e71370a362fd32fd4cf..5c7f6a6b6b97108118878923777208f7
          terminalFocus: false,
          terminalOpen,
          editableFocus: false,
-@@ -430,6 +441,7 @@ export function ReopenClosedViewShortcut() {
+@@ -430,6 +437,7 @@ export function ReopenClosedViewShortcut() {
      const commands = [
        ...(hasHistory ? (["view.reopenClosed"] as const) : []),
        ...PREVIEW_FORWARDED_COMMANDS,
@@ -3726,7 +3774,7 @@ index 61c9d97b9be7347b03854e71370a362fd32fd4cf..5c7f6a6b6b97108118878923777208f7
      ];
      void preview
        .setForwardedShortcuts(
-@@ -444,7 +456,7 @@ export function ReopenClosedViewShortcut() {
+@@ -444,7 +452,7 @@ export function ReopenClosedViewShortcut() {
      return () => {
        void preview.setForwardedShortcuts([]).catch(() => undefined);
      };
@@ -3736,7 +3784,7 @@ index 61c9d97b9be7347b03854e71370a362fd32fd4cf..5c7f6a6b6b97108118878923777208f7
    return null;
  }
 diff --git a/apps/web/src/components/RightPanelTabs.browser.test.tsx b/apps/web/src/components/RightPanelTabs.browser.test.tsx
-index 848da698e94226bc853322b568548aa826dd0202..898b7933ef480c8de9bfe710a81206f8c14cf10b 100644
+index 2e813fe74eda71d0406de1e54e4f02ff9aaee60a..a9c9c9e4cc034bfc3cd4cb8b67b88a54e32fa7ae 100644
 --- a/apps/web/src/components/RightPanelTabs.browser.test.tsx
 +++ b/apps/web/src/components/RightPanelTabs.browser.test.tsx
 @@ -1,13 +1,18 @@
@@ -3954,7 +4002,7 @@ index 848da698e94226bc853322b568548aa826dd0202..898b7933ef480c8de9bfe710a81206f8
  
  describe("preview file tab context menu", () => {
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169bf5352cb 100644
+index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf29a926f7 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
 @@ -1,4 +1,5 @@
@@ -3963,15 +4011,23 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
  import { mSource, msg, T, useGT, useMessages } from "gt-react";
  import { contextMenuSourceOf } from "../contextMenuSource";
  import {
-@@ -28,6 +29,7 @@ import {
-   DndContext,
-   type DragEndEvent,
-   PointerSensor,
+@@ -23,7 +24,14 @@ import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
+ import type { PullRequestState } from "@t3tools/contracts/pullRequest";
+ import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
+ import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
+-import { closestCenter, DndContext, type DragEndEvent, useSensor, useSensors } from "@dnd-kit/core";
++import {
++  closestCenter,
++  DndContext,
++  type DragEndEvent,
 +  useDroppable,
-   useSensor,
-   useSensors,
- } from "@dnd-kit/core";
-@@ -50,6 +52,8 @@ import {
++  useSensor,
++  useSensors,
++} from "@dnd-kit/core";
+ import { restrictToFirstScrollableAncestor, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
+ import {
+   horizontalListSortingStrategy,
+@@ -43,6 +51,8 @@ import {
    Files,
    Globe2,
    MessagesSquare,
@@ -3980,7 +4036,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    Plus,
    TerminalSquare,
    Volume2Icon,
-@@ -57,6 +61,7 @@ import {
+@@ -50,6 +60,7 @@ import {
    WorkflowIcon,
  } from "lucide-react";
  import {
@@ -3988,7 +4044,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    type KeyboardEvent as ReactKeyboardEvent,
    type MouseEvent as ReactMouseEvent,
    type ReactElement,
-@@ -74,7 +79,12 @@ import {
+@@ -67,7 +78,12 @@ import {
  import { isElectron } from "~/env";
  import type { DesktopPreviewOverlay } from "~/previewStateStore";
  import { linkedThreadTitle } from "~/linkedThreadSurface";
@@ -3998,11 +4054,11 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
 +  type RightPanelSurface,
 +  type SurfacePlacement,
 +} from "~/rightPanelStore";
-+import { paneDroppableId, useWorkspaceTabDnd } from "./WorkspaceTabDnd";
++import { paneDroppableId, TAB_SENSOR_OPTIONS, useWorkspaceTabDnd } from "./WorkspaceTabDnd";
  import { cn } from "~/lib/utils";
  import { issueStatePresentation } from "~/components/issue/issuePresentation";
  import { issueEnvironment } from "~/state/issues";
-@@ -128,6 +138,7 @@ import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
+@@ -122,6 +138,7 @@ import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
  import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
  import { textDirection } from "~/textDirection";
  import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -4010,7 +4066,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
  
  export interface RightPanelTabsHandle {
    closeSelectedTabs: () => boolean;
-@@ -164,6 +175,8 @@ export interface RightPanelTabsProps {
+@@ -158,6 +175,8 @@ export interface RightPanelTabsProps {
    onOpenInMainView?: (
      surface: Extract<RightPanelSurface, { kind: "thread" | "linked-thread" }>,
    ) => void;
@@ -4019,7 +4075,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
    onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
    onCloseAllSurfaces: () => void;
-@@ -183,6 +196,8 @@ export interface RightPanelTabsProps {
+@@ -177,6 +196,8 @@ export interface RightPanelTabsProps {
    onAddSubagents?: (() => void) | undefined;
    /** Absent where side chats are not offered. */
    onAddSideChat?: (() => void) | undefined;
@@ -4028,7 +4084,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    browserAvailable: boolean;
    terminalAvailable: boolean;
    diffAvailable: boolean;
-@@ -196,7 +211,13 @@ export interface RightPanelTabsProps {
+@@ -190,7 +211,13 @@ export interface RightPanelTabsProps {
    /** Overrides the default reason while side chats are available but cannot start. */
    sideChatDisabledReason?: string | null;
    pullRequestStatusSeeds?: Readonly<Record<string, PullRequestTabStatusSeed>>;
@@ -4043,7 +4099,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
  }
  
  export interface PullRequestTabStatus {
-@@ -254,6 +275,9 @@ const SURFACE_UNAVAILABLE_HINTS = {
+@@ -248,6 +275,9 @@ const SURFACE_UNAVAILABLE_HINTS = {
  } as const;
  
  type TabContextMenuAction =
@@ -4053,7 +4109,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    | "open-in-main-view"
    | "keep-open"
    | "rename"
-@@ -314,13 +338,13 @@ type SurfaceShortcutEvent = Pick<
+@@ -308,13 +338,13 @@ type SurfaceShortcutEvent = Pick<
    Partial<Pick<KeyboardEvent, "code" | "getModifierState">>;
  
  export function surfaceShortcutActionForKey<
@@ -4069,7 +4125,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    );
  }
  
-@@ -363,8 +387,8 @@ function SurfaceMenuItem(props: {
+@@ -357,8 +387,8 @@ function SurfaceMenuItem(props: {
    return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
  }
  
@@ -4080,7 +4136,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    onAddBrowser: () => void;
    onAddBrowserInProfile: (profileId: string) => void;
    browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-@@ -378,6 +402,8 @@ function RightPanelEmptyState(props: {
+@@ -372,6 +402,8 @@ function RightPanelEmptyState(props: {
    onAddSubagents?: (() => void) | undefined;
    /** Absent where side chats are not offered. */
    onAddSideChat?: (() => void) | undefined;
@@ -4089,7 +4145,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    browserAvailable: boolean;
    terminalAvailable: boolean;
    diffAvailable: boolean;
-@@ -388,10 +414,27 @@ function RightPanelEmptyState(props: {
+@@ -382,10 +414,27 @@ function RightPanelEmptyState(props: {
    subagentsAvailable: boolean;
    sideChatAvailable: boolean;
    sideChatDisabledReason: string | null;
@@ -4118,7 +4174,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
  
    const actions = [
      {
-@@ -400,7 +443,7 @@ function RightPanelEmptyState(props: {
+@@ -394,7 +443,7 @@ function RightPanelEmptyState(props: {
        shortcut: "B",
        available: props.browserAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.browser),
@@ -4127,7 +4183,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      },
      {
        label: msg("Terminal"),
-@@ -408,7 +451,7 @@ function RightPanelEmptyState(props: {
+@@ -402,7 +451,7 @@ function RightPanelEmptyState(props: {
        shortcut: "T",
        available: props.terminalAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.terminal),
@@ -4136,7 +4192,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      },
      {
        label: msg("Files"),
-@@ -416,7 +459,7 @@ function RightPanelEmptyState(props: {
+@@ -410,7 +459,7 @@ function RightPanelEmptyState(props: {
        shortcut: "F",
        available: props.filesAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
@@ -4145,7 +4201,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      },
      {
        label: msg("Diff"),
-@@ -424,7 +467,7 @@ function RightPanelEmptyState(props: {
+@@ -418,7 +467,7 @@ function RightPanelEmptyState(props: {
        shortcut: "D",
        available: props.diffAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.diff),
@@ -4154,7 +4210,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      },
      {
        label: msg("Pull request"),
-@@ -433,7 +476,7 @@ function RightPanelEmptyState(props: {
+@@ -427,7 +476,7 @@ function RightPanelEmptyState(props: {
        available: props.pullRequestAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequest),
        onPreload: preloadPullRequestDetailPanel,
@@ -4163,7 +4219,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      },
      {
        label: msg("Linked items"),
-@@ -442,7 +485,7 @@ function RightPanelEmptyState(props: {
+@@ -436,7 +485,7 @@ function RightPanelEmptyState(props: {
        available: props.pullRequestsAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequests),
        onPreload: preloadThreadPullRequestsPanel,
@@ -4172,7 +4228,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      },
      {
        label: msg("Device"),
-@@ -451,7 +494,7 @@ function RightPanelEmptyState(props: {
+@@ -445,7 +494,7 @@ function RightPanelEmptyState(props: {
        shortcut: "M",
        available: props.deviceAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
@@ -4181,7 +4237,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      },
      ...(props.onAddSubagents
        ? [
-@@ -462,7 +505,7 @@ function RightPanelEmptyState(props: {
+@@ -456,7 +505,7 @@ function RightPanelEmptyState(props: {
              shortcut: "A",
              available: props.subagentsAvailable,
              disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.subagents),
@@ -4190,7 +4246,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
            },
          ]
        : []),
-@@ -476,7 +519,29 @@ function RightPanelEmptyState(props: {
+@@ -470,7 +519,29 @@ function RightPanelEmptyState(props: {
              available: props.sideChatAvailable && !props.sideChatDisabledReason,
              disabledReason:
                props.sideChatDisabledReason ?? messages(SURFACE_UNAVAILABLE_HINTS.sideChat),
@@ -4221,7 +4277,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
            },
          ]
        : []),
-@@ -491,7 +556,7 @@ function RightPanelEmptyState(props: {
+@@ -485,7 +556,7 @@ function RightPanelEmptyState(props: {
    // The panel's own window: a thread pop-out's panel must not take the main window's keys.
    const view = useOwnerWindow();
    const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
@@ -4230,7 +4286,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      const action = surfaceShortcutActionForKey(availableActions, event);
      if (!action) return;
      if (view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
-@@ -503,14 +568,24 @@ function RightPanelEmptyState(props: {
+@@ -497,14 +568,24 @@ function RightPanelEmptyState(props: {
    });
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
    useEffect(() => {
@@ -4256,7 +4312,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      if (event.key === "ArrowDown" || event.key === "ArrowRight") {
        event.preventDefault();
        setHighlight((highlightIndex + 1) % availableActions.length);
-@@ -541,31 +616,47 @@ function RightPanelEmptyState(props: {
+@@ -535,31 +616,47 @@ function RightPanelEmptyState(props: {
      const Icon = action.icon;
      return (
        <span className="relative inline-flex shrink-0">
@@ -4314,7 +4370,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
            {actions.map((action) =>
              action.available ? (
                <div
-@@ -584,9 +675,12 @@ function RightPanelEmptyState(props: {
+@@ -578,9 +675,12 @@ function RightPanelEmptyState(props: {
                    onFocus={"onPreload" in action ? action.onPreload : undefined}
                    onClick={action.onClick}
                    className={cn(
@@ -4329,7 +4385,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                    )}
                  >
                    {actionIcon(action, "size-4")}
-@@ -598,7 +692,7 @@ function RightPanelEmptyState(props: {
+@@ -592,7 +692,7 @@ function RightPanelEmptyState(props: {
                    >
                      {messages(action.label)}
                    </span>
@@ -4338,7 +4394,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                  </button>
                  {action.label === "Browser" && props.browserProfiles.length > 1 ? (
                    <Menu>
-@@ -618,7 +712,7 @@ function RightPanelEmptyState(props: {
+@@ -612,7 +712,7 @@ function RightPanelEmptyState(props: {
                        {props.browserProfiles.map((profile) => (
                          <MenuItem
                            key={profile.id}
@@ -4347,7 +4403,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                          >
                            <span className="min-w-0 truncate" dir={textDirection(profile.name)}>
                              {profile.name}
-@@ -638,11 +732,15 @@ function RightPanelEmptyState(props: {
+@@ -632,11 +732,15 @@ function RightPanelEmptyState(props: {
                      role="button"
                      tabIndex={0}
                      aria-disabled="true"
@@ -4365,7 +4421,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                    </div>
                  }
                />
-@@ -654,7 +752,56 @@ function RightPanelEmptyState(props: {
+@@ -648,7 +752,56 @@ function RightPanelEmptyState(props: {
    );
  }
  
@@ -4423,15 +4479,30 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    surface: RightPanelSurface,
    sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
    terminalLabelsById: ReadonlyMap<string, string>,
-@@ -999,6 +1146,7 @@ function SortableTabList(props: {
+@@ -988,21 +1141,12 @@ function tabSortingStrategy(selectionStart: number, selectionLength: number): So
+   };
+ }
+ 
+-// `touchNone` keeps the same start distance for a finger as for a mouse.
+-const TAB_SENSOR_OPTIONS = {
+-  distance: 6,
+-  touchNone: true,
+-  ignoreLoneMove: true,
+-  commitReleasePosition: true,
+-  onAttach: () => {},
+-  onFinish: () => {},
+-};
+-
+ function SortableTabList(props: {
+   surfaces: readonly RightPanelSurface[];
    selectedIds: readonly string[];
    onClearSelection: () => void;
    onMove: RightPanelTabsProps["onMoveSurfaces"];
 +  useParentDnd: boolean;
    children: ReactNode;
  }) {
-   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-@@ -1016,6 +1164,13 @@ function SortableTabList(props: {
+   const sensors = useSensors(useSensor(SidebarPointerSensor, TAB_SENSOR_OPTIONS));
+@@ -1020,6 +1164,13 @@ function SortableTabList(props: {
      surfaceIds.findIndex((id) => id === selectedIds[0]),
      selectedIds.length,
    );
@@ -4445,7 +4516,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    const handleDragEnd = ({ active, over }: DragEndEvent) => {
      if (!mounted.current || !over) return;
      const activeId = String(active.id);
-@@ -1060,6 +1215,10 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
+@@ -1064,6 +1215,10 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
  function RightPanelTab(
    props: RightPanelTabHandlers & {
      surface: RightPanelSurface;
@@ -4456,7 +4527,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
      dragDisabled: boolean;
      active: boolean;
      selected: boolean;
-@@ -1076,7 +1235,7 @@ function RightPanelTab(
+@@ -1080,7 +1235,7 @@ function RightPanelTab(
      subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
      renaming: boolean;
      canRename: boolean;
@@ -4465,7 +4536,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    },
  ) {
    const gt = useGT();
-@@ -1093,13 +1252,27 @@ function RightPanelTab(
+@@ -1097,13 +1252,27 @@ function RightPanelTab(
      onStartRename,
      onFinishRename,
    } = props;
@@ -4495,7 +4566,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
    useLayoutEffect(() => {
      if (groupTranslation === undefined) return;
-@@ -1112,15 +1285,6 @@ function RightPanelTab(
+@@ -1116,15 +1285,6 @@ function RightPanelTab(
        strip.style.removeProperty("--selected-tab-drag-transform");
      };
    }, [groupTranslation, tabListRef]);
@@ -4511,7 +4582,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    const subagentsTabState =
      surface.kind !== "subagents" ||
      props.subagentsStatus === null ||
-@@ -1214,6 +1378,7 @@ function RightPanelTab(
+@@ -1218,6 +1378,7 @@ function RightPanelTab(
                  }
                }}
                className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
@@ -4519,7 +4590,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                aria-pressed={props.active || props.selected}
                aria-label={
                  tabActivityState === null
-@@ -1257,6 +1422,7 @@ function RightPanelTab(
+@@ -1261,6 +1422,7 @@ function RightPanelTab(
    );
    return (
      <div
@@ -4527,7 +4598,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
        data-active-tab={props.active}
        data-selected-tab={props.selected || undefined}
        onClick={(event) => {
-@@ -1268,10 +1434,10 @@ function RightPanelTab(
+@@ -1272,10 +1434,10 @@ function RightPanelTab(
        onContextMenu={(event) => onContextMenu(event, surface)}
        {...listeners}
        ref={setNodeRef}
@@ -4540,7 +4611,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
          props.active
            ? "bg-accent text-foreground"
            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-@@ -1282,7 +1448,8 @@ function RightPanelTab(
+@@ -1286,7 +1448,8 @@ function RightPanelTab(
            "in-data-dragging-selection:relative in-data-dragging-selection:z-10 in-data-dragging-selection:transform-(--selected-tab-drag-transform)! in-data-dragging-selection:transition-none!",
          (props.active || props.selected) &&
            "forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
@@ -4550,7 +4621,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
        )}
      >
        {content}
-@@ -1293,8 +1460,71 @@ function RightPanelTab(
+@@ -1297,8 +1460,71 @@ function RightPanelTab(
  export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    const gt = useGT();
    const messages = useMessages();
@@ -4622,7 +4693,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    const browserProfiles = useBrowserDefaults().profiles;
    const { resolvedTheme } = useTheme();
    const tabListRef = useRef<HTMLDivElement>(null);
-@@ -1330,6 +1560,29 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1334,6 +1560,29 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      : [];
    const selectedIds = selectedSurfaces.map((surface) => surface.id);
    const clearSelection = useStableCallback(() => setSelection(null));
@@ -4652,7 +4723,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    useImperativeHandle(ref, () => ({
      closeSelectedTabs: () => {
        if (!hasSelection) return false;
-@@ -1452,7 +1705,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1456,7 +1705,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
          ]
        : []),
    ] as const;
@@ -4664,7 +4735,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
  
    if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
  
-@@ -1466,11 +1722,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1470,11 +1722,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    const addSurfaceMenuBlocked = () =>
      !addSurfaceMenuOpen && view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
    const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -4686,7 +4757,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
        }) !== "rightPanel.new"
      )
        return;
-@@ -1485,7 +1749,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1489,7 +1749,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    // Forwarded from a focused browser page. Focusing the trigger here would let ChatView's
    // window-focus handler see a plain button and refocus the composer, closing the menu.
    const onMenuAction = useEffectEvent((action: string) => {
@@ -4700,7 +4771,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    });
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
    useEffect(() => {
-@@ -1520,7 +1789,23 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1524,7 +1789,23 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      if (surfaceIndex < 0) return;
  
      const items: ContextMenuItem<TabContextMenuAction>[] = [];
@@ -4725,7 +4796,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
        items.push({ id: "open-in-main-view", label: gt`Open in main view` });
      }
      if (isPreviewFileSurface(surface) && props.onKeepFile) {
-@@ -1578,6 +1863,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1582,6 +1863,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
        contextMenuSourceOf(event),
      );
      switch (action) {
@@ -4741,7 +4812,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
        case "open-in-main-view":
          if (surface.kind === "thread" || surface.kind === "linked-thread") {
            props.onOpenInMainView?.(surface);
-@@ -1711,57 +2005,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1715,57 +2005,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      };
    };
  
@@ -4826,7 +4897,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
              data-drag-region-clipped-no-drag={
                ownsDesktopTitleBar && tabScrollState.hasOverflow ? "" : undefined
              }
-@@ -1773,13 +2056,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1777,13 +2056,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                clearSelection();
              }}
            >
@@ -4852,7 +4923,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                >
                  {props.surfaces.map((surface) => {
                    const previewTabId = previewTabIdOf(surface, props.previewSessions);
-@@ -1792,6 +2086,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1796,6 +2086,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                      <RightPanelTab
                        key={surface.id}
                        surface={surface}
@@ -4866,7 +4937,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                        dragDisabled={!props.onMoveSurfaces || renamingDevice === surface.id}
                        active={surface.id === props.activeSurfaceId}
                        selected={selectedIds.includes(surface.id)}
-@@ -1817,7 +2118,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1821,7 +2118,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                        subagentsStatus={props.subagentsStatus}
                        renaming={renamingDevice === surface.id}
                        canRename={props.onRenameDevice !== undefined}
@@ -4875,7 +4946,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                        onActivate={onActivateTab}
                        onKeepFile={onKeepFileTab}
                        onClose={onCloseTab}
-@@ -1829,7 +2130,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1833,7 +2130,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                    );
                  })}
                </SortableTabList>
@@ -4896,7 +4967,7 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
                  <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
                    <SharedTooltipTrigger
                      render={
-@@ -1982,37 +2295,79 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1986,37 +2295,79 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
            />
          ) : null}
        </div>
@@ -5008,10 +5079,10 @@ index 0933370c4179e5c4f0e390572ed948f0484b51b2..01104b779b6df807143fd514bc04b169
    );
  }
 diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
-index 32047c8803a1a249775de041618d03e824d96a3e..6173dcefaa19b8d923811c9f22344f679b429be4 100644
+index 006687789965e31d28a6bdf524d5afdd24530cc3..4daf0c1900f1ae286282153206fdabc59c0092df 100644
 --- a/apps/web/src/components/Sidebar.browser.test.tsx
 +++ b/apps/web/src/components/Sidebar.browser.test.tsx
-@@ -294,7 +294,7 @@ describe("sidebar numbered jumps", () => {
+@@ -295,7 +295,7 @@ describe("sidebar numbered jumps", () => {
      stack.defer(() => __setClientSettingsForTests(previousSettings));
      __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
      using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
@@ -5188,7 +5259,7 @@ index c7c5e6bcb24215c175a3ee0bca67c86fa06b1025..c0415b7dc5917f6f92ffc747490f13ca
 +  });
 +});
 diff --git a/apps/web/src/components/Sidebar.logic.ts b/apps/web/src/components/Sidebar.logic.ts
-index 139827cf5cb966a61f39e234f237654f2c3ec5fa..9a2ab6946443689b617d27472735c237e6463243 100644
+index 2ad1a4367f24f5b9e8624c29c2c64623836a1ecc..c23bd7688dd6504637762e20000efa5556169664 100644
 --- a/apps/web/src/components/Sidebar.logic.ts
 +++ b/apps/web/src/components/Sidebar.logic.ts
 @@ -1,3 +1,4 @@
@@ -5202,8 +5273,8 @@ index 139827cf5cb966a61f39e234f237654f2c3ec5fa..9a2ab6946443689b617d27472735c237
  import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 -import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 +import {
++  isPreviewOpen,
 +  isRightPanelOpen,
-+  selectActiveRightPanel,
 +  selectThreadRightPanelState,
 +  useRightPanelStore,
 +} from "../rightPanelStore";
@@ -5229,11 +5300,22 @@ index 139827cf5cb966a61f39e234f237654f2c3ec5fa..9a2ab6946443689b617d27472735c237
      terminalFocus: isTerminalFocused(),
      terminalOpen:
        routeThreadRef !== null &&
+@@ -913,9 +928,7 @@ export function threadShortcutContext(routeThreadRef: ScopedThreadRef | null) {
+         routeThreadRef,
+       ).terminalOpen,
+     previewFocus: isPreviewFocused(),
+-    previewOpen:
+-      selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
+-      "preview",
++    previewOpen: isPreviewOpen(routeThreadRef),
+     rightPanelOpen: isRightPanelOpen(routeThreadRef),
+     modelPickerOpen: isModelPickerOpen(),
+     isWeb: !isElectron,
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index b4ca6304910c1060d4b04f9adb1db19c2832041f..a777270f3d279f76760a90b735fb4543ee0eb699 100644
+index ccef1cbee1e2938b0f0755a64f02d9d9a5223127..e8c8271793109f6087e2b1c273271c3c321fe730 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -1701,10 +1701,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1723,10 +1723,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
  
    const jumpLabelByKey = (() => {
      const mapping = new Map<string, string>();
@@ -5246,7 +5328,7 @@ index b4ca6304910c1060d4b04f9adb1db19c2832041f..a777270f3d279f76760a90b735fb4543
        if (label) mapping.set(rowKey, label);
      }
      return mapping;
-@@ -3678,7 +3679,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3725,7 +3726,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            capture
              ? threadTraversalDirectionFromCommand(candidate) !== null
              : threadJumpIndexFromCommand(candidate) !== null,
@@ -5285,7 +5367,7 @@ index 4c7cb496fe0ea18c300a0240158534047343bdba..b90717a89a5d4023767b5d175103ad2f
                    event.preventDefault();
                    void navigate({
 diff --git a/apps/web/src/components/ThreadTerminalDrawer.tsx b/apps/web/src/components/ThreadTerminalDrawer.tsx
-index e54148e770dfa39a0d5ac7788b86b6dcbd92fb54..9ae2a4342130253bb0a18d8a679202f6f79c2432 100644
+index d19da222801a0ed0e68b3408d02f99efb7908fe6..aedec753a8b2cbc40795ce131c3a53cce792a5cf 100644
 --- a/apps/web/src/components/ThreadTerminalDrawer.tsx
 +++ b/apps/web/src/components/ThreadTerminalDrawer.tsx
 @@ -99,6 +99,7 @@ import { previewEnvironment } from "../state/preview";
@@ -5318,15 +5400,14 @@ index e54148e770dfa39a0d5ac7788b86b6dcbd92fb54..9ae2a4342130253bb0a18d8a679202f6
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets the terminal input's readOnly from the operate grant and consumes a pending focus request
 diff --git a/apps/web/src/components/WorkspaceTabDnd.tsx b/apps/web/src/components/WorkspaceTabDnd.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..c948ff5af54b0fc1967d911cb25021a9a7f9a005
+index 0000000000000000000000000000000000000000..d27a91493830ff42c0603dc3138b22dbe11645c5
 --- /dev/null
 +++ b/apps/web/src/components/WorkspaceTabDnd.tsx
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,260 @@
 +import {
 +  closestCenter,
 +  DndContext,
 +  DragOverlay,
-+  PointerSensor,
 +  pointerWithin,
 +  useSensor,
 +  useSensors,
@@ -5339,6 +5420,7 @@ index 0000000000000000000000000000000000000000..c948ff5af54b0fc1967d911cb25021a9
 +import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 +import { createContext, type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
 +
++import { SidebarPointerSensor } from "./Sidebar.pointer";
 +import { useOwnerWindow } from "../lib/ownerWindow";
 +
 +import {
@@ -5348,6 +5430,16 @@ index 0000000000000000000000000000000000000000..c948ff5af54b0fc1967d911cb25021a9
 +  surfacesInPlacement,
 +  useRightPanelStore,
 +} from "../rightPanelStore";
++
++// `touchNone` keeps the same start distance for a finger as for a mouse.
++export const TAB_SENSOR_OPTIONS = {
++  distance: 6,
++  touchNone: true,
++  ignoreLoneMove: true,
++  commitReleasePosition: true,
++  onAttach: () => {},
++  onFinish: () => {},
++};
 +
 +const PANE_DROPPABLE_PREFIX = "workspace-tab-pane:";
 +const INTRA_STRIP_VERTICAL_SLOP_PX = 28;
@@ -5443,7 +5535,7 @@ index 0000000000000000000000000000000000000000..c948ff5af54b0fc1967d911cb25021a9
 +  readonly tabMotionDurationMs: number;
 +  readonly children: ReactNode;
 +}) {
-+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
++  const sensors = useSensors(useSensor(SidebarPointerSensor, TAB_SENSOR_OPTIONS));
 +  const paneRegistryRef = useRef<Map<SurfacePlacement, RegisteredPaneInfo>>(new Map());
 +  const [activeDrag, setActiveDrag] = useState<ActiveWorkspaceTabDrag | null>(null);
 +  const [overPlacement, setOverPlacement] = useState<SurfacePlacement | null>(null);
@@ -5573,10 +5665,10 @@ index 0000000000000000000000000000000000000000..c948ff5af54b0fc1967d911cb25021a9
 +  );
 +}
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 05aca846f26f14b0cb1f753df89a48360a90a866..7a5811d912bf190ff7a7e1c65f10640d96e729f1 100644
+index 81218d26f8ddee4c2d9fa812b3132bac0afe7ac5..59293a300ff1bdb1cfbadbcd51cef2a963427e98 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -21,7 +21,8 @@ import {
+@@ -23,7 +23,8 @@ import {
  } from "./runtimeModeConfig";
  import { isLocalEnvironmentDisabled } from "../../localEnvironment";
  import { usePrimaryEnvironmentId } from "../../state/environments";
@@ -5586,7 +5678,7 @@ index 05aca846f26f14b0cb1f753df89a48360a90a866..7a5811d912bf190ff7a7e1c65f10640d
  import {
    importPastedComposerText,
    type PastedComposerClipboard,
-@@ -1014,6 +1015,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1019,6 +1020,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
    const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
    const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
    const openPrLink = useOpenPrLink(routeThreadRef);
@@ -5594,7 +5686,7 @@ index 05aca846f26f14b0cb1f753df89a48360a90a866..7a5811d912bf190ff7a7e1c65f10640d
    const [previewFileId, setPreviewFileId] = useState<string | null>(null);
    const previewFile = composerFiles.find((file) => file.id === previewFileId);
    const expandComposerImage = (imageId: string) => {
-@@ -1060,7 +1062,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1065,7 +1067,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
            },
          }
        : {}),
@@ -5667,7 +5759,7 @@ index 48568f259bc157149519f21cb0bad48d5aa5d250..e095350782272421fdf70a4523862acd
 +  expect(openMenu).toHaveBeenCalledOnce();
 +});
 diff --git a/apps/web/src/components/chat/ChatHeader.tsx b/apps/web/src/components/chat/ChatHeader.tsx
-index 2b563109fe0d11e30da5de9e878d1d715a00593b..998fe4bcdf95ff8e579cd141aaf9cb525aaecb6c 100644
+index e11599c182ce0e43c78aeed9e45ffef819cca717..3310db047b9f5d24e695bc9a8617f1df0c0b7fed 100644
 --- a/apps/web/src/components/chat/ChatHeader.tsx
 +++ b/apps/web/src/components/chat/ChatHeader.tsx
 @@ -15,7 +15,7 @@ import {
@@ -6253,7 +6345,7 @@ index 7b6e44bb70cded89d637dc07f7e582391ebf3d89..d089b632200a217413e319fd3505971d
      />
    );
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index 1cf0104cb97fa17b7de2a38ff4bae5f76614b07f..321cc0d5f1cdc27dc13b9de488bcd1b9f6631d1e 100644
+index 1cf0104cb97fa17b7de2a38ff4bae5f76614b07f..efd1eeda376e00a099cd9ebcd7bf5981d2a0188a 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 @@ -23,7 +23,9 @@ import type { SideChatParentPanel } from "../../lib/sideChatPane";
@@ -6274,17 +6366,7 @@ index 1cf0104cb97fa17b7de2a38ff4bae5f76614b07f..321cc0d5f1cdc27dc13b9de488bcd1b9
    readonly threadRef: ScopedThreadRef;
    /** Null for a new thread that has no server thread yet. */
    readonly serverThreadRef: ScopedThreadRef | null;
-@@ -235,9 +238,6 @@ function FilePanel(
-       revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
-       onOpenFile={files.onOpenFile}
-       onAttachFile={files.onAttachFile}
--      onClearSelection={() =>
--        useRightPanelStore.getState().navigateFolder(threadRef, surface.id, "", "")
--      }
-       onNavigateFolder={(relativePath, folderTrail, keepSource) =>
-         useRightPanelStore
-           .getState()
-@@ -252,7 +252,7 @@ function FilePanel(
+@@ -252,7 +255,7 @@ function FilePanel(
  }
  
  function SelectedSurface(props: RightPanelSurfaceContentProps) {
@@ -6293,7 +6375,7 @@ index 1cf0104cb97fa17b7de2a38ff4bae5f76614b07f..321cc0d5f1cdc27dc13b9de488bcd1b9
    const gt = useGT();
    if (surface === null) return null;
    switch (surface.kind) {
-@@ -265,6 +265,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
+@@ -265,6 +268,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
              tabId={surface.resourceId}
              configuredUrls={getConfiguredPreviewUrls(props.previewScripts)}
              visible={visible}
@@ -6301,7 +6383,7 @@ index 1cf0104cb97fa17b7de2a38ff4bae5f76614b07f..321cc0d5f1cdc27dc13b9de488bcd1b9
              onSendAnnotation={props.onSendAnnotation}
            />
          </Suspense>
-@@ -312,15 +313,17 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
+@@ -312,15 +316,17 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
                (surface.environmentId as EnvironmentId | undefined) ?? props.environmentId
              }
              onSelectPullRequest={(reference) => {
@@ -6328,7 +6410,7 @@ index 1cf0104cb97fa17b7de2a38ff4bae5f76614b07f..321cc0d5f1cdc27dc13b9de488bcd1b9
              }}
              threadRef={threadRef}
              reference={{
-@@ -382,24 +385,28 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
+@@ -382,24 +388,28 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
              url={surface.url}
              threadRef={threadRef}
              onSelectPullRequest={(reference) => {
@@ -6373,7 +6455,7 @@ index 1cf0104cb97fa17b7de2a38ff4bae5f76614b07f..321cc0d5f1cdc27dc13b9de488bcd1b9
              }}
            />
          </Suspense>
-@@ -450,9 +457,10 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
+@@ -450,9 +460,10 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
              key={surface.id}
              surface={surface}
              visible={visible}
@@ -6611,7 +6693,7 @@ index 465d0c407108a89b0591810d74b887c3542d870b..cd9621c31776cdfec28a278d8eff3bbf
    );
  }
 diff --git a/apps/web/src/components/chat/useChatShortcuts.ts b/apps/web/src/components/chat/useChatShortcuts.ts
-index 239fa2b4824fdb13635286027e85af09aaa8b243..c9b2d0b4823907d4f8d71c7bc0b5a0dd2f294e63 100644
+index 79e8658c6d7ed07d812615411cfc3d2058ad84b1..d8ebaac8039146bcdb64cad09e8214b58a6816be 100644
 --- a/apps/web/src/components/chat/useChatShortcuts.ts
 +++ b/apps/web/src/components/chat/useChatShortcuts.ts
 @@ -1,4 +1,8 @@
@@ -6624,7 +6706,7 @@ index 239fa2b4824fdb13635286027e85af09aaa8b243..c9b2d0b4823907d4f8d71c7bc0b5a0dd
  import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
  import { useEffect, useEffectEvent, useRef } from "react";
  import { isCommandPaletteOpen } from "../../commandPaletteBus";
-@@ -40,6 +44,7 @@ export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcu
+@@ -41,6 +45,7 @@ export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcu
  
  /** Window-level commands the main chat still runs while focus is in its side chat pane. */
  const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
@@ -6633,7 +6715,7 @@ index 239fa2b4824fdb13635286027e85af09aaa8b243..c9b2d0b4823907d4f8d71c7bc0b5a0dd
    "rightPanel.close",
    "rightPanel.toggleMaximized",
 diff --git a/apps/web/src/components/chat/useChatTerminalActions.ts b/apps/web/src/components/chat/useChatTerminalActions.ts
-index c49835776f8b0b15e51ba5b943a809aced851e35..e8d2fc9e6a16a8f1669c3a7036eebdefc4078614 100644
+index 8272dde43e8668dab68aef144cba6fd531a94c76..d9bc1639aba6f3b49975a9bfb06f4a6f634e3436 100644
 --- a/apps/web/src/components/chat/useChatTerminalActions.ts
 +++ b/apps/web/src/components/chat/useChatTerminalActions.ts
 @@ -1,3 +1,8 @@
@@ -6653,7 +6735,7 @@ index c49835776f8b0b15e51ba5b943a809aced851e35..e8d2fc9e6a16a8f1669c3a7036eebdef
    type RightPanelSurface,
    startPanelOpen,
    useRightPanelStore,
-@@ -72,6 +78,8 @@ interface ChatTerminalActionsInput {
+@@ -75,6 +81,8 @@ interface ChatTerminalActionsInput {
    readonly activeThreadRef: ScopedThreadRef | null;
    readonly activeProject: EnvironmentProject | null;
    readonly activeRightPanelSurface: RightPanelSurface | null;
@@ -6662,7 +6744,7 @@ index c49835776f8b0b15e51ba5b943a809aced851e35..e8d2fc9e6a16a8f1669c3a7036eebdef
    readonly runningTerminalIds: ReadonlyArray<string>;
    readonly activeServerOrderedTerminalIds: ReadonlyArray<string>;
    readonly activeTerminalLabelsById: ReadonlyMap<string, string>;
-@@ -98,6 +106,8 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
+@@ -101,6 +109,8 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
      activeThreadRef,
      activeProject,
      activeRightPanelSurface,
@@ -6671,29 +6753,21 @@ index c49835776f8b0b15e51ba5b943a809aced851e35..e8d2fc9e6a16a8f1669c3a7036eebdef
      runningTerminalIds,
      activeServerOrderedTerminalIds,
      activeTerminalLabelsById,
-@@ -154,6 +164,13 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
-       !hasTerminalWriteAccess()
-     )
-       return;
-+    if (mainSurface) {
-+      revealDrawer();
-+      if (!nextOpen) {
-+        focusActiveDrawerTerminal(activeThreadRef);
-+        return;
-+      }
-+    }
-     if (nextOpen && hasTerminalWriteAccess() && terminalUiState.terminalIds.length === 0) {
-       // Server-created setup terminals exist before this client's drawer mounts.
-       // Reuse them before allocating a shell from the still-empty UI state.
-@@ -268,6 +285,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
-       ...(options?.env ? { extraEnv: options.env } : {}),
-     });
-     if (!launched) return;
+@@ -149,11 +159,12 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
+   };
+   const setTerminalOpenStable = useStableCallback(setTerminalOpen);
+   const uncoverDrawer = () => {
 +    revealDrawer();
-     const targetTerminalId = launched.terminalId;
-     focusTerminal(activeThreadRef, targetTerminalId);
-     const reportFailure = (error?: unknown) =>
-@@ -333,26 +351,32 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
+     if (
+       !activeThreadRef ||
+       !uncoverTerminalDrawer(activeThreadRef, { sheetLayout: readRightPanelSheetLayout(view) })
+     )
+-      return false;
++      return mainSurface !== null;
+     // A closing sheet hands focus back to the message box, which drops the terminal's own waiting
+     // request while the drawer still loads.
+     requestWorkspaceFocus(
+@@ -356,26 +367,32 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
      );
    };
    const runShellCommandStable = useStableCallback(runShellCommand);
@@ -6733,7 +6807,7 @@ index c49835776f8b0b15e51ba5b943a809aced851e35..e8d2fc9e6a16a8f1669c3a7036eebdef
      const launched = terminalActions.launchTerminal({
        place: (terminalId) =>
          useRightPanelStore
-@@ -364,29 +388,28 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
+@@ -387,29 +404,28 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
      void launched.result;
    };
    const splitPanelTerminalStable = useStableCallback(splitPanelTerminal);
@@ -6771,13 +6845,13 @@ index c49835776f8b0b15e51ba5b943a809aced851e35..e8d2fc9e6a16a8f1669c3a7036eebdef
    };
    const closePanelTerminalStable = useStableCallback(closePanelTerminal);
    const requestCloseTerminal = (terminalId: string) => {
-@@ -409,9 +432,25 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
+@@ -432,10 +448,25 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
      });
    };
    const requestClosePanelTerminalStable = useStableCallback(requestClosePanelTerminal);
 -  const openTerminalIfClosed = () => {
 +  const showDrawer = () => {
-+    revealDrawer();
+     uncoverDrawer();
      if (!terminalUiState.terminalOpen) setTerminalOpen(true);
    };
 +  const focusedPlacement = (): SurfacePlacement => {
@@ -6798,7 +6872,7 @@ index c49835776f8b0b15e51ba5b943a809aced851e35..e8d2fc9e6a16a8f1669c3a7036eebdef
    // A focused right-panel terminal takes the split/new/close chords; otherwise they act on the drawer.
    const shortcuts = {
      "terminal.toggle": () => {
-@@ -425,36 +464,45 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
+@@ -449,36 +480,45 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
      },
      "terminal.previous": ({ terminalFocusOwner }) => {
        if (!activeThreadRef || !terminalFocusOwner) return false;
@@ -6855,14 +6929,16 @@ index c49835776f8b0b15e51ba5b943a809aced851e35..e8d2fc9e6a16a8f1669c3a7036eebdef
      },
    } satisfies ChatShortcutCommands;
 diff --git a/apps/web/src/components/chat/useRightPanelActions.ts b/apps/web/src/components/chat/useRightPanelActions.ts
-index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..d50057ee1a0503c21f85559b30fc0dbe5e2bc529 100644
+index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..41418417b85c65ee6e19b8e64959410a5bcc58a9 100644
 --- a/apps/web/src/components/chat/useRightPanelActions.ts
 +++ b/apps/web/src/components/chat/useRightPanelActions.ts
-@@ -28,10 +28,15 @@ import {
+@@ -28,17 +28,24 @@ import {
    selectThreadRightPanelState,
    type FileTabMode,
    type RightPanelSurface,
 +  type SurfacePlacement,
++  type ThreadRightPanelState,
++  visiblePreviewSurface,
 +  withSurfacePlacement,
 +  surfacePlacementOf,
    useRightPanelStore,
@@ -6874,14 +6950,37 @@ index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..d50057ee1a0503c21f85559b30fc0dbe
  import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
  import { readThreadPreviewState, setActivePreviewTab } from "../../previewStateStore";
  import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
-@@ -117,9 +122,13 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+ import { addBrowserSurface } from "../preview/addBrowserSurface";
+ import { focusActivePanelTerminal, focusTerminal } from "../../lib/terminalFocus";
+ import { useOwnerWindow } from "../../lib/ownerWindow";
+-import { subscribePreviewAction } from "../preview/previewActionBus";
++import { getPreviewActionPlacement, subscribePreviewAction } from "../preview/previewActionBus";
+ import { dockFloatingPreviewInPanel, panelBrowserTabId } from "../preview/agentOpenedPreviews";
+ import type { threadPullRequestPanelTarget } from "../pullRequest/pullRequestDetail.logic";
+ import { readLoadedDeviceState } from "../../state/device";
+@@ -62,7 +69,7 @@ interface RightPanelActionsInput {
+   readonly browserAvailable: boolean;
+   readonly canOperatePreview: boolean;
+   readonly diffOpen: boolean;
+-  readonly previewPanelOpen: boolean;
++  readonly rightPanelState: ThreadRightPanelState;
+   readonly rightPanelOpen: boolean;
+   readonly canMaximizeRightPanel: boolean;
+   readonly rightPanelMaximized: boolean;
+@@ -102,7 +109,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+     browserAvailable,
+     canOperatePreview,
+     diffOpen,
+-    previewPanelOpen,
++    rightPanelState,
+     rightPanelOpen,
+     canMaximizeRightPanel,
+     rightPanelMaximized,
+@@ -117,9 +124,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
    // The window that shows this chat, whose panel and focus these actions move.
    const view = useOwnerWindow();
    const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
 +  const panePlacement = usePanePlacement();
-+  const focusedPanePlacement = (): SurfacePlacement =>
-+    focusedSurfacePlacement(view.document.activeElement) ??
-+    (rightPanelMaximized ? "sidebar" : "main");
    const onToggleDiff = () => {
      if (!activeThreadRef) return false;
 -    const { byThreadKey, open, close } = useRightPanelStore.getState();
@@ -6889,7 +6988,7 @@ index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..d50057ee1a0503c21f85559b30fc0dbe
      const { surfaces } = selectThreadRightPanelState(byThreadKey, activeThreadRef);
      // Without a Git diff, only a retained tool-call diff still has something to show.
      const retainsToolCallDiff =
-@@ -127,16 +136,25 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+@@ -127,16 +135,25 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
        useDiffPanelStore.getState().byThreadKey[scopedThreadKey(activeThreadRef)]?.kind ===
          "tool-call";
      if (!diffAvailable && !diffOpen && !retainsToolCallDiff) return false;
@@ -6919,7 +7018,7 @@ index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..d50057ee1a0503c21f85559b30fc0dbe
        ...(profileId === undefined ? {} : { profileId }),
        ...(duplicateFrom === undefined ? {} : { duplicateFrom }),
      }).then((result) => {
-@@ -153,10 +171,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+@@ -153,10 +170,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
        }
      });
    };
@@ -6932,7 +7031,7 @@ index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..d50057ee1a0503c21f85559b30fc0dbe
    };
    const duplicateBrowserSurfaceStable = useStableCallback(duplicateBrowserSurface);
    const createBrowserSurfaceStable = useStableCallback(createBrowserSurface);
-@@ -186,13 +204,15 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+@@ -186,13 +203,15 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
      useRightPanelStore.getState().open(activeThreadRef, "subagents");
    };
    const addSubagentsSurfaceStable = useStableCallback(addSubagentsSurface);
@@ -6951,16 +7050,47 @@ index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..d50057ee1a0503c21f85559b30fc0dbe
    };
    const addDeviceSurfaceStable = useStableCallback(addDeviceSurface);
    const openFileSurface = (relativePath: string, tabMode?: FileTabMode) => {
-@@ -233,11 +253,14 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+@@ -220,8 +239,19 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+   const closePreviewPanelStable = useStableCallback(closePreviewPanel);
+   const togglePreviewPanel = () => {
+     if (!activeThreadRef || !browserAvailable) return;
+-    if (previewPanelOpen) {
+-      closePreviewPanel();
++    const focused = focusedSurfacePlacement(view.document.activeElement);
++    const preview = visiblePreviewSurface(
++      rightPanelState,
++      focused ?? getPreviewActionPlacement(view),
++    );
++    if (preview) {
++      const placement = surfacePlacementOf(rightPanelState, preview.id);
++      if (preview.resourceId) setActivePreviewTab(activeThreadRef, preview.resourceId);
++      if (placement === "sidebar") closePreviewPanel();
++      else {
++        withSurfacePlacement(placement, () => useRightPanelStore.getState().close(activeThreadRef));
++        requestWorkspaceContentFocus(view.document);
++      }
+       return;
+     }
+     if (!canOperatePreview) return;
+@@ -233,11 +263,23 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
        readThreadPreviewState(activeThreadRef),
        panelSurface?.kind === "preview" ? panelSurface.resourceId : null,
      );
-+    const targetPlacement = focusedPanePlacement();
++    const targetPlacement = rightPanelMaximized ? "sidebar" : (focused ?? "main");
      if (tabId) {
 -      useRightPanelStore.getState().openBrowser(activeThreadRef, tabId);
-+      withSurfacePlacement(targetPlacement, () =>
-+        useRightPanelStore.getState().openBrowser(activeThreadRef, tabId),
++      const existing = rightPanelState.surfaces.find(
++        (surface) => surface.kind === "preview" && surface.resourceId === tabId,
 +      );
++      const panels = useRightPanelStore.getState();
++      if (existing) {
++        if (rightPanelMaximized && surfacePlacementOf(rightPanelState, existing.id) !== "sidebar")
++          panels.setMaximized(activeThreadRef, false);
++        panels.activateSurface(activeThreadRef, existing.id);
++      } else {
++        withSurfacePlacement(targetPlacement, () => panels.openBrowser(activeThreadRef, tabId));
++      }
++      setActivePreviewTab(activeThreadRef, tabId);
        dockFloatingPreviewInPanel(activeThreadRef);
      } else {
 -      createBrowserSurface();
@@ -6968,7 +7098,7 @@ index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..d50057ee1a0503c21f85559b30fc0dbe
      }
    };
    const togglePreviewPanelStable = useStableCallback(togglePreviewPanel);
-@@ -255,14 +278,21 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+@@ -255,14 +297,21 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
        const kind = sideThreadKindOf(
          readThreadShell(scopeThreadRef(activeThreadRef.environmentId, surface.threadId)),
        );
@@ -6992,7 +7122,7 @@ index 7f0bce5ab70d5cc002f23e66b3cd55d9a08c24f6..d50057ee1a0503c21f85559b30fc0dbe
        );
      }
      if (surface.kind === "diff" && !diffOpen) {
-@@ -343,7 +373,9 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+@@ -343,7 +392,9 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
    const onOpenToolDiffStable = useStableCallback((target: ToolCallDiffTarget) => {
      if (!isServerThread || !activeThreadRef) return;
      useDiffPanelStore.getState().selectToolCall(activeThreadRef, target);
@@ -7090,6 +7220,76 @@ index d72b0fba427783a9f161cf193229c0f919e0de59..927f8669e8a6bcfc61cf9b774a370de6
      // A cached subscription can answer for the new thread on the switch render itself.
      if (routeChanged || latestSnapshot !== undefined) {
        setHeld((current) =>
+diff --git a/apps/web/src/components/desktop/DesktopWebLinkCoordinator.tsx b/apps/web/src/components/desktop/DesktopWebLinkCoordinator.tsx
+index 88c063b2321aa96d24cab08d4c86f9f04162ef97..a048baa28e6ed54dee5abf45a9e2beb9ab37e47e 100644
+--- a/apps/web/src/components/desktop/DesktopWebLinkCoordinator.tsx
++++ b/apps/web/src/components/desktop/DesktopWebLinkCoordinator.tsx
+@@ -27,7 +27,13 @@ import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+ import { useScratchProject } from "../../hooks/useScratchProject";
+ import { useClientSettings } from "../../hooks/useSettings";
+ import { useOpenChangeRequestLink } from "../../lib/openPullRequestLink";
+-import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
++import {
++  selectThreadRightPanelState,
++  surfacePlacementOf,
++  useRightPanelStore,
++  visiblePreviewSurface,
++} from "../../rightPanelStore";
++import { getPreviewActionPlacement } from "../preview/previewActionBus";
+ import { appAtomRegistry } from "../../rpc/atomRegistry";
+ import { resolveThreadRouteTarget } from "../../threadRoutes";
+ import { assetEnvironment } from "../../state/assets";
+@@ -73,14 +79,12 @@ function routeThreadRef(routeParams: Record<string, string | undefined>): Scoped
+ function threadShowingBrowser(
+   threadRef: ScopedThreadRef | null,
+   fileEnvironmentId: EnvironmentId | null,
+-): ScopedThreadRef | null {
++) {
+   if (threadRef === null || !isPreviewAvailableFor(threadRef.environmentId)) return null;
+   if (fileEnvironmentId !== null && threadRef.environmentId !== fileEnvironmentId) return null;
+-  const surface = selectActiveRightPanelSurface(
+-    useRightPanelStore.getState().byThreadKey,
+-    threadRef,
+-  );
+-  return surface?.kind === "preview" ? threadRef : null;
++  const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
++  const surface = visiblePreviewSurface(panel, getPreviewActionPlacement());
++  return surface ? { threadRef, placement: surfacePlacementOf(panel, surface.id) } : null;
+ }
+ 
+ export function DesktopWebLinkCoordinator() {
+@@ -187,26 +191,29 @@ export function DesktopWebLinkCoordinator() {
+     }
+     const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
+     const activeThreadRef = routeThreadRef(routeParams);
++    const existing = threadShowingBrowser(activeThreadRef, isFile ? primaryEnvironmentId : null);
+     const threadRef =
+-      threadShowingBrowser(activeThreadRef, isFile ? primaryEnvironmentId : null) ??
++      existing?.threadRef ??
+       (await startThread(
+         url,
+         // Files need this machine's environment; a webpage follows the thread on screen.
+         isFile ? primaryEnvironmentId : (activeThreadRef?.environmentId ?? null),
+       ));
+     if (threadRef === null) return;
++    const placement = existing?.placement ?? "sidebar";
+     const result = isFile
+       ? httpBaseUrl === null
+         ? null
+         : await openFileInPreview({
+             threadRef,
++            placement,
+             filePath: decodeURIComponent(new URL(url).pathname),
+             workspaceRoot: undefined,
+             httpBaseUrl,
+             createAssetUrl,
+             openPreview,
+           })
+-      : await openUrlInPreview({ threadRef, url, openPreview });
++      : await openUrlInPreview({ threadRef, url, openPreview, placement });
+     if (result === null) {
+       reportFailure(url);
+       return;
 diff --git a/apps/web/src/components/device/DevicePanel.browser.test.tsx b/apps/web/src/components/device/DevicePanel.browser.test.tsx
 index 17c52c36607e21455236ef313de10adb64f31f99..984c819423470d521cf85a25757d10c97732f0c1 100644
 --- a/apps/web/src/components/device/DevicePanel.browser.test.tsx
@@ -7163,7 +7363,7 @@ index 17c52c36607e21455236ef313de10adb64f31f99..984c819423470d521cf85a25757d10c9
  
  describe("DevicePanel stopping devices", () => {
 diff --git a/apps/web/src/components/device/DevicePanel.tsx b/apps/web/src/components/device/DevicePanel.tsx
-index 7969ecc2eb56d5ab66cbc2d703116216113de228..bc373582cef1964ce73ec241439f394106e0b221 100644
+index eb6f0585a9759032c6270d3611ed290883f4bbf6..1c0e73ec2965287b340178ffbd6e0765c5412ac8 100644
 --- a/apps/web/src/components/device/DevicePanel.tsx
 +++ b/apps/web/src/components/device/DevicePanel.tsx
 @@ -13,6 +13,8 @@ import {
@@ -7277,10 +7477,10 @@ index ac2e6d67a9ed20c7d49bb8c21770947b7ac6530a..cf3492c413a2ed1989395f8cd9ff441f
  ]);
  
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 4324518b482fe5b99b8eac2b9b8ce3163b519dfe..f1af7ea5cabe36032e1a06f79ce7f045db9d22d6 100644
+index 095647c7c28d0101e8c7d100397c738db98b7d8b..c322c8e84cc6a923297feb3b75dfbe597d12c867 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -1868,8 +1868,9 @@ function FilePreviewPanelContent({
+@@ -1873,8 +1873,9 @@ function FilePreviewPanelContent({
        );
      const path = row?.getAttribute("data-item-path");
      if (!path || path.endsWith("/")) return;
@@ -7426,7 +7626,7 @@ index bb8451b6aa3af64c48b0bcb0c1c2106689cb2ef4..7ccae589b4ea45b62fc6b49d9ed4ab8d
 +  });
  });
 diff --git a/apps/web/src/components/preview/PreviewView.tsx b/apps/web/src/components/preview/PreviewView.tsx
-index 6db3e2c9b5d65103af92b7558bed42949e69ed3a..20da3884e6a0b99a9f806d9c22bde224a021c462 100644
+index a92c301d5a21e30ed1397c133ea9fb024e40dc85..a903f36db521f095f6924e8fa036461cd03d57ce 100644
 --- a/apps/web/src/components/preview/PreviewView.tsx
 +++ b/apps/web/src/components/preview/PreviewView.tsx
 @@ -72,14 +72,19 @@ import { usePreviewStreamAccess } from "~/state/previewStream";
@@ -7729,6 +7929,105 @@ index 23a5cca8449bdf2ce812d1acfa874ea3a5874032..713bc1c76163950092168b021e7afb4c
        }
      }
    });
+diff --git a/apps/web/src/components/preview/agentOpenedPreviews.test.ts b/apps/web/src/components/preview/agentOpenedPreviews.test.ts
+index e3d44f33f9c7585067cf210b2355d6219776f222..98f72d3af4bde1898de9aa5ad85b2bbcd06664ac 100644
+--- a/apps/web/src/components/preview/agentOpenedPreviews.test.ts
++++ b/apps/web/src/components/preview/agentOpenedPreviews.test.ts
+@@ -218,6 +218,11 @@ describe("revealServerTabs", () => {
+     useRightPanelStore.getState().close(ref);
+     revealServerTabs(ref, [tab("tab_a", false)], { autoShowFloatingPreview: true });
+     expect(floatingTabId()).toBe("tab_a");
++    useRightPanelStore.getState().moveSurfaceToPane(ref, "browser:tab_a", "bottom");
++    dockFloatingPreviewInPanel(ref);
++    expect(floatingTabId()).toBeNull();
++    revealServerTabs(ref, [tab("tab_a", false)], { autoShowFloatingPreview: true });
++    expect(floatingTabId()).toBeNull();
+   });
+ 
+   it("ends the float of a tab a forced reveal docks in the panel", () => {
+diff --git a/apps/web/src/components/preview/agentOpenedPreviews.ts b/apps/web/src/components/preview/agentOpenedPreviews.ts
+index a8ab0c6d851de5c16543994e375c8e90c098d3ec..a5e19998b3a001c4cb0a88e40cfc5cd6f10bd868 100644
+--- a/apps/web/src/components/preview/agentOpenedPreviews.ts
++++ b/apps/web/src/components/preview/agentOpenedPreviews.ts
+@@ -28,9 +28,12 @@ import {
+   type ThreadPreviewState,
+ } from "../../previewStateStore";
+ import {
++  activeSurfaceIdInPlacement,
++  isSurfaceVisible,
+   rightPanelHostRef,
+   type RightPanelSurface,
+-  selectActiveRightPanelSurface,
++  selectThreadRightPanelState,
++  surfacePlacementOf,
+   useRightPanelStore,
+ } from "../../rightPanelStore";
+ import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
+@@ -70,7 +73,7 @@ export function revealServerTabs(
+       useRightPanelStore.getState().revealSurface(threadRef, surface.id);
+       setActivePreviewTab(threadRef, session.tabId);
+       dockFloatingPreviewInPanel(threadRef);
+-    } else if (!surface || !panel?.isOpen) {
++    } else if (!surface || !panel || (!panel.isOpen && !isSurfaceVisible(panel, surface.id))) {
+       usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(session.tabId));
+     }
+   }
+@@ -114,11 +117,14 @@ export function followPreviewSessions(
+     if (closed.openerTabId && !state.sessions[closed.tabId] && state.sessions[closed.openerTabId])
+       openerTabIds.set(closed.tabId, closed.openerTabId);
+   }
+-  const panelSurface = selectActiveRightPanelSurface(
+-    useRightPanelStore.getState().byThreadKey,
+-    threadRef,
++  const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
++  const closed = panel.surfaces.find(
++    (surface) =>
++      surface.kind === "preview" &&
++      surface.resourceId &&
++      !state.sessions[surface.resourceId] &&
++      isSurfaceVisible(panel, surface.id),
+   );
+-  const panelTabId = panelSurface?.kind === "preview" ? panelSurface.resourceId : null;
+   useRightPanelStore.getState().reconcileBrowserSurfaces(
+     threadRef,
+     sessions.map((session) => session.tabId),
+@@ -129,12 +135,14 @@ export function followPreviewSessions(
+     ),
+     openerTabIds,
+   );
+-  if (panelTabId && !state.sessions[panelTabId]) {
++  if (closed) {
+     // The preview store picks its own fallback tab, which can differ from the panel's.
+-    const next = selectActiveRightPanelSurface(
++    const updated = selectThreadRightPanelState(
+       useRightPanelStore.getState().byThreadKey,
+       threadRef,
+     );
++    const nextId = activeSurfaceIdInPlacement(updated, surfacePlacementOf(panel, closed.id));
++    const next = updated.surfaces.find((surface) => surface.id === nextId);
+     if (next?.kind === "preview" && next.resourceId)
+       setActivePreviewTab(threadRef, next.resourceId);
+   }
+@@ -350,12 +358,13 @@ export function dockFloatingPreviewInPanel(threadRef: ScopedThreadRef): void {
+   const miniPlayer = usePreviewMiniPlayerStore.getState();
+   const floating = miniPlayer.byThreadKey[scopedThreadKey(threadRef)]?.source;
+   if (!floating) return;
+-  const docked = panelSurfaceMiniPlayerSource(
+-    selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef),
+-  );
+-  if (docked && previewMiniPlayerSourceKey(docked) === previewMiniPlayerSourceKey(floating)) {
+-    miniPlayer.close(threadRef);
+-  }
++  const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
++  const docked = panel.surfaces.some((surface) => {
++    if (!isSurfaceVisible(panel, surface.id)) return false;
++    const source = panelSurfaceMiniPlayerSource(surface);
++    return source && previewMiniPlayerSourceKey(source) === previewMiniPlayerSourceKey(floating);
++  });
++  if (docked) miniPlayer.close(threadRef);
+ }
+ 
+ /** Floats a panel's browser or device as the panel closes, when Auto-show floating preview is on. */
 diff --git a/apps/web/src/components/preview/closePreviewSession.ts b/apps/web/src/components/preview/closePreviewSession.ts
 index 371e1eecfd1621e387da6d5b1974ab9ed5e73d14..954b9f2f6e174b39f86c4deaab31e71ce147b1d0 100644
 --- a/apps/web/src/components/preview/closePreviewSession.ts
@@ -7758,10 +8057,10 @@ index 371e1eecfd1621e387da6d5b1974ab9ed5e73d14..954b9f2f6e174b39f86c4deaab31e71c
    }
    return result;
 diff --git a/apps/web/src/components/preview/openPreviewSession.test.ts b/apps/web/src/components/preview/openPreviewSession.test.ts
-index cc892705ea8c68dae5775babb2105aa703fc7f6b..38956852e857143c1f61d54cf87b525ebe4dfbd3 100644
+index 5423acf82eb6baee1de0f4a474969e896898f88b..953d5e74707123761e5004ea8fbc619ec3c9ad8c 100644
 --- a/apps/web/src/components/preview/openPreviewSession.test.ts
 +++ b/apps/web/src/components/preview/openPreviewSession.test.ts
-@@ -16,6 +16,8 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
+@@ -12,6 +12,8 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
  import {
    hostRightPanel,
    selectActiveRightPanelSurface,
@@ -7770,7 +8069,7 @@ index cc892705ea8c68dae5775babb2105aa703fc7f6b..38956852e857143c1f61d54cf87b525e
    useRightPanelStore,
  } from "~/rightPanelStore";
  import {
-@@ -153,6 +155,24 @@ describe("openPreviewSession", () => {
+@@ -149,6 +151,24 @@ describe("openPreviewSession", () => {
  });
  
  describe("openUrlInPreview from a link", () => {
@@ -7792,12 +8091,12 @@ index cc892705ea8c68dae5775babb2105aa703fc7f6b..38956852e857143c1f61d54cf87b525e
 +    },
 +  );
 +
-   it.each(["link"] as const)(
-     "opens a side chat's %s in the parent's browser panel after the pane unmounts",
-     async (entryPoint) => {
-@@ -194,6 +214,25 @@ describe("openUrlInPreview from a link", () => {
-     },
-   );
+   it("opens a side chat's link in the parent's browser panel after the pane unmounts", async () => {
+     const sideChatRef = { ...threadRef, threadId: "side-chat" as ScopedThreadRef["threadId"] };
+     const unhost = hostRightPanel(sideChatRef, threadRef);
+@@ -173,6 +193,25 @@ describe("openUrlInPreview from a link", () => {
+     ).toBe("preview");
+   });
  
 +  it("opens a foreground browser link in its source pane without changing the sidebar", async () => {
 +    useRightPanelStore.getState().open(threadRef, "diff");
@@ -8080,7 +8379,7 @@ index 0dc8e7200108e12cee67ecef367a06f5fbfe6eaf..32ff0114f6a2885eee8fd2ec5914725f
      }
  
 diff --git a/apps/web/src/components/search/ProjectContentSearchDialog.tsx b/apps/web/src/components/search/ProjectContentSearchDialog.tsx
-index 4ae75c17ee367d6aaecf641ac3e81d22218060e2..947337a55714b7503b0511b7a9416273e8e7e283 100644
+index 9e9a850804d99a1a51980f732acac85d0b2a6a80..91fc2a4ff0ea654fb91e0753250c96d60781d11f 100644
 --- a/apps/web/src/components/search/ProjectContentSearchDialog.tsx
 +++ b/apps/web/src/components/search/ProjectContentSearchDialog.tsx
 @@ -10,7 +10,9 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -8094,7 +8393,7 @@ index 4ae75c17ee367d6aaecf641ac3e81d22218060e2..947337a55714b7503b0511b7a9416273
  import { useProjectContentSearch } from "~/state/queries";
  import {
    contentSearchFileCount,
-@@ -194,9 +196,12 @@ function OpenContentSearchDialog(props: {
+@@ -226,9 +228,12 @@ function OpenContentSearchDialog(props: {
        return;
      }
      props.onOpenChange(false);
@@ -8433,10 +8732,10 @@ index df2201751430a30485a5c4b938ed1a56004aad59..5adb314933a5c6c0b7b6777ae8d13c1f
  
    return {
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index e0652126443800e851a5388e83e112ada052ff4a..aaabf8687a42e9fd9c6fd6bf2dd9b66bb96fd8e0 100644
+index 7b8c9dd1ecc85d973924ab5f1786ae56db79dc54..6d8722ebc838086093d333174a45d545e05a36f2 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -13337,7 +13337,6 @@
+@@ -13364,7 +13364,6 @@
    "4c252d6b04604ac1": ["G Code auf ", ["environment"], " aktualisieren"],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code konnte diesen Arbeitsbereich nicht bestätigen.",
@@ -8444,7 +8743,7 @@ index e0652126443800e851a5388e83e112ada052ff4a..aaabf8687a42e9fd9c6fd6bf2dd9b66b
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Datenschutzerklärung von T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Datenschutzerklärung von T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13430,5 +13429,21 @@
+@@ -13457,5 +13456,21 @@
    "aba29e77e52bca46": "Löschen",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8468,10 +8767,10 @@ index e0652126443800e851a5388e83e112ada052ff4a..aaabf8687a42e9fd9c6fd6bf2dd9b66b
 +  "59bfd3ac51b46785": "In Seitenbereich verschieben"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 0272f55a925b10d4aa5d61483e747e1684f5d693..43bbb55a624627201c5e645ec487e2427ebac2db 100644
+index 1f8e4161f444366cca1589e44a22333420c48bf4..d60ba63f150013fa70a9179ab4cdd9f7c60ba797 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -12554,7 +12554,6 @@
+@@ -12581,7 +12581,6 @@
    "4c252d6b04604ac1": ["Update G Code on ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code could not confirm this workspace.",
@@ -8479,7 +8778,7 @@ index 0272f55a925b10d4aa5d61483e747e1684f5d693..43bbb55a624627201c5e645ec487e242
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code Privacy Policy" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code Privacy Policy" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12647,5 +12646,21 @@
+@@ -12674,5 +12673,21 @@
    "aba29e77e52bca46": "Delete",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8503,10 +8802,10 @@ index 0272f55a925b10d4aa5d61483e747e1684f5d693..43bbb55a624627201c5e645ec487e242
 +  "59bfd3ac51b46785": "Move to side panel"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index bb1db0aeaeec2491563d5e34d8823f7aaef10c93..44c6e6c848fb279773f509babdaa685e3f4543be 100644
+index e275394f80b3b4e9fb8c5abad9ff3433bbb3e11e..c23df07a60678ec2d24833b95f17ae31305159bf 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -13088,7 +13088,6 @@
+@@ -13121,7 +13121,6 @@
    "4c252d6b04604ac1": ["Actualiza G Code en ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code no pudo confirmar este espacio de trabajo.",
@@ -8514,7 +8813,7 @@ index bb1db0aeaeec2491563d5e34d8823f7aaef10c93..44c6e6c848fb279773f509babdaa685e
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Política de privacidad de T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Política de privacidad de T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13181,5 +13180,21 @@
+@@ -13214,5 +13213,21 @@
    "aba29e77e52bca46": "Eliminar",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8538,10 +8837,10 @@ index bb1db0aeaeec2491563d5e34d8823f7aaef10c93..44c6e6c848fb279773f509babdaa685e
 +  "59bfd3ac51b46785": "Mover al panel lateral"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 14d6b684d1d7cd9c4573b5776b76195205210d29..fc1b675861f7bb480a3b5052bfbfc88d4dde5e19 100644
+index 6d14c6caccfd12d6a2f8733d942fa1f6eb554f81..8655bd7abff05026f85fcf4eb1c375555404bb7a 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -13147,7 +13147,6 @@
+@@ -13174,7 +13174,6 @@
    "4c252d6b04604ac1": ["Mettez à jour G Code sur ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code n’a pas pu confirmer cet espace de travail.",
@@ -8549,7 +8848,7 @@ index 14d6b684d1d7cd9c4573b5776b76195205210d29..fc1b675861f7bb480a3b5052bfbfc88d
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Politique de confidentialité de T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Politique de confidentialité de T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13240,5 +13239,21 @@
+@@ -13267,5 +13266,21 @@
    "aba29e77e52bca46": "Supprimer",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8573,10 +8872,10 @@ index 14d6b684d1d7cd9c4573b5776b76195205210d29..fc1b675861f7bb480a3b5052bfbfc88d
 +  "59bfd3ac51b46785": "Déplacer vers le panneau latéral"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 0643a852add36efdcfcc4a4f800c50a5edaad42f..953626a601c547c6a72edafaec9cd552dfcaec0f 100644
+index 5eba630351e1d5eebc1fc36586a1214db7674ebd..7199019938752574f1e26a614d92b196ef699349 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -13170,7 +13170,6 @@
+@@ -13197,7 +13197,6 @@
    "4c252d6b04604ac1": [["environment"], " の G Code を更新"],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code はこのワークスペースを確認できませんでした。",
@@ -8584,7 +8883,7 @@ index 0643a852add36efdcfcc4a4f800c50a5edaad42f..953626a601c547c6a72edafaec9cd552
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code プライバシーポリシー" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code プライバシーポリシー" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13263,5 +13262,21 @@
+@@ -13290,5 +13289,21 @@
    "aba29e77e52bca46": "削除",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8608,10 +8907,10 @@ index 0643a852add36efdcfcc4a4f800c50a5edaad42f..953626a601c547c6a72edafaec9cd552
 +  "59bfd3ac51b46785": "サイドパネルに移動"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index a2aee4b243524affe79783a541498a6854666e63..4f582e01c78ed3d5d4455c23bcda89896a8fff3c 100644
+index 4e418ec7751d28c0bc8b77876c7bbe69fea37c3c..7067efa0780413f12c06604be738abedd3d07200 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -12328,7 +12328,6 @@
+@@ -12355,7 +12355,6 @@
    "4c252d6b04604ac1": [["environment"], "의 G Code를 업데이트하세요"],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code에서 이 작업 영역을 확인할 수 없습니다.",
@@ -8619,7 +8918,7 @@ index a2aee4b243524affe79783a541498a6854666e63..4f582e01c78ed3d5d4455c23bcda8989
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code 개인정보 처리방침" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code 개인정보 처리방침" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12421,5 +12420,21 @@
+@@ -12448,5 +12447,21 @@
    "aba29e77e52bca46": "삭제",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8643,10 +8942,10 @@ index a2aee4b243524affe79783a541498a6854666e63..4f582e01c78ed3d5d4455c23bcda8989
 +  "59bfd3ac51b46785": "사이드 패널로 이동"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 774c8a86bfcc161ccbd662d8e1b6802751869a0c..d9713ed1f65f323eda12322e74b7952e73d21e05 100644
+index 995ef2fffb7f8f192a570e407bae469262d026af..d238055191f14d6bda35a002c0c950a5a946b997 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -13913,7 +13913,6 @@
+@@ -13988,7 +13988,6 @@
    "4c252d6b04604ac1": ["Zaktualizuj G Code w ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code nie mógł potwierdzić tego obszaru roboczego.",
@@ -8654,7 +8953,7 @@ index 774c8a86bfcc161ccbd662d8e1b6802751869a0c..d9713ed1f65f323eda12322e74b7952e
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Polityka prywatności T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Polityka prywatności T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -14006,5 +14005,21 @@
+@@ -14081,5 +14080,21 @@
    "aba29e77e52bca46": "Usuń",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8678,10 +8977,10 @@ index 774c8a86bfcc161ccbd662d8e1b6802751869a0c..d9713ed1f65f323eda12322e74b7952e
 +  "59bfd3ac51b46785": "Przenieś do panelu bocznego"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 65376bc66e0f2115d1f35d11c3f11da881d7e903..4810340fabc3845ffd5bd35b9acacc5e98bd0878 100644
+index f6c92d4b0814480992600075015033d6e077afb5..3126ecdbe93f4e86186ae9beada630491bb2c91a 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -13048,7 +13048,6 @@
+@@ -13075,7 +13075,6 @@
    "4c252d6b04604ac1": ["Atualize o G Code em ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "O G Code não conseguiu confirmar este workspace.",
@@ -8689,7 +8988,7 @@ index 65376bc66e0f2115d1f35d11c3f11da881d7e903..4810340fabc3845ffd5bd35b9acacc5e
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Política de privacidade do T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Política de privacidade do T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13141,5 +13140,21 @@
+@@ -13168,5 +13167,21 @@
    "aba29e77e52bca46": "Excluir",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8713,10 +9012,10 @@ index 65376bc66e0f2115d1f35d11c3f11da881d7e903..4810340fabc3845ffd5bd35b9acacc5e
 +  "59bfd3ac51b46785": "Mover para o painel lateral"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index c4aa4d6229b0e22d207d1b80015d1a94e9e4a1d7..7cd20c5b36984c28c58f1ea62c9a152615cfe91a 100644
+index b7286541f4f96c399cb5178333e5bed76f1f123b..0ec98e2dcdb5fb5c5fea6b6e53fbf230746eefa4 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -13843,7 +13843,6 @@
+@@ -13870,7 +13870,6 @@
    "4c252d6b04604ac1": ["Обновите G Code на ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code не удалось подтвердить эту рабочую область.",
@@ -8724,7 +9023,7 @@ index c4aa4d6229b0e22d207d1b80015d1a94e9e4a1d7..7cd20c5b36984c28c58f1ea62c9a1526
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Политика конфиденциальности T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Политика конфиденциальности T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13936,5 +13935,21 @@
+@@ -13963,5 +13962,21 @@
    "aba29e77e52bca46": "Удалить",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8748,10 +9047,10 @@ index c4aa4d6229b0e22d207d1b80015d1a94e9e4a1d7..7cd20c5b36984c28c58f1ea62c9a1526
 +  "59bfd3ac51b46785": "Переместить на боковую панель"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index e9df1e90f3055e1b228e7e410b6517f202420442..bf54125643aacf03f6d414faff4da2179dd60a1b 100644
+index ba339574a0193fad971e0f60cfd36a72e57783e5..cd0ddc502b29e13705d78e06b759d2e89a2c5ea4 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -12828,7 +12828,6 @@
+@@ -12855,7 +12855,6 @@
    "4c252d6b04604ac1": ["Uppdatera G Code på ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code kunde inte bekräfta den här arbetsytan.",
@@ -8759,7 +9058,7 @@ index e9df1e90f3055e1b228e7e410b6517f202420442..bf54125643aacf03f6d414faff4da217
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Integritetspolicy för T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Integritetspolicy för T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12921,5 +12920,21 @@
+@@ -12948,5 +12947,21 @@
    "aba29e77e52bca46": "Ta bort",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8783,10 +9082,10 @@ index e9df1e90f3055e1b228e7e410b6517f202420442..bf54125643aacf03f6d414faff4da217
 +  "59bfd3ac51b46785": "Flytta till sidopanelen"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index fcff029b662ca92c573689ed7a5ac3cad482a88c..9d1c992d6287bbb52637bde276056ae31ef99e12 100644
+index bacd0c8787b7a1661d1b58a65e4f7f3d31e032d5..c59fb0a840d47a9ea8cc1fe3c43ad2662507816e 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -12115,7 +12115,6 @@
+@@ -12142,7 +12142,6 @@
    "4c252d6b04604ac1": ["更新 ", ["environment"], " 上的 G Code"],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code 无法确认此工作区。",
@@ -8794,7 +9093,7 @@ index fcff029b662ca92c573689ed7a5ac3cad482a88c..9d1c992d6287bbb52637bde276056ae3
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code 隐私政策" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code 隐私政策" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12208,5 +12207,21 @@
+@@ -12235,5 +12234,21 @@
    "aba29e77e52bca46": "删除",
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -8818,18 +9117,9 @@ index fcff029b662ca92c573689ed7a5ac3cad482a88c..9d1c992d6287bbb52637bde276056ae3
 +  "59bfd3ac51b46785": "移至侧边面板"
  }
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
-index 799ca5857461d2e16b3a788ba24d2bec31e8bd7f..74fcf643e783a473a631b037916154205268a1c6 100644
+index 799ca5857461d2e16b3a788ba24d2bec31e8bd7f..578cb6823dd01c4f4944e314f9749f201652f094 100644
 --- a/apps/web/src/index.css
 +++ b/apps/web/src/index.css
-@@ -212,7 +212,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
-    default stacks are mirrored in `appearanceFonts.ts`. */
- @theme {
-   --font-sans:
--    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
-+    "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-   --font-mono:
-     ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
- }
 @@ -656,6 +656,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    }
  }
@@ -9146,10 +9436,10 @@ index 43cda55ad75cf1823c01934b211c0798bfa6d9df..5038ccc025d0e6eb736d9532307ad81e
      );
      if (!surface) return false;
 diff --git a/apps/web/src/lib/openIssueLink.test.ts b/apps/web/src/lib/openIssueLink.test.ts
-index 5e876b43614d01340bde02c495f34269d25f3717..6ec5f75cd567d9f7dc10be86d7675e9e99034287 100644
+index 5db037667ed4d5cf2193f6c93eada152b80738a7..3aec3f09e96b13c50f750b2fcdb74a9361e9b859 100644
 --- a/apps/web/src/lib/openIssueLink.test.ts
 +++ b/apps/web/src/lib/openIssueLink.test.ts
-@@ -13,6 +13,7 @@ vi.mock("../rightPanelStore", () => ({
+@@ -16,6 +16,7 @@ vi.mock("../rightPanelStore", () => ({
    ISSUES_PANEL_REF: { environmentId: "issues", threadId: "issues" },
    PULL_REQUESTS_PANEL_REF: { environmentId: "pulls", threadId: "pulls" },
    useRightPanelStore: { getState: () => ({ openIssue: state.openIssue }) },
@@ -9157,7 +9447,7 @@ index 5e876b43614d01340bde02c495f34269d25f3717..6ec5f75cd567d9f7dc10be86d7675e9e
  }));
  vi.mock("../rpc/atomRegistry", () => ({
    appAtomRegistry: {
-@@ -22,6 +23,7 @@ vi.mock("../rpc/atomRegistry", () => ({
+@@ -25,6 +26,7 @@ vi.mock("../rpc/atomRegistry", () => ({
  vi.mock("../state/server", () => ({
    environmentServerConfigsAtom: {},
  }));
@@ -9166,10 +9456,10 @@ index 5e876b43614d01340bde02c495f34269d25f3717..6ec5f75cd567d9f7dc10be86d7675e9e
    readProjects: () => [
      {
 diff --git a/apps/web/src/lib/openIssueLink.ts b/apps/web/src/lib/openIssueLink.ts
-index 38e8e8f583140aeff4fb6f3dcfc3c15fe9ded022..f049f75b554482b8a136970ff7d1f1e7a3cf8d93 100644
+index 88ee6fa55326f0671d0bfacbf239c0e305774291..7b588561d1fa5456b273e06741ba1f31281b6a9d 100644
 --- a/apps/web/src/lib/openIssueLink.ts
 +++ b/apps/web/src/lib/openIssueLink.ts
-@@ -6,7 +6,13 @@ import { useNavigate } from "@tanstack/react-router";
+@@ -6,7 +6,13 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
  import type { MouseEvent } from "react";
  
  import { readIssueListPreferences } from "../components/issue/issueListPreferences";
@@ -9184,15 +9474,15 @@ index 38e8e8f583140aeff4fb6f3dcfc3c15fe9ded022..f049f75b554482b8a136970ff7d1f1e7
  import { appAtomRegistry } from "../rpc/atomRegistry";
  import { readProjects } from "../state/entities";
  import { environmentServerConfigsAtom } from "../state/server";
-@@ -31,6 +37,7 @@ export function useOpenIssueLink(
-   trackers?: IssueTrackerConnectionList,
+@@ -32,6 +38,7 @@ export function useOpenIssueLink(
  ) => boolean {
    const navigate = useNavigate();
+   const router = useRouter();
 +  const panePlacement = usePanePlacement();
    return (event, targetUrl, targetEnvironmentId, trackers) => {
      // Shift and Alt keep their browser meaning (new window, download), as on commit links.
      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
-@@ -82,10 +89,12 @@ export function useOpenIssueLink(
+@@ -83,10 +90,12 @@ export function useOpenIssueLink(
        }
        return true;
      }
@@ -9557,10 +9847,28 @@ index 2960938c4d2a0954f0891c2228d6f3c758aefd91..fec2d2bb0c0ec1925c7b113fbde210ff
    });
    const stopRoute = router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
 diff --git a/apps/web/src/reopenClosedView.test.ts b/apps/web/src/reopenClosedView.test.ts
-index 7e6ef753c3462b9b5344bcfb30547da13c7705c5..b798f8fe8aded28660964d9bcf026c84bf226910 100644
+index 7e6ef753c3462b9b5344bcfb30547da13c7705c5..598645c621f18f49fcc7ecf64ecc10d7a9681b6a 100644
 --- a/apps/web/src/reopenClosedView.test.ts
 +++ b/apps/web/src/reopenClosedView.test.ts
-@@ -155,10 +155,23 @@ describe("planNextReopen", () => {
+@@ -102,10 +102,13 @@ describe("reopenClosedView", () => {
+         workspaceAvailable: true,
+       });
+     await reopen({ kind: "panel-tab", threadRef, surface: { id: "diff", kind: "diff" } });
+-    await reopen({ kind: "browser", threadRef, snapshot });
+-    expect(
+-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef).surfaces,
+-    ).toHaveLength(2);
++    useRightPanelStore.getState().setMaximized(threadRef, true);
++    await reopen({ kind: "browser", threadRef, snapshot, placement: "bottom" });
++    const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
++    expect(panel.surfaces).toHaveLength(2);
++    expect(panel.activeSurfaceId).toBe("diff");
++    expect(panel.bottomActiveSurfaceId).toBe("browser:new-tab");
++    expect(panel.maximized).toBeUndefined();
+     expect(shown).toBe(0);
+   });
+ 
+@@ -155,10 +158,23 @@ describe("planNextReopen", () => {
      activeSurfaceId: "diff",
      surfaces: [{ kind: "diff", id: "diff" }],
    };
@@ -9585,7 +9893,7 @@ index 7e6ef753c3462b9b5344bcfb30547da13c7705c5..b798f8fe8aded28660964d9bcf026c84
      const plan = planNextReopen(
        entries.slice(0, owners.length),
 diff --git a/apps/web/src/reopenClosedView.ts b/apps/web/src/reopenClosedView.ts
-index 4be25c745873df55cfdc05996791dcce5351933a..0b28dcbb9dc7e0e1a87637c29ddcc1f61c192189 100644
+index 4be25c745873df55cfdc05996791dcce5351933a..4508ed4f7010025026da90fc6c7d16e8bf34ec72 100644
 --- a/apps/web/src/reopenClosedView.ts
 +++ b/apps/web/src/reopenClosedView.ts
 @@ -8,8 +8,10 @@ import {
@@ -9609,20 +9917,29 @@ index 4be25c745873df55cfdc05996791dcce5351933a..0b28dcbb9dc7e0e1a87637c29ddcc1f6
          : owner.panel.surfaces.some(
              (s) => s.kind === "preview" && s.resourceId === entry.snapshot.tabId,
            );
-@@ -113,7 +116,11 @@ export async function reopenClosedView(
+@@ -113,10 +116,18 @@ export async function reopenClosedView(
          : { colorScheme: view.snapshot.colorScheme }),
      });
      if (result._tag === "Failure") return false;
 -    openPanelInPlace(() => panels.openBrowser(ref, result.value.tabId));
+-    return true;
 +    openPanelInPlace(() =>
 +      withSurfacePlacement(view.placement ?? "sidebar", () =>
 +        panels.openBrowser(ref, result.value.tabId),
 +      ),
 +    );
-     return true;
++  } else if (!openPanelInPlace(() => reopenPanelTab(view, options.workspaceAvailable))) {
++    return false;
++  }
++  if (view.placement && view.placement !== "sidebar") {
++    panels.setMaximized(rightPanelHostRef(ref), false);
    }
-   return openPanelInPlace(() => reopenPanelTab(view, options.workspaceAvailable));
-@@ -131,53 +138,55 @@ function reopenPanelTab(
+-  return openPanelInPlace(() => reopenPanelTab(view, options.workspaceAvailable));
++  return true;
+ }
+ 
+ function reopenPanelTab(
+@@ -131,53 +142,55 @@ function reopenPanelTab(
      (surface.kind === "files" || (surface.kind === "file" && !surface.attachment))
    )
      return false;
@@ -9725,10 +10042,10 @@ index 4be25c745873df55cfdc05996791dcce5351933a..0b28dcbb9dc7e0e1a87637c29ddcc1f6
 +  });
  }
 diff --git a/apps/web/src/rightPanelStore.test.ts b/apps/web/src/rightPanelStore.test.ts
-index 2ce1f4f77545027241322b941c7a0c5c64908bbd..cd0b10db5abe3194fa38f2196170ce4505d7131e 100644
+index fd18552c1befceaed727c3bd7ad5c26f6b5ac884..f8364d98b490cf4fee0b3e46d7c44cfa51cd9c4d 100644
 --- a/apps/web/src/rightPanelStore.test.ts
 +++ b/apps/web/src/rightPanelStore.test.ts
-@@ -1,12 +1,17 @@
+@@ -1,12 +1,18 @@
  import { scopeThreadRef } from "@t3tools/client-runtime/environment";
  import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 +import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
@@ -9741,17 +10058,19 @@ index 2ce1f4f77545027241322b941c7a0c5c64908bbd..cd0b10db5abe3194fa38f2196170ce45
  import {
    hostRightPanel,
 +  ISSUES_PANEL_REF,
++  isPreviewOpen,
    isPreviewFileSurface,
 +  PULL_REQUESTS_PANEL_REF,
    migratePersistedRightPanelState,
    openPanelInPlace,
    pullRequestSurface,
-@@ -18,13 +23,16 @@ import {
+@@ -18,13 +24,17 @@ import {
    selectThreadRightPanelState,
    showPanelOnPage,
    startPanelOpen,
 +  surfacesInPlacement,
    useRightPanelStore,
++  visiblePreviewSurface,
 +  withSurfacePlacement,
  } from "./rightPanelStore";
  
@@ -9763,7 +10082,7 @@ index 2ce1f4f77545027241322b941c7a0c5c64908bbd..cd0b10db5abe3194fa38f2196170ce45
    useClosedViewStore.setState({ entries: [] });
    useRightPanelStore.setState({
      byThreadKey: {},
-@@ -46,6 +54,299 @@ async function reloadRightPanelStore() {
+@@ -46,6 +56,325 @@ async function reloadRightPanelStore() {
  }
  
  describe("rightPanelStore", () => {
@@ -9903,6 +10222,32 @@ index 2ce1f4f77545027241322b941c7a0c5c64908bbd..cd0b10db5abe3194fa38f2196170ce45
 +    expect(surfacesInPlacement(current(), "bottom")).toHaveLength(1);
 +    expect(current().activeSurfaceId).toBe("files");
 +    expect(useClosedViewStore.getState().entries[0]).toMatchObject({ placement: "bottom" });
++  });
++
++  it("hides and restores a browser in its own pane without disturbing other panes", async () => {
++    const store = useRightPanelStore.getState();
++    const current = () =>
++      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
++    store.open(refA, "files");
++    withSurfacePlacement("main", () => store.openBrowser(refA, "main"));
++    withSurfacePlacement("bottom", () => store.openBrowser(refA, "bottom"));
++    expect(visiblePreviewSurface(current(), "bottom")?.resourceId).toBe("bottom");
++    store.setMaximized(refA, true);
++    expect(isPreviewOpen(refA)).toBe(false);
++    store.setMaximized(refA, false);
++    withSurfacePlacement("main", () => store.close(refA));
++    expect(visiblePreviewSurface(current())?.resourceId).toBe("bottom");
++    withSurfacePlacement("bottom", () => store.close(refA));
++    store.open(refA, "diff");
++    await reloadRightPanelStore();
++    expect(isPreviewOpen(refA)).toBe(false);
++    store.activateSurface(refA, "browser:bottom");
++    expect(current()).toMatchObject({
++      isOpen: true,
++      activeSurfaceId: "diff",
++      bottomActiveSurfaceId: "browser:bottom",
++      mainActiveSurfaceId: null,
++    });
 +  });
 +
 +  it("keeps the full-width selection independent from sidebar visibility and closes", async () => {
@@ -10063,7 +10408,7 @@ index 2ce1f4f77545027241322b941c7a0c5c64908bbd..cd0b10db5abe3194fa38f2196170ce45
    it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
      const store = useRightPanelStore.getState();
      const unhost = hostRightPanel(refB, refA);
-@@ -728,6 +1029,27 @@ describe("rightPanelStore", () => {
+@@ -726,6 +1055,27 @@ describe("rightPanelStore", () => {
      expect(useClosedViewStore.getState().entries).toEqual([]);
    });
  
@@ -10092,7 +10437,7 @@ index 2ce1f4f77545027241322b941c7a0c5c64908bbd..cd0b10db5abe3194fa38f2196170ce45
      const store = useRightPanelStore.getState();
      const unhost = hostRightPanel(refB, refA);
 diff --git a/apps/web/src/rightPanelStore.ts b/apps/web/src/rightPanelStore.ts
-index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257e82b3370 100644
+index 3f112f529f2c466df54ae9c6ba5f657764618906..9e85c92018de648a80a3d506a552263c74ab7835 100644
 --- a/apps/web/src/rightPanelStore.ts
 +++ b/apps/web/src/rightPanelStore.ts
 @@ -166,7 +166,14 @@ const isPullRequestsPanelKey = (threadKey: string) =>
@@ -10151,7 +10496,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
    setThreadPanelOpen: (
      ref: ScopedThreadRef,
      presentation: ThreadPanelPresentation,
-@@ -670,36 +695,176 @@ export function startPanelOpen(): (open: () => void) => void {
+@@ -670,36 +695,193 @@ export function startPanelOpen(): (open: () => void) => void {
    };
  }
  
@@ -10204,6 +10549,23 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
 +  return state.activeSurfaceId;
 +}
 +
++export function isSurfaceVisible(state: ThreadRightPanelState, id: string) {
++  if (state.isOpen && state.activeSurfaceId === id) return true;
++  if (state.isOpen && state.maximized) return false;
++  return state.mainActiveSurfaceId === id || state.bottomActiveSurfaceId === id;
++}
++
++export function visiblePreviewSurface(state: ThreadRightPanelState, preferred?: SurfacePlacement) {
++  const preferredId = preferred && activeSurfaceIdInPlacement(state, preferred);
++  let fallback: Extract<RightPanelSurface, { kind: "preview" }> | undefined;
++  for (const surface of state.surfaces) {
++    if (surface.kind !== "preview" || !isSurfaceVisible(state, surface.id)) continue;
++    if (!preferredId || surface.id === preferredId) return surface;
++    fallback ??= surface;
++  }
++  return fallback;
++}
++
 +function updatePlacedSurfaces(
 +  current: ThreadRightPanelState,
 +  placement: SurfacePlacement,
@@ -10238,7 +10600,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
 +    const id =
 +      pane === placement ? next.activeSurfaceId : activeSurfaceIdInPlacement(current, pane);
 +    if (pane === placement && !next.isOpen && pane !== "sidebar") return null;
-+    if (id === null && pane === "main") return null;
++    if (id === null && pane !== "sidebar") return null;
 +    return surfaces.some((surface) => surface.id === id) ? id : (surfaces[0]?.id ?? null);
 +  };
 +  return {
@@ -10335,7 +10697,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
            ...removedDevices.map((surface) => surface.id),
          ]),
        ],
-@@ -709,7 +874,7 @@ const userActionOnThread = (
+@@ -709,7 +891,7 @@ const userActionOnThread = (
    if (
      !openingInPlace &&
      !closesView &&
@@ -10344,7 +10706,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
      updated.byThreadKey[threadKey] !== state.byThreadKey[threadKey]
    ) {
      openedPanelPage = panelPages.get(threadKey);
-@@ -813,7 +978,8 @@ const closeAction = (
+@@ -813,7 +995,8 @@ const closeAction = (
    state: RightPanelStoreState,
    threadKey: string,
    updater: (current: ThreadRightPanelState) => ThreadRightPanelState,
@@ -10354,7 +10716,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
  
  function normalizeRevealLine(line: number | undefined): number | null {
    if (line === undefined || !Number.isFinite(line)) return null;
-@@ -989,27 +1155,91 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
+@@ -989,27 +1172,93 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                  savedActiveSurfaceId.startsWith("side-chat:")
                    ? `thread:${savedActiveSurfaceId.slice("side-chat:".length)}`
                    : (renamedSurfaceIds.get(savedActiveSurfaceId) ?? savedActiveSurfaceId);
@@ -10447,13 +10809,15 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
 +                          typeof savedBottomActive === "string" &&
 +                          bottomSurfaceIds.includes(savedBottomActive)
 +                            ? savedBottomActive
-+                            : bottomSurfaceIds[0]!,
++                            : savedBottomActive === null
++                              ? null
++                              : bottomSurfaceIds[0]!,
 +                      }
 +                    : {}),
                    ...(typeof validThreadState?.proactiveDiffTurnId === "string"
                      ? { proactiveDiffTurnId: RunId.make(validThreadState.proactiveDiffTurnId) }
                      : {}),
-@@ -1121,10 +1351,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1121,10 +1370,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                (state.userActionRevisionByThreadKey[threadKey] ?? 0) ===
                  expectedUserActionRevision &&
                activePanel !== "diff" &&
@@ -10471,7 +10835,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
                proactiveDiffTurnId: request.turnId,
              }));
            }
-@@ -1145,7 +1380,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1145,7 +1399,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                current.surfaces.some((entry) => entry.id === "subagents");
              opened =
                (state.userActionRevisionByThreadKey[threadKey] ?? 0) ===
@@ -10482,7 +10846,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              // Activating would unmount a side thread's composer mid-keystroke, so the tab joins behind it.
              const activate =
                request.activeThreadYields === true ||
-@@ -1154,7 +1391,11 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1154,7 +1410,11 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                  "thread";
              // Record the union of offered ids even when refused, so an omitted child shrinking the key does not reopen.
              return automaticUpdate(state, threadKey, (thread) => ({
@@ -10495,7 +10859,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
                proactiveSubagentsKey: mergeSubagentsKeys(thread.proactiveSubagentsKey, request.key),
              }));
            }
-@@ -1165,12 +1406,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1165,12 +1425,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
            // Keep an existing PR tab where the user left it when revisiting a thread.
            opened =
              (state.userActionRevisionByThreadKey[threadKey] ?? 0) === expectedUserActionRevision &&
@@ -10512,7 +10876,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              proactivePullRequestsKey: offerKey,
            }));
          });
-@@ -1178,18 +1422,23 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1178,18 +1441,23 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
        },
        open: (ref, kind) =>
          set((state) =>
@@ -10541,7 +10905,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              if (automatic && current.dismissedDeviceSurfaceIds?.includes(id)) return current;
              const surface: RightPanelSurface = { id, kind: "device", target };
              const existing = current.surfaces.find((entry) => entry.id === id);
-@@ -1206,14 +1455,26 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1206,14 +1474,26 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                },
                existing ?? surface,
              );
@@ -10573,7 +10937,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
                ),
          ),
        openLinkedThread: (ref, target) =>
-@@ -1255,28 +1516,40 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1255,28 +1535,40 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
              .filter((key) => parseScopedThreadKey(key)?.environmentId === environmentId)
              .reduce<RightPanelStoreData>(
                (next, key) =>
@@ -10627,7 +10991,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              const surface = browserSurface(tabId);
              const withoutPlaceholder = tabId
                ? current.surfaces.filter((entry) => entry.id !== "browser:new")
-@@ -1286,7 +1559,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1286,7 +1578,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
          ),
        openPullRequest: (ref, target) =>
          set((state) =>
@@ -10636,7 +11000,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              const surface = pullRequestSurface(target);
              const next = upsertSurface(current, surface);
              const { url, revealUrl } = target;
-@@ -1304,7 +1577,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1304,7 +1596,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
          ),
        openIssue: (ref, target) =>
          set((state) =>
@@ -10645,7 +11009,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              const surface = issueSurface(target);
              const next = upsertSurface(current, surface);
              return target.url
-@@ -1374,21 +1647,28 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1374,21 +1666,28 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
            }));
          }),
        openFile: (ref, requestedPath, line, tabMode = "kept") =>
@@ -10679,7 +11043,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              const surface = fileSurface(
                relativePath,
                normalizeRevealLine(line),
-@@ -1412,8 +1692,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1412,8 +1711,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                        index === previewIndex ? surface : entry,
                      ),
              };
@@ -10690,7 +11054,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
        keepFile: (ref, requestedPath) =>
          set((state) => {
            const threadKey = scopedThreadKey(rightPanelHostRef(ref));
-@@ -1455,33 +1735,39 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1455,33 +1754,39 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
          }),
        navigateFolder: (ref, surfaceId, relativePath, folderTrail, keepSource = false) =>
          set((state) =>
@@ -10754,7 +11118,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              const withoutStandaloneExplorer = current.surfaces.filter(
                (surface) => surface.kind !== "files",
              );
-@@ -1493,93 +1779,186 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1493,93 +1798,186 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
          ),
        openTerminal: (ref, terminalId) =>
          set((state) =>
@@ -10999,7 +11363,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
          ),
        closeAllSurfaces: (ref) =>
          set((state) =>
-@@ -1590,88 +1969,89 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1590,88 +1988,89 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
            ),
          ),
        moveSurface: (ref, surfaceId, toIndex) =>
@@ -11162,7 +11526,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
          });
          if (next.byThreadKey !== state.byThreadKey) set(next);
        },
-@@ -1679,23 +2059,26 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1679,23 +2078,26 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
          if (workspaceAvailable) return;
          const state = get();
          const next = automaticUpdate(state, scopedThreadKey(ref), (current) => {
@@ -11205,7 +11569,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
          });
          if (next.byThreadKey !== state.byThreadKey) set(next);
        },
-@@ -1711,7 +2094,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1711,7 +2113,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
            if (listed.has(terminalId)) continue;
            for (const surface of next.surfaces) {
              if (surface.kind === "terminal" && surface.terminalIds.includes(terminalId)) {
@@ -11216,7 +11580,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              }
            }
          }
-@@ -1763,7 +2148,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1763,7 +2167,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
              if (
                inPopout &&
                current.activeSurfaceId !== null &&
@@ -11225,7 +11589,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
              ) {
                const { maximized: _maximized, ...rest } = current;
                return { ...rest, isOpen: true, activeSurfaceId: null };
-@@ -1771,6 +2156,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1771,6 +2175,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
              return { ...current, isOpen: !current.isOpen };
            }),
          ),
@@ -11243,7 +11607,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
        setThreadPanelOpen: (ref, presentation, open) =>
          set((state) => ({
            threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
-@@ -1854,6 +2250,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1854,6 +2269,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
            ),
          ),
        }),
@@ -11254,7 +11618,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
        migrate: migratePersistedRightPanelState,
        onRehydrateStorage: () => (state) => {
          for (const thread of Object.values(state?.byThreadKey ?? {})) {
-@@ -1879,9 +2279,14 @@ useRightPanelStore.subscribe((next, previous) => {
+@@ -1879,9 +2298,14 @@ useRightPanelStore.subscribe((next, previous) => {
      const removed = before.surfaces.filter(
        (surface) => !after.surfaces.some((entry) => entry.id === surface.id),
      );
@@ -11271,7 +11635,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
      ];
      for (const surface of closedInOrder.map(withoutReveal)) {
        if (
-@@ -1889,7 +2294,14 @@ useRightPanelStore.subscribe((next, previous) => {
+@@ -1889,7 +2313,14 @@ useRightPanelStore.subscribe((next, previous) => {
          (surface.kind === "preview" && surface.resourceId !== null)
        )
          continue;
@@ -11287,7 +11651,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
      }
    }
  });
-@@ -1912,14 +2324,32 @@ function isConversationSurface(surface: RightPanelSurface) {
+@@ -1912,14 +2343,34 @@ function isConversationSurface(surface: RightPanelSurface) {
  export function withoutConversationSurfaces(state: ThreadRightPanelState): ThreadRightPanelState {
    const surfaces = state.surfaces.filter((surface) => !isConversationSurface(surface));
    if (surfaces.length === state.surfaces.length) return state;
@@ -11309,9 +11673,11 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
 +  const bottomSurfaces = surfacesInPlacement(state, "bottom").filter(
 +    (surface) => !isConversationSurface(surface),
 +  );
-+  const bottomActiveSurfaceId = bottomSurfaces.some(({ id }) => id === state.bottomActiveSurfaceId)
-+    ? (state.bottomActiveSurfaceId ?? null)
-+    : (bottomSurfaces[0]?.id ?? null);
++  const bottomActiveSurfaceId =
++    state.bottomActiveSurfaceId === null ||
++    bottomSurfaces.some(({ id }) => id === state.bottomActiveSurfaceId)
++      ? (state.bottomActiveSurfaceId ?? null)
++      : (bottomSurfaces[0]?.id ?? null);
 +  return {
 +    ...state,
 +    surfaces,
@@ -11328,7 +11694,22 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
  }
  
  export function selectThreadRightPanelState(
-@@ -1957,7 +2387,7 @@ export function selectActiveRightPanel(
+@@ -1934,6 +2385,14 @@ export function isRightPanelOpen(ref: ScopedThreadRef | null): boolean {
+   return selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).isOpen;
+ }
+ 
++export function isPreviewOpen(ref: ScopedThreadRef | null): boolean {
++  return (
++    visiblePreviewSurface(
++      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref),
++    ) !== undefined
++  );
++}
++
+ function selectThreadPanelVisibility(
+   byThreadKey: Record<string, ThreadPanelVisibility>,
+   ref: ScopedThreadRef | null | undefined,
+@@ -1957,7 +2416,7 @@ export function selectActiveRightPanel(
  ): RightPanelKind | null {
    const state = selectThreadRightPanelState(byThreadKey, ref);
    if (!state.isOpen) return null;
@@ -11337,7 +11718,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..7abac29b476d6d3285d14ee59168b257
  }
  
  export function selectActiveRightPanelSurface(
-@@ -1974,5 +2404,8 @@ export function selectSelectedRightPanelSurface(
+@@ -1974,5 +2433,8 @@ export function selectSelectedRightPanelSurface(
    ref: ScopedThreadRef | null | undefined,
  ): RightPanelSurface | null {
    const state = selectThreadRightPanelState(byThreadKey, ref);
@@ -11384,7 +11765,7 @@ index 79ed0847b2c1a14f2fac9c6d3e8ffe65a6af6d0f..fba7e3dae08e400acf7f723becd995d4
 +  }
 +});
 diff --git a/apps/web/src/shortcuts/chatRouteCommands.ts b/apps/web/src/shortcuts/chatRouteCommands.ts
-index d4cba28db3d76df7a190fe4c205ffa59a80fb16d..10e818b61f31005431302ba46a14789695d77a05 100644
+index d4cba28db3d76df7a190fe4c205ffa59a80fb16d..0f63de7712d60f995eda495f3d991cbb0b8cb174 100644
 --- a/apps/web/src/shortcuts/chatRouteCommands.ts
 +++ b/apps/web/src/shortcuts/chatRouteCommands.ts
 @@ -9,6 +9,7 @@ import { isPreviewAvailableFor } from "../browser/previewRuntime";
@@ -11395,6 +11776,15 @@ index d4cba28db3d76df7a190fe4c205ffa59a80fb16d..10e818b61f31005431302ba46a147896
  import { isAppModalPage } from "../components/sidebar/mainAppLocation";
  import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
  import {
+@@ -28,7 +29,7 @@ import {
+   pickableProjectGroups,
+   selectProjectGroupingSettings,
+ } from "@t3tools/client-runtime/state/project-grouping";
+-import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
++import { isPreviewOpen, isRightPanelOpen } from "../rightPanelStore";
+ import { appAtomRegistry } from "../rpc/atomRegistry";
+ import {
+   buildSidebarProjectSnapshots,
 @@ -37,7 +38,7 @@ import {
  import { readProjects, readThreadShell } from "../state/entities";
  import { defaultProjectFallbackReadyAtom } from "../state/projects";
@@ -11404,7 +11794,23 @@ index d4cba28db3d76df7a190fe4c205ffa59a80fb16d..10e818b61f31005431302ba46a147896
  import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
  import { readEnvironmentScope } from "../state/session";
  import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
-@@ -149,6 +150,12 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): ()
+@@ -77,14 +78,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): ()
+       ? target.threadRef.environmentId
+       : (useComposerDraftStore.getState().getDraftSession(target.draftId)?.environmentId ?? null);
+   };
+-  const readPreviewOpen = () => {
+-    const threadRef = readRouteThreadRef();
+-    // Store-only on purpose: the URL-aware arbitration lives in ChatView's
+-    // preview toggle, which the action bus reaches.
+-    return threadRef
+-      ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
+-      : false;
+-  };
++  const readPreviewOpen = () => isPreviewOpen(readRouteThreadRef());
+   const readThreadContext = () => {
+     const lastUsedProjectKey = readLastUsedProjectKey();
+     const target = readRouteTarget();
+@@ -149,6 +143,12 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): ()
    return registerCommands(
      {
        "chat.newLocal": startNewLocal,
@@ -11417,8 +11823,33 @@ index d4cba28db3d76df7a190fe4c205ffa59a80fb16d..10e818b61f31005431302ba46a147896
        "chat.newWithoutProject": (event) => {
          const { activeThread, activeDraftThread } = readThreadContext();
          const environmentId = scratch.scratchEnvironmentId(
+diff --git a/apps/web/src/shortcuts/commandPaletteCommands.ts b/apps/web/src/shortcuts/commandPaletteCommands.ts
+index 6db765ba62cfc97cd4e2eab61da0bddf7284ea5f..c14e4016dfafa93be9318a5e4b72e88196b48059 100644
+--- a/apps/web/src/shortcuts/commandPaletteCommands.ts
++++ b/apps/web/src/shortcuts/commandPaletteCommands.ts
+@@ -11,7 +11,7 @@ import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/Comman
+ import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
+ import { toastManager } from "../components/ui/toast";
+ import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
+-import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
++import { isPreviewOpen, isRightPanelOpen } from "../rightPanelStore";
+ import { readPagePanelRef } from "../state/pagePanel";
+ import { type CommandHandler, type CommandScopeOptions, registerCommands } from "./dispatcher";
+ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
+@@ -133,10 +133,7 @@ export function installCommandPaletteCommands(
+           rightPanelOpen: isRightPanelOpen(
+             threadRef ?? readPagePanelRef(router.state.location.pathname),
+           ),
+-          previewOpen: threadRef
+-            ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) ===
+-              "preview"
+-            : false,
++          previewOpen: isPreviewOpen(threadRef),
+           usagePageOpen: router.state.location.pathname === "/usage",
+           draftThreadRoute: target?.kind === "draft",
+         };
 diff --git a/apps/web/test/fakeEnvironment.ts b/apps/web/test/fakeEnvironment.ts
-index 2a6f0161308b009083eb2da780a639bb84a1024d..358d6c19c6a9b2ac8e869b5d8659526d6e295dfb 100644
+index 509a09ca101c2eb073be0613a308715515513c1e..1c9032cd5825351cf3fd9f798e4b118b0a1d9922 100644
 --- a/apps/web/test/fakeEnvironment.ts
 +++ b/apps/web/test/fakeEnvironment.ts
 @@ -4,6 +4,7 @@
@@ -11429,7 +11860,7 @@ index 2a6f0161308b009083eb2da780a639bb84a1024d..358d6c19c6a9b2ac8e869b5d8659526d
    MessageId,
    ProjectId,
    RunId,
-@@ -726,3 +727,34 @@ export function answerRpc(method: string, handler: RpcHandler): Disposable {
+@@ -730,3 +731,34 @@ export function answerRpc(method: string, handler: RpcHandler): Disposable {
      },
    };
  }
@@ -11486,7 +11917,7 @@ index 258c4a97450bfc1602ad4d30d25b11f2325ff74b..2e500d132be6905f04f05d115326dd66
  
  Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
 diff --git a/docs/user/keybindings.md b/docs/user/keybindings.md
-index b11cc293a55715279ee3d3dfcfccd28bf8206c2e..2a358156b58e4d1e2435f70853ca0905a568f171 100644
+index 1dc6b748c0b492e3a97d2be90ae6ac65c3ed2630..c9712fd54e3a1ecde216740e35de0414400938cd 100644
 --- a/docs/user/keybindings.md
 +++ b/docs/user/keybindings.md
 @@ -40,6 +40,18 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin

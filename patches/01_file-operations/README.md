@@ -5,6 +5,4 @@ branch: feature/file-operations
 
 Create, rename, move, and delete files and folders from the Files panel. When you create a file at a nested path, G Code creates its missing parent folders.
 
-![Creating a nested file in light mode, then renaming it in dark mode](./preview.webp)
-
-[Pull request draft](./PULL_REQUEST.md)
+[Watch a nested file being created and renamed in light and dark mode (MP4, 60 fps)](./preview.mp4)

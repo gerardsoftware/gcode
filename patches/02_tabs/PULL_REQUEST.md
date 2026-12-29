@@ -2,28 +2,28 @@
 
 ## Problem
 
-Switching between a file, terminal and browser in one panel hides the view needed for comparison. A user reading a diff may want to keep the terminal visible while switching files.
+Switching from a file to a terminal or browser in the same panel hides the file. Comparing two views requires repeatedly switching back and forth.
 
 ## Change
 
-Give each panel its own active tab. Open a panel from the tab bar, then drag a tab or choose **Move to** to relocate it. Opening an existing view from another panel moves it there without creating a second copy.
+Give each panel its own tabs and selection. Use **Split down** or **Split right** to open a panel, then drag a tab into it or choose **Move to**. Closing and reopening a tab restores it in the same panel. Browser commands find the panel that owns the browser.
 
 ## Surfaces
 
-- Web / desktop: The tab bar, tab menu and command palette expose panel placement. Dragging also works across tab bars.
-- Mobile (`apps/mobile`): Panel placement and the corresponding commands are missing.
-- Nitro (`apps/mobile-nitro`): Panel placement and the corresponding commands are missing.
-- Shared logic in `client-runtime`: Placement and restoration still live in the web panel store. Reusable state rules need to move into the shared runtime.
-- Agents (MCP tool): Placement affects the local layout. It does not create a new server command.
+- Web / desktop — Tab bars, menus, the command palette and keyboard shortcuts use the same panel selection.
+- Mobile (`apps/mobile`) — The mobile client has no split tab bars or panel placement commands.
+- Nitro (`apps/mobile-nitro`) — The Nitro client also lacks split tab bars and panel placement commands.
+- Shared logic in `client-runtime` — Panel placement and restoration live in the web layout store. The shared session model is unchanged.
+- Agents (MCP tool) — Browser previews opened by an agent reuse their panel. Moving a tab changes the local layout only.
 
 ## Scope
 
-This changes the workspace layout. T3 Code excludes outside UI overhauls. A smaller proposal needs a maintainer request and should leave the unrelated global font change out.
+This changes how the workspace arranges existing views. It leaves the global font and provider sessions unchanged.
 
 ## Verification
 
-All 53 tests in `rightPanelStore.test.ts` passed. They confirmed that moving tabs preserves each panel’s selection and that a reopened tab returns to its original panel.
+In Chromium, I split the workspace below the editor and dragged `colors.ts` into the bottom panel. I closed the tab and pressed Ctrl+Shift+T. It reopened below `README.md`, which stayed visible in the main panel.
 
-The browser toggle still checks the side panel alone. Verify it in all three panels, along with tab clicks on a second macOS display and terminal visibility behind a maximized panel. Capture before and after screenshots and a 60 fps MP4 showing a split, a drag and a close.
+Store and shortcut tests covered moves between all three panels, browser visibility, and restoring saved selections. I did not test dragging across displays on macOS.
 
-Audit and PR draft by GPT-6.3 Astra in Codex.
+Agent: GPT-6.3 Astra in Codex.
