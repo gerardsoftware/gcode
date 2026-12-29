@@ -1,3 +1,952 @@
+diff --git a/apps/mobile-nitro/src/features/files/FileScreen.tsx b/apps/mobile-nitro/src/features/files/FileScreen.tsx
+index 4c5a7b8c0657b64c50c6ab2a8f011eaaf0281916..d8fb5e7b1f3557da82c7eae211667ee3754c2536 100644
+--- a/apps/mobile-nitro/src/features/files/FileScreen.tsx
++++ b/apps/mobile-nitro/src/features/files/FileScreen.tsx
+@@ -1,4 +1,8 @@
+-import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
++import {
++  changedProjectEntryPath,
++  projectEntryPath,
++  projectPanelPath,
++} from "@t3tools/client-runtime/project-entry-path";
+ import { useAtomValue } from "@effect/atom-react";
+ import type { AssetResource } from "@t3tools/contracts/assets";
+ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+@@ -161,6 +165,13 @@ export function ThreadFileScreen() {
+                     threadId={threadRef.threadId}
+                     initialDirectory={isAbsolutePath(params.path) ? "" : parent}
+                     selectedPath={params.path}
++                    onEntryChange={(change) => {
++                      const path = changedProjectEntryPath(params.path, change);
++                      if (path === null) navigation.goBack();
++                      else if (path !== projectEntryPath(params.path)) {
++                        navigation.setParams({ path: projectPanelPath(path), line: undefined });
++                      }
++                    }}
+                     onSelectFile={(nextPath) =>
+                       navigation.setParams({ path: nextPath, line: undefined })
+                     }
+diff --git a/apps/mobile-nitro/src/features/files/FilesScreen.tsx b/apps/mobile-nitro/src/features/files/FilesScreen.tsx
+index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f5b4789d7 100644
+--- a/apps/mobile-nitro/src/features/files/FilesScreen.tsx
++++ b/apps/mobile-nitro/src/features/files/FilesScreen.tsx
+@@ -1,3 +1,8 @@
++import { useAtomValue } from "@effect/atom-react";
++import { projectEntryMenu, type ProjectEntryChange } from "@t3tools/client-runtime/state/projects";
++import { serverEnvironment } from "../../state/server.ts";
++import { alert, confirm, prompt } from "../../ui/uikit.ts";
++import { MenuOverlay } from "../../ui/MenuButton.tsx";
+ import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+ import { msg } from "gt-i18n";
+ import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+@@ -28,7 +33,7 @@ import { projectEnvironment } from "../../state/projects.ts";
+ import { appAtomRegistry } from "../../state/registry.ts";
+ import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
+ import { fileIconName, Icon } from "../../ui/Icon.tsx";
+-import { NavigationBar } from "../../ui/NavigationBar.tsx";
++import { NavigationBar, useSearchField } from "../../ui/NavigationBar.tsx";
+ import { Pressable } from "../../ui/Pressable.tsx";
+ import { useListBottomPadding } from "../../ui/bottomInsets.ts";
+ import { useSafeArea } from "../../ui/safeArea.ts";
+@@ -57,6 +62,8 @@ type Rows = {
+   message: { readonly icon: string; readonly title: string; readonly detail: string };
+ };
+ 
++const EntryMenuContext = createContext<ReturnType<typeof projectEntryMenu> | null>(null);
++
+ interface FileTreeHandlers {
+   readonly onToggleDirectory: (path: string, expand: boolean) => void;
+   readonly onOpenFile: (path: string) => void;
+@@ -71,9 +78,12 @@ function EntryRow(props: Rows["entry"]) {
+   const theme = useTheme();
+   const handlers = useContext(FileTreeHandlersContext);
+   const { node, depth, expanded, loading, selected } = props;
++  const m = useMessages();
++  const menu = useContext(EntryMenuContext);
++  const items = menu?.(node) ?? [];
+   const directory = node.kind === "directory";
+   return (
+-    <View layout={{ paddingHorizontal: 8 }}>
++    <View layout={{ paddingHorizontal: 8, flexDirection: "row", alignItems: "center" }}>
+       <Pressable
+         onPress={() => {
+           if (directory) {
+@@ -83,6 +93,7 @@ function EntryRow(props: Rows["entry"]) {
+           }
+         }}
+         layout={{
++          flex: 1,
+           flexDirection: "row",
+           alignItems: "center",
+           gap: 8,
+@@ -124,6 +135,23 @@ function EntryRow(props: Rows["entry"]) {
+           <ActivityIndicator layout={{ width: 16, height: 16 }} />
+         ) : null}
+       </Pressable>
++      {items.length ? (
++        <View layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
++          <Icon name="ellipsis" size={18} color={theme.iconMuted} />
++          <MenuOverlay
++            accessibilityTitle={m(msg`Actions for ${{ path: node.path }}`)}
++            items={items.map(({ id, title, icon, destructive }) => ({
++              id,
++              title,
++              systemImage: icon,
++              destructive,
++              group: "",
++              on: false,
++            }))}
++            onSelect={(id) => items.find((item) => item.id === id)?.onPress()}
++          />
++        </View>
++      ) : null}
+     </View>
+   );
+ }
+@@ -180,6 +208,7 @@ export function ThreadFilesInspectorPane(props: {
+   readonly threadId: ThreadId;
+   readonly initialDirectory?: string;
+   readonly selectedPath?: string | null;
++  readonly onEntryChange?: ((change: ProjectEntryChange) => void) | undefined;
+   readonly onSelectFile: (path: string) => void;
+ }) {
+   const inspectorPane = useInspectorPane();
+@@ -188,6 +217,7 @@ export function ThreadFilesInspectorPane(props: {
+       environmentId={props.environmentId}
+       threadId={props.threadId}
+       initialDirectory={props.initialDirectory ?? ""}
++      onEntryChange={props.onEntryChange}
+       selectedPath={props.selectedPath ? projectEntryPath(props.selectedPath) : null}
+       onOpenFile={(path) => {
+         if (inspectorPane?.presentedInSheet) {
+@@ -217,6 +247,7 @@ function ThreadFilesBrowser(props: {
+   readonly threadId: ThreadId;
+   readonly initialDirectory: string;
+   readonly selectedPath?: string | null;
++  readonly onEntryChange?: ((change: ProjectEntryChange) => void) | undefined;
+   readonly onOpenFile: (path: string) => void;
+ }) {
+   const theme = useTheme();
+@@ -231,6 +262,7 @@ function ThreadFilesBrowser(props: {
+   const m = useMessages();
+   const access = useFilesystemReadAccess(props.environmentId);
+   const [query, setQuery] = useState("");
++  const searchField = useSearchField();
+   const search = query.trim().slice(0, 256);
+   const readable = access.canReadFiles ? cwd : null;
+   const workspaceKey = `${props.environmentId}:${readable ?? ""}`;
+@@ -316,6 +348,7 @@ function ThreadFilesBrowser(props: {
+     const loaded = loadedDirsRef.current;
+     const pending = pendingDirsRef.current;
+     return () => {
++      activeWorkspaceRef.current = "";
+       for (const controller of pending.values()) controller.abort();
+       pending.clear();
+       loaded.clear();
+@@ -325,7 +358,9 @@ function ThreadFilesBrowser(props: {
+   const loadDirectory = (directoryPath: string, force = false) => {
+     if (readable === null || directoryPath === "") return;
+     if (!force && directoryEntries.has(directoryPath)) return;
+-    if (pendingDirsRef.current.has(directoryPath)) return;
++    const pending = pendingDirsRef.current.get(directoryPath);
++    if (pending && !force) return;
++    pending?.abort();
+ 
+     const controller = new AbortController();
+     pendingDirsRef.current.set(directoryPath, controller);
+@@ -416,8 +451,15 @@ function ThreadFilesBrowser(props: {
+       }),
+   );
+ 
+-  const handlers: FileTreeHandlers = {
+-    onToggleDirectory: (path, expand) => {
++  const refresh = () => {
++    if (rootAtom !== null) appAtomRegistry.refresh(rootAtom);
++    if (searchAtom !== null) appAtomRegistry.refresh(searchAtom);
++    for (const dir of expandedPaths) loadDirectory(dir, true);
++  };
++
++  const handlers = {
++    refresh,
++    onToggleDirectory: (path: string, expand: boolean) => {
+       // Results always show folders open, so a toggle would only show after the search.
+       if (search !== "") return;
+       if (expand) loadDirectory(path);
+@@ -428,7 +470,7 @@ function ThreadFilesBrowser(props: {
+         return { ...current, expandedPaths: next };
+       });
+     },
+-    onOpenFile: (path) => props.onOpenFile(projectPanelPath(path)),
++    onOpenFile: (path: string) => props.onOpenFile(projectPanelPath(path)),
+   };
+   const handlersRef = useRef(handlers);
+   useLayoutEffect(() => {
+@@ -556,12 +598,51 @@ function ThreadFilesBrowser(props: {
+     props.selectedPath,
+   ]);
+ 
+-  const refresh = () => {
+-    if (rootAtom !== null) appAtomRegistry.refresh(rootAtom);
+-    if (searchAtom !== null) appAtomRegistry.refresh(searchAtom);
+-    for (const dir of expandedPaths) loadDirectory(dir, true);
+-  };
+-
++  const [actions] = useState(() => ({
++    refresh: () => handlersRef.current.refresh(),
++    isCurrent: (key: string) => activeWorkspaceRef.current === key,
++  }));
++  const menu = projectEntryMenu({
++    isActive: () => actions.isCurrent(workspaceKey),
++    environmentId: props.environmentId,
++    cwd: readable,
++    registry: appAtomRegistry,
++    commands: projectEnvironment,
++    config: useAtomValue(serverEnvironment.configValueAtom(props.environmentId)),
++    permissions: {
++      createFile: useAtomValue(projectEnvironment.createFile.permissionAtom(props.environmentId)),
++      createDirectory: useAtomValue(
++        projectEnvironment.createDirectory.permissionAtom(props.environmentId),
++      ),
++      renameEntry: useAtomValue(projectEnvironment.renameEntry.permissionAtom(props.environmentId)),
++      deleteEntry: useAtomValue(projectEnvironment.deleteEntry.permissionAtom(props.environmentId)),
++    },
++    messages: m,
++    alert,
++    prompt,
++    confirm,
++    refresh: (path) => {
++      if (query) {
++        searchField.setText("");
++        setQuery("");
++      }
++      actions.refresh();
++      // Search results can mutate a collapsed folder. Drop its cached listing until it reopens.
++      setTreeState((current) => ({
++        ...current,
++        directoryEntries: new Map(
++          [...current.directoryEntries].filter(([dir]) => current.expandedPaths.has(dir)),
++        ),
++        loadingDirectories: new Set(
++          [...current.loadingDirectories].filter((dir) => current.expandedPaths.has(dir)),
++        ),
++        expandedPaths: new Set([...current.expandedPaths, ...ancestorDirectories(path)]),
++      }));
++    },
++    onCreateFile: rowHandlers.onOpenFile,
++    onEntryChange: props.onEntryChange,
++  });
++  const createItems = menu();
+   const title =
+     props.initialDirectory !== "" && inspectorPane === null
+       ? fileBasename(props.initialDirectory)
+@@ -572,35 +653,41 @@ function ThreadFilesBrowser(props: {
+       : projectName;
+ 
+   return (
+-    <FileTreeHandlersContext.Provider value={rowHandlers}>
+-      <View
+-        layout={{ flex: 1 }}
+-        style={{ background: inspectorPane !== null ? theme.sheet : theme.screen }}
+-      >
+-        <NavigationBar
+-          title={{ text: title, subtitle }}
+-          search={{
+-            placeholder: m(msg("Search files")),
+-            onChange: setQuery,
+-            debounceMs: 200,
+-            clearsAtOnce: true,
+-          }}
+-        />
+-        <List
+-          dataSource={rows}
+-          renderers={renderers}
+-          estimatedItemSize={Platform.OS === "android" ? 48 : 46}
+-          contentPadding={{
+-            left: insets.left,
+-            right: insets.right,
+-            top: 8,
+-            // Android screens draw under the navigation bar; iOS lists inset themselves.
+-            bottom: listBottomPadding,
+-          }}
+-          refreshControl={{ refreshing: false, onRefresh: refresh }}
++    <EntryMenuContext.Provider value={menu}>
++      <FileTreeHandlersContext.Provider value={rowHandlers}>
++        <View
+           layout={{ flex: 1 }}
+-        />
+-      </View>
+-    </FileTreeHandlersContext.Provider>
++          style={{ background: inspectorPane !== null ? theme.sheet : theme.screen }}
++        >
++          <NavigationBar
++            title={{ text: title, subtitle }}
++            {...(createItems.length > 0
++              ? { menu: { title: m(msg("New file or folder")), items: createItems } }
++              : {})}
++            search={{
++              field: searchField,
++              placeholder: m(msg("Search files")),
++              onChange: setQuery,
++              debounceMs: 200,
++              clearsAtOnce: true,
++            }}
++          />
++          <List
++            dataSource={rows}
++            renderers={renderers}
++            estimatedItemSize={Platform.OS === "android" ? 48 : 46}
++            contentPadding={{
++              left: insets.left,
++              right: insets.right,
++              top: 8,
++              // Android screens draw under the navigation bar; iOS lists inset themselves.
++              bottom: listBottomPadding,
++            }}
++            refreshControl={{ refreshing: false, onRefresh: refresh }}
++            layout={{ flex: 1 }}
++          />
++        </View>
++      </FileTreeHandlersContext.Provider>
++    </EntryMenuContext.Provider>
+   );
+ }
+diff --git a/apps/mobile-nitro/src/features/files/fileTree.logic.ts b/apps/mobile-nitro/src/features/files/fileTree.logic.ts
+index fee80b6957497349890197f6686d34ce5a709414..49598208693f56dad1b4230d718be7663e48cfbd 100644
+--- a/apps/mobile-nitro/src/features/files/fileTree.logic.ts
++++ b/apps/mobile-nitro/src/features/files/fileTree.logic.ts
+@@ -117,18 +117,7 @@ export function flattenFileTree(input: {
+   return output;
+ }
+ 
+-/** Returns every ancestor directory path leading to `relativePath` (excluding the leaf itself). */
+-export function ancestorDirectories(
+-  relativePath: string | null | undefined,
+-): ReadonlyArray<string> {
+-  if (!relativePath) return [];
+-  const parts = relativePath.split("/").filter(Boolean);
+-  const ancestors: string[] = [];
+-  for (let index = 1; index < parts.length; index += 1) {
+-    ancestors.push(parts.slice(0, index).join("/"));
+-  }
+-  return ancestors;
+-}
++export { ancestorDirectories } from "@t3tools/client-runtime/project-entry-path";
+ 
+ /**
+  * Paths under `directory` whose branch a fresh listing of `directory` no longer shows as a folder.
+diff --git a/apps/mobile/src/features/files/FileTreeBrowser.tsx b/apps/mobile/src/features/files/FileTreeBrowser.tsx
+index 7ea5c8dc0c4854f3cdbe5440cfb7aaf3e21bd5fa..0154f716d7acf6bb7a3a40b951f1a9492a9feb48 100644
+--- a/apps/mobile/src/features/files/FileTreeBrowser.tsx
++++ b/apps/mobile/src/features/files/FileTreeBrowser.tsx
+@@ -5,7 +5,16 @@ import type { ProjectEntry } from "@t3tools/contracts/project";
+ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+ import { SymbolView } from "../../components/ui/AppSymbol";
+ import { T, useGT } from "gt-react-native";
+-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
++import {
++  createContext,
++  useContext,
++  type ReactNode,
++  memo,
++  useEffect,
++  useLayoutEffect,
++  useRef,
++  useState,
++} from "react";
+ import { Platform, Pressable, View } from "react-native";
+ import { RefreshControl } from "../../components/ui/RefreshControl";
+ 
+@@ -20,6 +29,10 @@ import {
+   type VisibleFileTreeNode,
+ } from "./fileTree";
+ 
++export const FileTreeActionsContext = createContext<((entry?: ProjectEntry) => ReactNode) | null>(
++  null,
++);
++
+ const fileTreeCache = new WeakMap<ReadonlyArray<ProjectEntry>, ReadonlyArray<FileTreeNode>>();
+ const OPTIMISTIC_SELECTION_TIMEOUT_MS = 1_000;
+ 
+@@ -54,58 +67,62 @@ const FileTreeRow = memo(function FileTreeRow(props: {
+ }) {
+   const { path, name, kind, handlers } = props;
+   const gt = useGT();
++  const renderActions = useContext(FileTreeActionsContext);
+ 
+   return (
+-    <Pressable
+-      accessibilityRole="button"
+-      accessibilityLabel={path}
+-      accessibilityState={{ selected: props.selected }}
+-      onPressIn={() => {
+-        if (kind === "file") {
+-          handlers.onPreviewFile(path);
+-        }
+-      }}
+-      onPress={() => {
+-        if (kind === "directory") {
+-          handlers.onPressDirectory(path, !props.expanded);
+-          return;
+-        }
+-        handlers.onPressFile(path);
+-      }}
+-      className={cn(
+-        "mx-2 min-h-[46px] flex-row items-center gap-2 rounded-[12px] px-2 active:bg-subtle android:min-h-[48px]",
+-        props.selected && "bg-thread-selected",
+-      )}
+-      style={{ paddingLeft: 8 + props.depth * 18 }}
+-    >
+-      {kind === "directory" ? (
+-        <SymbolView
+-          name={props.expanded ? "chevron.down" : "chevron.right"}
+-          size={12}
+-          tintColorClassName="accent-icon-muted"
+-          type="monochrome"
+-        />
+-      ) : (
+-        <View className="w-3" />
+-      )}
+-      <PierreEntryIcon path={path} kind={kind} size={17} />
+-      <Text
++    <View className="flex-row items-center pr-2">
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel={path}
++        accessibilityState={{ selected: props.selected }}
++        onPressIn={() => {
++          if (kind === "file") {
++            handlers.onPreviewFile(path);
++          }
++        }}
++        onPress={() => {
++          if (kind === "directory") {
++            handlers.onPressDirectory(path, !props.expanded);
++            return;
++          }
++          handlers.onPressFile(path);
++        }}
+         className={cn(
+-          "min-w-0 flex-1 text-sm leading-normal",
+-          props.selected
+-            ? "font-t3-bold text-thread-selected-foreground"
+-            : props.ignored
+-              ? "font-t3-medium text-foreground-tertiary"
+-              : "font-t3-medium text-foreground-secondary",
++          "ml-2 min-h-[46px] min-w-0 flex-1 flex-row items-center gap-2 rounded-[12px] px-2 active:bg-subtle android:min-h-[48px]",
++          props.selected && "bg-thread-selected",
+         )}
+-        numberOfLines={1}
++        style={{ paddingLeft: 8 + props.depth * 18 }}
+       >
+-        {name}
+-      </Text>
+-      {kind === "directory" && props.expanded && props.loading ? (
+-        <AppActivityIndicator size="small" accessibilityLabel={gt`Loading ${{ name }}`} />
+-      ) : null}
+-    </Pressable>
++        {kind === "directory" ? (
++          <SymbolView
++            name={props.expanded ? "chevron.down" : "chevron.right"}
++            size={12}
++            tintColorClassName="accent-icon-muted"
++            type="monochrome"
++          />
++        ) : (
++          <View className="w-3" />
++        )}
++        <PierreEntryIcon path={path} kind={kind} size={17} />
++        <Text
++          className={cn(
++            "min-w-0 flex-1 text-sm leading-normal",
++            props.selected
++              ? "font-t3-bold text-thread-selected-foreground"
++              : props.ignored
++                ? "font-t3-medium text-foreground-tertiary"
++                : "font-t3-medium text-foreground-secondary",
++          )}
++          numberOfLines={1}
++        >
++          {name}
++        </Text>
++        {kind === "directory" && props.expanded && props.loading ? (
++          <AppActivityIndicator size="small" accessibilityLabel={gt`Loading ${{ name }}`} />
++        ) : null}
++      </Pressable>
++      {renderActions?.({ path, kind })}
++    </View>
+   );
+ });
+ 
+@@ -126,12 +143,13 @@ export function FileTreeBrowser(props: {
+   readonly loadingDirectories: ReadonlySet<string>;
+   readonly onLoadDirectory: (path: string, retry?: boolean) => void;
+   readonly onPreviewFile?: (path: string) => void;
+-  readonly onRefresh: () => void;
++  readonly onRefresh: () => void | Promise<unknown>;
+   readonly onSelectFile: (path: string) => void;
+   readonly bottomPadding?: number;
+ }) {
+   const { expandedPaths, setExpandedPaths } = props;
+   const gt = useGT();
++  const renderActions = useContext(FileTreeActionsContext);
+   const [pendingSelection, setPendingSelection] = useState<{
+     readonly path: string;
+     readonly selectedPathAtPress: string | null;
+@@ -269,11 +287,17 @@ export function FileTreeBrowser(props: {
+       extraData={extraData}
+       contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 + (props.bottomPadding ?? 0) }}
+       refreshControl={
+-        <RefreshControl refreshing={props.isRefreshing} onRefresh={props.onRefresh} />
++        <RefreshControl
++          refreshing={props.isRefreshing}
++          onRefresh={async () => {
++            await props.onRefresh();
++          }}
++        />
+       }
+       renderItem={renderItem}
+       ListHeaderComponent={
+         <>
++          {renderActions?.()}
+           {props.error && props.entries.length > 0 ? (
+             <Text accessibilityRole="alert" className="mx-4 my-2 text-xs text-foreground-muted">
+               {props.error}
+diff --git a/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx b/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
+index b748e30aa340461c5b70e78930f61a630083c5d4..fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0 100644
+--- a/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
++++ b/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
+@@ -1,5 +1,9 @@
+ import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
+-import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
++import {
++  changedProjectEntryPath,
++  projectEntryPath,
++  projectPanelPath,
++} from "@t3tools/client-runtime/project-entry-path";
+ import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+ import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
+ import { environmentSession } from "../../state/session";
+@@ -64,6 +68,7 @@ import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
+ import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
+ import { FileMarkdownPreview } from "./FileMarkdownPreview";
+ import { FileTreeBrowser } from "./FileTreeBrowser";
++import { WorkspaceFileTree } from "./WorkspaceFileTree";
+ import { useFileTreeEntries } from "./useFileTreeEntries";
+ import { preloadWorkspaceFileContents } from "./preload-workspace-file";
+ import { buildNativeSourceCommentData } from "./nativeSourceFileAdapter";
+@@ -637,7 +642,10 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
+         onBack={handleReturnToThread}
+       />
+       <ScreenContent avoidsKeyboard>
+-        <FileTreeBrowser
++        <WorkspaceFileTree
++          cwd={cwd}
++          environmentId={environmentId}
++          clearSearch={() => setSearchQuery("")}
+           key={JSON.stringify([environmentId, cwd])}
+           revealSelection={entriesQuery.revealSelection}
+           expandedPaths={entriesQuery.expandedPaths}
+@@ -963,6 +971,13 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+     fileInspector.supported && environmentId !== null && cwd !== null ? (
+       <ThreadFileNavigatorPane
+         cwd={directoryPath ?? cwd}
++        readOnly={directoryPath !== null}
++        onEntryChange={(change) => {
++          if (!relativePath) return;
++          const next = changedProjectEntryPath(relativePath, change);
++          if (next === null) handleBack();
++          else if (next !== projectEntryPath(relativePath)) handleSelectFile(next);
++        }}
+         environmentId={environmentId}
+         projectName={directoryPath ?? projectName}
+         selectedPath={
+diff --git a/apps/mobile/src/features/files/WorkspaceFileTree.tsx b/apps/mobile/src/features/files/WorkspaceFileTree.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..5c349e565d0f2aa86611f54333645945e6f54652
+--- /dev/null
++++ b/apps/mobile/src/features/files/WorkspaceFileTree.tsx
+@@ -0,0 +1,114 @@
++import { ancestorDirectories } from "@t3tools/client-runtime/project-entry-path";
++import { useAtomValue } from "@effect/atom-react";
++import { projectEntryMenu, type ProjectEntryChange } from "@t3tools/client-runtime/state/projects";
++import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
++import type { ProjectEntry } from "@t3tools/contracts/project";
++import { useGT, useMessages } from "gt-react-native";
++import { useLayoutEffect, useRef, type ComponentProps } from "react";
++import { View } from "react-native";
++import { AppText as Text } from "../../components/ui/AppText";
++import { SymbolView } from "../../components/ui/AppSymbol";
++import * as Dialog from "../../components/ui/Dialog";
++import { Menu } from "../../components/ui/Menu";
++import { useStableCallback } from "../../lib/useStableCallback";
++import { appAtomRegistry } from "../../state/atom-registry";
++import { projectEnvironment } from "../../state/projects";
++import { serverEnvironment } from "../../state/server";
++import { FileTreeBrowser, FileTreeActionsContext } from "./FileTreeBrowser";
++
++export function WorkspaceFileTree(
++  props: ComponentProps<typeof FileTreeBrowser> & {
++    readonly environmentId: EnvironmentId;
++    readonly cwd: string | null;
++    readonly onEntryChange?: ((change: ProjectEntryChange) => void) | undefined;
++    readonly clearSearch: () => void;
++  },
++) {
++  const { environmentId, cwd, onEntryChange, clearSearch, ...tree } = props;
++  const gt = useGT();
++  const active = useRef(false);
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a command may finish after navigation unmounts this keyed tree
++  useLayoutEffect(() => {
++    active.current = true;
++    return () => {
++      active.current = false;
++    };
++  }, []);
++  const isActive = useStableCallback(() => active.current);
++  const menu = projectEntryMenu({
++    isActive,
++    environmentId,
++    cwd,
++    registry: appAtomRegistry,
++    commands: projectEnvironment,
++    config: useAtomValue(serverEnvironment.configValueAtom(environmentId)),
++    permissions: {
++      createFile: useAtomValue(projectEnvironment.createFile.permissionAtom(environmentId)),
++      createDirectory: useAtomValue(
++        projectEnvironment.createDirectory.permissionAtom(environmentId),
++      ),
++      renameEntry: useAtomValue(projectEnvironment.renameEntry.permissionAtom(environmentId)),
++      deleteEntry: useAtomValue(projectEnvironment.deleteEntry.permissionAtom(environmentId)),
++    },
++    messages: useMessages(),
++    confirm: (input) =>
++      new Promise((resolve) => {
++        void Dialog.confirm({
++          ...input,
++          onConfirm: () => resolve(true),
++          onCancel: () => resolve(false),
++        });
++      }),
++    prompt: (input) =>
++      new Promise((resolve) => {
++        void Dialog.prompt({ ...input, onConfirm: resolve, onCancel: () => resolve(undefined) });
++      }),
++    alert: Dialog.alert,
++    refresh: useStableCallback(async (path: string | null) => {
++      clearSearch();
++      await tree.onRefresh();
++      if (path && isActive()) {
++        tree.setExpandedPaths((current) => new Set([...current, ...ancestorDirectories(path)]));
++      }
++    }),
++    onEntryChange,
++    onCreateFile: tree.onSelectFile,
++  });
++  const renderActions = (entry?: ProjectEntry) => {
++    const items = menu(entry);
++    if (!items.length) return null;
++    const label = entry ? gt`Actions for ${{ path: entry.path }}` : gt`New file or folder`;
++    return (
++      <Menu
++        accessibilityRole="button"
++        accessibilityLabel={label}
++        actions={items.map((item) => ({
++          id: item.id,
++          title: item.title,
++          image: item.icon,
++          attributes: { destructive: item.destructive },
++        }))}
++        onPressAction={({ nativeEvent }) =>
++          items.find((item) => item.id === nativeEvent.event)?.onPress()
++        }
++      >
++        <View className="h-11 flex-row items-center justify-center gap-2 px-3">
++          <SymbolView
++            name={entry ? "ellipsis" : "plus"}
++            size={17}
++            tintColorClassName="accent-icon-muted"
++            type="monochrome"
++          />
++          {entry ? null : (
++            <Text className="font-t3-medium text-sm text-foreground-secondary">{label}</Text>
++          )}
++        </View>
++      </Menu>
++    );
++  };
++  return (
++    <FileTreeActionsContext.Provider value={renderActions}>
++      <FileTreeBrowser {...tree} />
++    </FileTreeActionsContext.Provider>
++  );
++}
+diff --git a/apps/mobile/src/features/files/thread-file-navigator-pane.tsx b/apps/mobile/src/features/files/thread-file-navigator-pane.tsx
+index 6e447f3fbe2f99d4e8d66f31533c8856cdc03776..9f1fce140180806339ff30c34d0c3ec28365e371 100644
+--- a/apps/mobile/src/features/files/thread-file-navigator-pane.tsx
++++ b/apps/mobile/src/features/files/thread-file-navigator-pane.tsx
+@@ -11,7 +11,8 @@ import { SheetPane } from "../../components/ui/SheetPane";
+ import { useEnvironmentQuery } from "../../state/query";
+ import { useEnvironmentConnection } from "../../state/presentation";
+ import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+-import { FileTreeBrowser } from "./FileTreeBrowser";
++import type { ProjectEntryChange } from "@t3tools/client-runtime/state/projects";
++import { WorkspaceFileTree } from "./WorkspaceFileTree";
+ import { useFileTreeEntries } from "./useFileTreeEntries";
+ import { preloadWorkspaceFileContents } from "./preload-workspace-file";
+ 
+@@ -20,6 +21,8 @@ export function ThreadFileNavigatorPane(props: {
+   readonly environmentId: EnvironmentId;
+   readonly projectName: string;
+   readonly selectedPath: string | null;
++  readonly onEntryChange?: (change: ProjectEntryChange) => void;
++  readonly readOnly?: boolean;
+   readonly onSelectFile: (path: string) => void;
+ }) {
+   const gt = useGT();
+@@ -58,7 +61,11 @@ export function ThreadFileNavigatorPane(props: {
+     });
+   };
+   const fileTree = (
+-    <FileTreeBrowser
++    <WorkspaceFileTree
++      environmentId={props.environmentId}
++      cwd={canReadFiles && !props.readOnly ? props.cwd : null}
++      onEntryChange={props.onEntryChange}
++      clearSearch={() => setSearchQuery("")}
+       key={workspaceKey}
+       revealSelection={entriesQuery.revealSelection}
+       expandedPaths={entriesQuery.expandedPaths}
+diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
+index 26f1fbbcba7dd57b8a1d8d2d850ec869d5ab03c8..e07a8c404647153b95818c2d896501064665dff8 100644
+--- a/apps/mobile/src/i18n/translations/de.json
++++ b/apps/mobile/src/i18n/translations/de.json
+@@ -8505,5 +8505,15 @@
+   "54f10de18c86ea21": ["Noch ", ["free"], " frei, wo G Code seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["Basiert auf T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": ["Aktionen für ", ["path"]],
++  "fadd26d61e42d7c7": "Neue Datei oder neuer Ordner",
++  "847c5a690474948e": "Gib einen Pfad relativ zum Arbeitsbereich ein. Fehlende Ordner werden erstellt.",
++  "c8f1a564df775b96": "Umbenennen",
++  "50438f6f8c6a1bfd": "Erstellen",
++  "4f6036e5b926d4db": ["„", ["relativePath"], "“ samt Inhalt endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
++  "00a02b04650ef833": ["„", ["relativePath"], "“ endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
++  "8e999a3e77c6d9cc": "Neue Datei",
++  "b746ff89419e03ef": "Neuer Ordner",
++  "62b9f9130781e985": "Umbenennen oder verschieben"
+ }
+diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
+index 5f6358b20314c8f18c613e6e35a980f791b26f02..0ba3946bc48a614809607d72d2f9ee91ad167dbe 100644
+--- a/apps/mobile/src/i18n/translations/en.json
++++ b/apps/mobile/src/i18n/translations/en.json
+@@ -7853,5 +7853,15 @@
+   "54f10de18c86ea21": [["free"], " left where G Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["Based on T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": ["Actions for ", ["path"]],
++  "fadd26d61e42d7c7": "New file or folder",
++  "847c5a690474948e": "Enter a workspace-relative path. Missing folders will be created.",
++  "c8f1a564df775b96": "Rename",
++  "50438f6f8c6a1bfd": "Create",
++  "4f6036e5b926d4db": ["Permanently delete “", ["relativePath"], "” and all its contents? This cannot be undone."],
++  "00a02b04650ef833": ["Permanently delete “", ["relativePath"], "”? This cannot be undone."],
++  "8e999a3e77c6d9cc": "New file",
++  "b746ff89419e03ef": "New folder",
++  "62b9f9130781e985": "Rename or move"
+ }
+diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
+index 1ef8b064f56cf6f2b9900b5b43c94d5cd97c6ad8..5e7b94fbd7bb2d777aaedd02fb381efc7b1c3707 100644
+--- a/apps/mobile/src/i18n/translations/es.json
++++ b/apps/mobile/src/i18n/translations/es.json
+@@ -8345,5 +8345,15 @@
+   "54f10de18c86ea21": ["Quedan ", ["free"], " donde G Code guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["Basado en T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": ["Acciones para ", ["path"]],
++  "fadd26d61e42d7c7": "Nuevo archivo o carpeta",
++  "847c5a690474948e": "Introduce una ruta relativa al espacio de trabajo. Se crearán las carpetas que falten.",
++  "c8f1a564df775b96": "Renombrar",
++  "50438f6f8c6a1bfd": "Crear",
++  "4f6036e5b926d4db": ["¿Eliminar «", ["relativePath"], "» y todo su contenido de forma permanente? Esta acción no se puede deshacer."],
++  "00a02b04650ef833": ["¿Eliminar «", ["relativePath"], "» de forma permanente? Esta acción no se puede deshacer."],
++  "8e999a3e77c6d9cc": "Nuevo archivo",
++  "b746ff89419e03ef": "Nueva carpeta",
++  "62b9f9130781e985": "Renombrar o mover"
+ }
+diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
+index 266dfa42be5897e80fe892fe544b3ae68d21768e..1ee09cbc16d2624ef78f0f8977ef71c5cf1a2d8a 100644
+--- a/apps/mobile/src/i18n/translations/fr.json
++++ b/apps/mobile/src/i18n/translations/fr.json
+@@ -8365,5 +8365,15 @@
+   "54f10de18c86ea21": ["Il reste ", ["free"], " là où G Code conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["Basé sur T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": ["Actions pour ", ["path"]],
++  "fadd26d61e42d7c7": "Nouveau fichier ou dossier",
++  "847c5a690474948e": "Saisissez un chemin relatif à l’espace de travail. Les dossiers manquants seront créés.",
++  "c8f1a564df775b96": "Renommer",
++  "50438f6f8c6a1bfd": "Créer",
++  "4f6036e5b926d4db": ["Supprimer définitivement « ", ["relativePath"], " » et tout son contenu ? Cette action est irréversible."],
++  "00a02b04650ef833": ["Supprimer définitivement « ", ["relativePath"], " » ? Cette action est irréversible."],
++  "8e999a3e77c6d9cc": "Nouveau fichier",
++  "b746ff89419e03ef": "Nouveau dossier",
++  "62b9f9130781e985": "Renommer ou déplacer"
+ }
+diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
+index b91a725b642f05ad7a1adcc6d8f3e1096c4c90d9..3e583e1a9173fbbfb457f3a1066d0b5efa371d75 100644
+--- a/apps/mobile/src/i18n/translations/ja.json
++++ b/apps/mobile/src/i18n/translations/ja.json
+@@ -8361,5 +8361,15 @@
+   "54f10de18c86ea21": ["G Code がデータとワークツリーを保存している場所の残りは ", ["free"], " です。いっぱいになるとエージェントは失敗します。不要になったワークツリーを削除してください。"],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["T3 Code ", ["version"], " をベースにしています"],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": [["path"], " の操作"],
++  "fadd26d61e42d7c7": "新しいファイルまたはフォルダ",
++  "847c5a690474948e": "ワークスペースからの相対パスを入力してください。存在しないフォルダは作成されます。",
++  "c8f1a564df775b96": "名前を変更",
++  "50438f6f8c6a1bfd": "作成",
++  "4f6036e5b926d4db": ["「", ["relativePath"], "」とそのすべての内容を完全に削除しますか？この操作は取り消せません。"],
++  "00a02b04650ef833": ["「", ["relativePath"], "」を完全に削除しますか？この操作は取り消せません。"],
++  "8e999a3e77c6d9cc": "新しいファイル",
++  "b746ff89419e03ef": "新しいフォルダ",
++  "62b9f9130781e985": "名前の変更または移動"
+ }
+diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
+index b137657d1149bd1c89fb057136881e47d50727e3..c8bcb7381167aba01e7c1e010f5d3dba37b3cf6f 100644
+--- a/apps/mobile/src/i18n/translations/ko.json
++++ b/apps/mobile/src/i18n/translations/ko.json
+@@ -7625,5 +7625,15 @@
+   "54f10de18c86ea21": ["G Code가 데이터와 워크트리를 보관하는 곳에 ", ["free"], " 남았습니다. 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["T3 Code ", ["version"], " 기반"],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": [["path"], " 작업"],
++  "fadd26d61e42d7c7": "새 파일 또는 폴더",
++  "847c5a690474948e": "작업 공간을 기준으로 상대 경로를 입력하세요. 없는 폴더는 자동으로 생성됩니다.",
++  "c8f1a564df775b96": "이름 변경",
++  "50438f6f8c6a1bfd": "만들기",
++  "4f6036e5b926d4db": ["‘", ["relativePath"], "’ 및 모든 내용을 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다."],
++  "00a02b04650ef833": ["‘", ["relativePath"], "’을(를) 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다."],
++  "8e999a3e77c6d9cc": "새 파일",
++  "b746ff89419e03ef": "새 폴더",
++  "62b9f9130781e985": "이름 변경 또는 이동"
+ }
+diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
+index 44bb877ec96556dd53e9059aa245162e3cffb3ce..4cee97ba93e90f1d7119ea374015a7af43c3d901 100644
+--- a/apps/mobile/src/i18n/translations/pl.json
++++ b/apps/mobile/src/i18n/translations/pl.json
+@@ -8985,5 +8985,15 @@
+   "54f10de18c86ea21": ["Zostało ", ["free"], " tam, gdzie G Code trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["Na podstawie T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": ["Działania dla ", ["path"]],
++  "fadd26d61e42d7c7": "Nowy plik lub folder",
++  "847c5a690474948e": "Podaj ścieżkę względem obszaru roboczego. Brakujące foldery zostaną utworzone.",
++  "c8f1a564df775b96": "Zmień nazwę",
++  "50438f6f8c6a1bfd": "Utwórz",
++  "4f6036e5b926d4db": ["Trwale usunąć „", ["relativePath"], "” wraz z całą zawartością? Tej operacji nie można cofnąć."],
++  "00a02b04650ef833": ["Trwale usunąć „", ["relativePath"], "”? Tej operacji nie można cofnąć."],
++  "8e999a3e77c6d9cc": "Nowy plik",
++  "b746ff89419e03ef": "Nowy folder",
++  "62b9f9130781e985": "Zmień nazwę lub przenieś"
+ }
+diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
+index 03cccfb90b751422e1a270765a17bca4fcef27c7..9371977e2ea50cd33922b8a5f2d11a9e0cc29047 100644
+--- a/apps/mobile/src/i18n/translations/pt-BR.json
++++ b/apps/mobile/src/i18n/translations/pt-BR.json
+@@ -8309,5 +8309,15 @@
+   "54f10de18c86ea21": ["Restam ", ["free"], " onde o G Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["Baseado no T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": ["Ações para ", ["path"]],
++  "fadd26d61e42d7c7": "Novo arquivo ou pasta",
++  "847c5a690474948e": "Digite um caminho relativo ao espaço de trabalho. As pastas ausentes serão criadas.",
++  "c8f1a564df775b96": "Renomear",
++  "50438f6f8c6a1bfd": "Criar",
++  "4f6036e5b926d4db": ["Excluir “", ["relativePath"], "” e todo o conteúdo permanentemente? Esta ação não pode ser desfeita."],
++  "00a02b04650ef833": ["Excluir “", ["relativePath"], "” permanentemente? Esta ação não pode ser desfeita."],
++  "8e999a3e77c6d9cc": "Novo arquivo",
++  "b746ff89419e03ef": "Nova pasta",
++  "62b9f9130781e985": "Renomear ou mover"
+ }
+diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
+index 6de0fd200f1d77e1a36b1bdaa765e55dbc5c1013..a8da439ba21493c55066d624780f8554e432674e 100644
+--- a/apps/mobile/src/i18n/translations/ru.json
++++ b/apps/mobile/src/i18n/translations/ru.json
+@@ -8796,5 +8796,15 @@
+   "54f10de18c86ea21": ["Там, где G Code хранит данные и рабочие деревья, осталось ", ["free"], ". Когда место закончится, агенты начнут завершаться с ошибкой. Удалите ненужные рабочие деревья."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["На основе T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": ["Действия для ", ["path"]],
++  "fadd26d61e42d7c7": "Новый файл или папка",
++  "847c5a690474948e": "Введите путь относительно рабочей области. Недостающие папки будут созданы.",
++  "c8f1a564df775b96": "Переименовать",
++  "50438f6f8c6a1bfd": "Создать",
++  "4f6036e5b926d4db": ["Удалить «", ["relativePath"], "» со всем содержимым навсегда? Это действие нельзя отменить."],
++  "00a02b04650ef833": ["Удалить «", ["relativePath"], "» навсегда? Это действие нельзя отменить."],
++  "8e999a3e77c6d9cc": "Новый файл",
++  "b746ff89419e03ef": "Новая папка",
++  "62b9f9130781e985": "Переименовать или переместить"
+ }
+diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
+index dfc2ef7d22b00f65dfa9df0b5a4ebd1e88b02e78..e77fdeb0e8424f9ce2b2811d3a052de615e95aa1 100644
+--- a/apps/mobile/src/i18n/translations/sv.json
++++ b/apps/mobile/src/i18n/translations/sv.json
+@@ -8105,5 +8105,15 @@
+   "54f10de18c86ea21": [["free"], " kvar där G Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["Baserad på T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": ["Åtgärder för ", ["path"]],
++  "fadd26d61e42d7c7": "Ny fil eller mapp",
++  "847c5a690474948e": "Ange en sökväg relativt arbetsytan. Mappar som saknas skapas.",
++  "c8f1a564df775b96": "Byt namn",
++  "50438f6f8c6a1bfd": "Skapa",
++  "4f6036e5b926d4db": ["Ta bort ”", ["relativePath"], "” och allt innehåll permanent? Det går inte att ångra."],
++  "00a02b04650ef833": ["Ta bort ”", ["relativePath"], "” permanent? Det går inte att ångra."],
++  "8e999a3e77c6d9cc": "Ny fil",
++  "b746ff89419e03ef": "Ny mapp",
++  "62b9f9130781e985": "Byt namn eller flytta"
+ }
+diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
+index 682875915a37c1a21daf9b5c6b27d7417b2dcb56..b7188cb7f992c3a5470709f8a76c069d5715f415 100644
+--- a/apps/mobile/src/i18n/translations/zh.json
++++ b/apps/mobile/src/i18n/translations/zh.json
+@@ -7404,5 +7404,15 @@
+   "54f10de18c86ea21": ["G Code 存放数据和工作树的位置还剩 ", ["free"], "。空间用尽后智能体会失败。请删除不再需要的工作树。"],
+   "41f947ea98940909": "G Code, Threads",
+   "cffe61a7519efb22": ["基于 T3 Code ", ["version"]],
+-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
++  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
++  "dc76c24b8740fb35": [["path"], " 的操作"],
++  "fadd26d61e42d7c7": "新建文件或文件夹",
++  "847c5a690474948e": "请输入相对于工作区的路径。系统将创建缺失的文件夹。",
++  "c8f1a564df775b96": "重命名",
++  "50438f6f8c6a1bfd": "创建",
++  "4f6036e5b926d4db": ["永久删除“", ["relativePath"], "”及其所有内容？此操作无法撤销。"],
++  "00a02b04650ef833": ["永久删除“", ["relativePath"], "”？此操作无法撤销。"],
++  "8e999a3e77c6d9cc": "新建文件",
++  "b746ff89419e03ef": "新建文件夹",
++  "62b9f9130781e985": "重命名或移动"
+ }
 diff --git a/apps/server/src/auth/RpcAuthorization.test.ts b/apps/server/src/auth/RpcAuthorization.test.ts
 index 16f38f1596ff98786ea5ef6bf783b937377c50c7..4cb5c4a7b271649be64a1046944ee3b787f76743 100644
 --- a/apps/server/src/auth/RpcAuthorization.test.ts
@@ -1733,10 +2682,10 @@ index 9a742f426f7d9f10d776bcd71d02aa097df73fe8..5c9c26714951213e604c2b2bc4c2da5a
      if (file?.saved !== false) return false;
      // An edit taken back leaves the text the file already holds.
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index e6f0a902906417d34e0ecf7a0e3edb1821b8e14e..7b8c9dd1ecc85d973924ab5f1786ae56db79dc54 100644
+index e6f0a902906417d34e0ecf7a0e3edb1821b8e14e..15aec1bab12ae7ae27254fde69cf43b8c3077cc1 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -13434,5 +13434,28 @@
+@@ -13434,5 +13434,32 @@
    "76185a608b08fc36": "gcode konnte nicht installiert werden",
    "f3c9d571827c4a3d": "gcode konnte nicht entfernt werden",
    "12c34fefa04d0e49": ["Die CLI von G Code als `gcode` in jedem Terminal in WSL (", ["distro"], ") ausführen."],
@@ -1764,13 +2713,17 @@ index e6f0a902906417d34e0ecf7a0e3edb1821b8e14e..7b8c9dd1ecc85d973924ab5f1786ae56
 +  "aba29e77e52bca46": "Löschen",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "Gib einen Pfad relativ zum Arbeitsbereich ein. Fehlende Ordner werden erstellt.",
++  "4f6036e5b926d4db": ["„", ["relativePath"], "“ samt Inhalt endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
++  "00a02b04650ef833": ["„", ["relativePath"], "“ endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
++  "62b9f9130781e985": "Umbenennen oder verschieben"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index b3e7e35140875ed876229c6714631b12fe32a382..1f8e4161f444366cca1589e44a22333420c48bf4 100644
+index b3e7e35140875ed876229c6714631b12fe32a382..a4f7dea6d957ba0ce6ecee76601cbb6ad8fed194 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -12651,5 +12651,28 @@
+@@ -12651,5 +12651,32 @@
    "76185a608b08fc36": "Could not install gcode",
    "f3c9d571827c4a3d": "Could not remove gcode",
    "12c34fefa04d0e49": ["Run G Code's CLI as `gcode` from any terminal in WSL (", ["distro"], ")."],
@@ -1798,13 +2751,17 @@ index b3e7e35140875ed876229c6714631b12fe32a382..1f8e4161f444366cca1589e44a223334
 +  "aba29e77e52bca46": "Delete",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "Enter a workspace-relative path. Missing folders will be created.",
++  "4f6036e5b926d4db": ["Permanently delete “", ["relativePath"], "” and all its contents? This cannot be undone."],
++  "00a02b04650ef833": ["Permanently delete “", ["relativePath"], "”? This cannot be undone."],
++  "62b9f9130781e985": "Rename or move"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 9c3515c6d2c4ed7cca782e499b3bfccd366b96bd..e275394f80b3b4e9fb8c5abad9ff3433bbb3e11e 100644
+index 9c3515c6d2c4ed7cca782e499b3bfccd366b96bd..bf7e554425c9ca0da77c94408c48b41aec6d77ea 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -13191,5 +13191,28 @@
+@@ -13191,5 +13191,32 @@
    "76185a608b08fc36": "No se pudo instalar gcode",
    "f3c9d571827c4a3d": "No se pudo quitar gcode",
    "12c34fefa04d0e49": ["Ejecuta la CLI de G Code como `gcode` desde cualquier terminal en WSL (", ["distro"], ")."],
@@ -1832,13 +2789,17 @@ index 9c3515c6d2c4ed7cca782e499b3bfccd366b96bd..e275394f80b3b4e9fb8c5abad9ff3433
 +  "aba29e77e52bca46": "Eliminar",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "Introduce una ruta relativa al espacio de trabajo. Se crearán las carpetas que falten.",
++  "4f6036e5b926d4db": ["¿Eliminar «", ["relativePath"], "» y todo su contenido de forma permanente? Esta acción no se puede deshacer."],
++  "00a02b04650ef833": ["¿Eliminar «", ["relativePath"], "» de forma permanente? Esta acción no se puede deshacer."],
++  "62b9f9130781e985": "Renombrar o mover"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 740e981a873d33ff262fc71318f86a32a42ee24e..6d14c6caccfd12d6a2f8733d942fa1f6eb554f81 100644
+index 740e981a873d33ff262fc71318f86a32a42ee24e..13ac32b99a1d652fe3654b7c3dac639844fa8e88 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -13244,5 +13244,28 @@
+@@ -13244,5 +13244,32 @@
    "76185a608b08fc36": "Impossible d’installer gcode",
    "f3c9d571827c4a3d": "Impossible de supprimer gcode",
    "12c34fefa04d0e49": ["Exécutez la CLI de G Code sous le nom `gcode` depuis n’importe quel terminal dans WSL (", ["distro"], ")."],
@@ -1866,13 +2827,17 @@ index 740e981a873d33ff262fc71318f86a32a42ee24e..6d14c6caccfd12d6a2f8733d942fa1f6
 +  "aba29e77e52bca46": "Supprimer",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "Saisissez un chemin relatif à l’espace de travail. Les dossiers manquants seront créés.",
++  "4f6036e5b926d4db": ["Supprimer définitivement « ", ["relativePath"], " » et tout son contenu ? Cette action est irréversible."],
++  "00a02b04650ef833": ["Supprimer définitivement « ", ["relativePath"], " » ? Cette action est irréversible."],
++  "62b9f9130781e985": "Renommer ou déplacer"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 1e545d065ae29dba667570e02cdabcb74c999ec7..5eba630351e1d5eebc1fc36586a1214db7674ebd 100644
+index 1e545d065ae29dba667570e02cdabcb74c999ec7..99d0edae8887119f9d793381f13c8f2c983b30ce 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -13267,5 +13267,28 @@
+@@ -13267,5 +13267,32 @@
    "76185a608b08fc36": "gcode をインストールできませんでした",
    "f3c9d571827c4a3d": "gcode を削除できませんでした",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ") のどのターミナルからでも、G Code の CLI を `gcode` として実行できるようにします。"],
@@ -1900,13 +2865,17 @@ index 1e545d065ae29dba667570e02cdabcb74c999ec7..5eba630351e1d5eebc1fc36586a1214d
 +  "aba29e77e52bca46": "削除",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "ワークスペースからの相対パスを入力してください。存在しないフォルダは作成されます。",
++  "4f6036e5b926d4db": ["「", ["relativePath"], "」とそのすべての内容を完全に削除しますか？この操作は取り消せません。"],
++  "00a02b04650ef833": ["「", ["relativePath"], "」を完全に削除しますか？この操作は取り消せません。"],
++  "62b9f9130781e985": "名前の変更または移動"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index cb75a496d2404334b4fb8091ed3898f081b327cf..4e418ec7751d28c0bc8b77876c7bbe69fea37c3c 100644
+index cb75a496d2404334b4fb8091ed3898f081b327cf..3fdfef631a2d77727b0eaad17d52901f3d62da42 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -12425,5 +12425,28 @@
+@@ -12425,5 +12425,32 @@
    "76185a608b08fc36": "gcode를 설치할 수 없습니다",
    "f3c9d571827c4a3d": "gcode를 제거할 수 없습니다",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ")의 어느 터미널에서나 G Code의 CLI를 `gcode`로 실행합니다."],
@@ -1934,13 +2903,17 @@ index cb75a496d2404334b4fb8091ed3898f081b327cf..4e418ec7751d28c0bc8b77876c7bbe69
 +  "aba29e77e52bca46": "삭제",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "작업 공간을 기준으로 상대 경로를 입력하세요. 없는 폴더는 자동으로 생성됩니다.",
++  "4f6036e5b926d4db": ["‘", ["relativePath"], "’ 및 모든 내용을 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다."],
++  "00a02b04650ef833": ["‘", ["relativePath"], "’을(를) 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다."],
++  "62b9f9130781e985": "이름 변경 또는 이동"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index f72d7132923477ecf1f6f5d55ba33f7d77c7f3f7..995ef2fffb7f8f192a570e407bae469262d026af 100644
+index f72d7132923477ecf1f6f5d55ba33f7d77c7f3f7..ad980bf77c565a881b81f5cca77ffbdb1a18df2a 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -14058,5 +14058,28 @@
+@@ -14058,5 +14058,32 @@
    "76185a608b08fc36": "Nie udało się zainstalować gcode",
    "f3c9d571827c4a3d": "Nie udało się usunąć gcode",
    "12c34fefa04d0e49": ["Uruchamiaj CLI G Code jako `gcode` z dowolnego terminala w WSL (", ["distro"], ")."],
@@ -1968,13 +2941,17 @@ index f72d7132923477ecf1f6f5d55ba33f7d77c7f3f7..995ef2fffb7f8f192a570e407bae4692
 +  "aba29e77e52bca46": "Usuń",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "Podaj ścieżkę względem obszaru roboczego. Brakujące foldery zostaną utworzone.",
++  "4f6036e5b926d4db": ["Trwale usunąć „", ["relativePath"], "” wraz z całą zawartością? Tej operacji nie można cofnąć."],
++  "00a02b04650ef833": ["Trwale usunąć „", ["relativePath"], "”? Tej operacji nie można cofnąć."],
++  "62b9f9130781e985": "Zmień nazwę lub przenieś"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index ffd6d0af835f5d6aee6b488c4e176caf86f4193a..f6c92d4b0814480992600075015033d6e077afb5 100644
+index ffd6d0af835f5d6aee6b488c4e176caf86f4193a..dc3d2d20cdfe34365d9a26178a0f8a4196e8ba09 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -13145,5 +13145,28 @@
+@@ -13145,5 +13145,32 @@
    "76185a608b08fc36": "Não foi possível instalar o gcode",
    "f3c9d571827c4a3d": "Não foi possível remover o gcode",
    "12c34fefa04d0e49": ["Execute o CLI do G Code como `gcode` em qualquer terminal no WSL (", ["distro"], ")."],
@@ -2002,13 +2979,17 @@ index ffd6d0af835f5d6aee6b488c4e176caf86f4193a..f6c92d4b0814480992600075015033d6
 +  "aba29e77e52bca46": "Excluir",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "Digite um caminho relativo ao espaço de trabalho. As pastas ausentes serão criadas.",
++  "4f6036e5b926d4db": ["Excluir “", ["relativePath"], "” e todo o conteúdo permanentemente? Esta ação não pode ser desfeita."],
++  "00a02b04650ef833": ["Excluir “", ["relativePath"], "” permanentemente? Esta ação não pode ser desfeita."],
++  "62b9f9130781e985": "Renomear ou mover"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 26e7c9a4bb4e41183ed5d3bd6d5a01cd491e3f3b..b7286541f4f96c399cb5178333e5bed76f1f123b 100644
+index 26e7c9a4bb4e41183ed5d3bd6d5a01cd491e3f3b..c6080516fe89cfd259c615289d5c6f90f53cdba3 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -13940,5 +13940,28 @@
+@@ -13940,5 +13940,32 @@
    "76185a608b08fc36": "Не удалось установить gcode",
    "f3c9d571827c4a3d": "Не удалось удалить gcode",
    "12c34fefa04d0e49": ["Запускайте CLI G Code как `gcode` из любого терминала в WSL (", ["distro"], ")."],
@@ -2036,13 +3017,17 @@ index 26e7c9a4bb4e41183ed5d3bd6d5a01cd491e3f3b..b7286541f4f96c399cb5178333e5bed7
 +  "aba29e77e52bca46": "Удалить",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "Введите путь относительно рабочей области. Недостающие папки будут созданы.",
++  "4f6036e5b926d4db": ["Удалить «", ["relativePath"], "» со всем содержимым навсегда? Это действие нельзя отменить."],
++  "00a02b04650ef833": ["Удалить «", ["relativePath"], "» навсегда? Это действие нельзя отменить."],
++  "62b9f9130781e985": "Переименовать или переместить"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 2e3b6b0875e7635717ffb636c977f0acc1f882c1..ba339574a0193fad971e0f60cfd36a72e57783e5 100644
+index 2e3b6b0875e7635717ffb636c977f0acc1f882c1..ff9a0ed787b7cc38d9afca9e8672d066c00df42c 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -12925,5 +12925,28 @@
+@@ -12925,5 +12925,32 @@
    "76185a608b08fc36": "Kunde inte installera gcode",
    "f3c9d571827c4a3d": "Kunde inte ta bort gcode",
    "12c34fefa04d0e49": ["Kör G Codes CLI som `gcode` från valfri terminal i WSL (", ["distro"], ")."],
@@ -2070,13 +3055,17 @@ index 2e3b6b0875e7635717ffb636c977f0acc1f882c1..ba339574a0193fad971e0f60cfd36a72
 +  "aba29e77e52bca46": "Ta bort",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "Ange en sökväg relativt arbetsytan. Mappar som saknas skapas.",
++  "4f6036e5b926d4db": ["Ta bort ”", ["relativePath"], "” och allt innehåll permanent? Det går inte att ångra."],
++  "00a02b04650ef833": ["Ta bort ”", ["relativePath"], "” permanent? Det går inte att ångra."],
++  "62b9f9130781e985": "Byt namn eller flytta"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 026e786e5d007cc1dd7588a32b7bd3f55c853ede..bacd0c8787b7a1661d1b58a65e4f7f3d31e032d5 100644
+index 026e786e5d007cc1dd7588a32b7bd3f55c853ede..2ca5f4612cf099cd46f54d4179516a5c2c398189 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -12212,5 +12212,28 @@
+@@ -12212,5 +12212,32 @@
    "76185a608b08fc36": "无法安装 gcode",
    "f3c9d571827c4a3d": "无法移除 gcode",
    "12c34fefa04d0e49": ["在 WSL (", ["distro"], ") 的任意终端通过 `gcode` 运行 G Code 的 CLI。"],
@@ -2104,13 +3093,17 @@ index 026e786e5d007cc1dd7588a32b7bd3f55c853ede..bacd0c8787b7a1661d1b58a65e4f7f3d
 +  "aba29e77e52bca46": "删除",
 +  "8e999a3e77c6d9cc": "New file",
 +  "b746ff89419e03ef": "New folder",
-+  "dda0b75fc5854fda": "Delete"
++  "dda0b75fc5854fda": "Delete",
++  "847c5a690474948e": "请输入相对于工作区的路径。系统将创建缺失的文件夹。",
++  "4f6036e5b926d4db": ["永久删除“", ["relativePath"], "”及其所有内容？此操作无法撤销。"],
++  "00a02b04650ef833": ["永久删除“", ["relativePath"], "”？此操作无法撤销。"],
++  "62b9f9130781e985": "重命名或移动"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index 40a8ccb00484e3c92a0657f1c34b7f22bd4d0bc8..f5fac8d4bfde19fe181f044fd908a4b210cc8aae 100644
+index 40a8ccb00484e3c92a0657f1c34b7f22bd4d0bc8..ba5fdb7f89b5b1978cfb17ecb10ab00fca928d8a 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
-@@ -216,6 +216,19 @@ Select an image or video attachment or link to preview it.
+@@ -216,6 +216,21 @@ Select an image or video attachment or link to preview it.
  
  File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
  
@@ -2126,6 +3119,8 @@ index 40a8ccb00484e3c92a0657f1c34b7f22bd4d0bc8..f5fac8d4bfde19fe181f044fd908a4b2
 +Files outside the workspace remain read-only.
 +
 +Right-click a file or folder in **Files** to rename or permanently delete it. Rename accepts a workspace-relative path and creates missing destination folders. It never replaces an existing entry. Deleting a folder also deletes its contents. Save pending edits before changing the open file or its folder. These actions require filesystem write permission and a server that supports them.
++
++On mobile, open **Files** and choose **New file or folder**. Use the menu beside a file or folder to rename, move, or delete it. To move an entry, choose **Rename or move** and enter its new path from the workspace root.
 +
  ## Files outside the workspace
  
@@ -2144,10 +3139,10 @@ index 88f3f08afbd6ae1ad55eff52ebde97b7d8840337..fd85ef0dd8169890a2a5651b00ef3c67
  
  See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) for step-by-step connection diagnostics, and [Outside agents](./outside-agents.md) for MCP connections.
 diff --git a/packages/client-runtime/src/projectEntryPath.ts b/packages/client-runtime/src/projectEntryPath.ts
-index ca625ff41b94482c3e9a24d3246b08ecf5b40832..66b49dc4215fc959619499a63b024e61e6559269 100644
+index ca625ff41b94482c3e9a24d3246b08ecf5b40832..e0dd60ab26bcff51c4b8a563ed3624eaa2e5d7f8 100644
 --- a/packages/client-runtime/src/projectEntryPath.ts
 +++ b/packages/client-runtime/src/projectEntryPath.ts
-@@ -7,3 +7,8 @@ export function projectPanelPath(path: string): string {
+@@ -7,3 +7,29 @@ export function projectPanelPath(path: string): string {
  export function projectEntryPath(path: string): string {
    return path.startsWith("./~/") || path.startsWith("./~\\") ? path.slice(2) : path;
  }
@@ -2155,6 +3150,27 @@ index ca625ff41b94482c3e9a24d3246b08ecf5b40832..66b49dc4215fc959619499a63b024e61
 +export function projectEntryContains(entry: string, path: string): boolean {
 +  const file = projectEntryPath(path);
 +  return file === entry || file.startsWith(`${entry}/`);
++}
++
++export function changedProjectEntryPath(
++  path: string,
++  change: { readonly path: string; readonly newPath: string | null },
++): string | null {
++  const entry = projectEntryPath(path);
++  if (!projectEntryContains(change.path, entry)) return entry;
++  return change.newPath === null ? null : change.newPath + entry.slice(change.path.length);
++}
++
++export function ancestorDirectories(
++  relativePath: string | null | undefined,
++): ReadonlyArray<string> {
++  if (!relativePath) return [];
++  const parts = relativePath.split("/").filter(Boolean);
++  const ancestors: string[] = [];
++  for (let index = 1; index < parts.length; index += 1) {
++    ancestors.push(parts.slice(0, index).join("/"));
++  }
++  return ancestors;
 +}
 diff --git a/packages/client-runtime/src/state/fileMetadata.ts b/packages/client-runtime/src/state/fileMetadata.ts
 index e71a77d6220208e76fc0bf13795b177eec786bb7..fb22ff94c6e8b3a223a0533447b363b6b4dc2a33 100644
@@ -2425,6 +3441,152 @@ index b2f254098b580504514b902f6301dcec280343ab..b142b3a80d9553eef6f041a2b413deeb
      writeFile: createEnvironmentRpcCommand(runtime, {
        label: "environment-data:projects:write-file",
        tag: WS_METHODS.projectsWriteFile,
+diff --git a/packages/client-runtime/src/state/projectEntryMenu.ts b/packages/client-runtime/src/state/projectEntryMenu.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..1558f7d1c1d6de7058684c79a085b87612a67ba6
+--- /dev/null
++++ b/packages/client-runtime/src/state/projectEntryMenu.ts
+@@ -0,0 +1,128 @@
++import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
++import type { ProjectEntry } from "@t3tools/contracts/project";
++import type { ServerConfig } from "@t3tools/contracts/server";
++import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
++import { msg, type M } from "gt-i18n";
++import type { createProjectEnvironmentAtoms } from "./projectCommands.ts";
++import { atomCommandFailureMessage, runAtomCommand } from "./runtime.ts";
++
++export interface ProjectEntryChange {
++  readonly path: string;
++  readonly newPath: string | null;
++}
++
++type EntryCommand = "createFile" | "createDirectory" | "renameEntry" | "deleteEntry";
++type Item = {
++  id: EntryCommand;
++  title: string;
++  icon: string;
++  destructive: boolean;
++  onPress: () => void;
++};
++
++export function projectEntryMenu(options: {
++  readonly isActive?: () => boolean;
++  readonly environmentId: EnvironmentId;
++  readonly cwd: string | null;
++  readonly registry: AtomRegistry.AtomRegistry;
++  readonly commands: Pick<ReturnType<typeof createProjectEnvironmentAtoms>, EntryCommand>;
++  readonly config: ServerConfig | null | undefined;
++  readonly permissions: Record<EntryCommand, boolean>;
++  readonly messages: M;
++  readonly prompt: (input: {
++    title: string;
++    message: string;
++    initialValue: string;
++    confirmText: string;
++  }) => Promise<string | undefined>;
++  readonly confirm: (input: {
++    title: string;
++    message: string;
++    confirmText: string;
++    destructive: boolean;
++  }) => Promise<boolean>;
++  readonly alert: (title: string, message: string) => void;
++  readonly refresh: (reveal: string | null) => void;
++  readonly onCreateFile: (path: string) => void;
++  readonly onEntryChange?: ((change: ProjectEntryChange) => void) | undefined;
++}) {
++  const { messages: m, cwd, environmentId, commands, config, permissions, registry } = options;
++  return (entry?: ProjectEntry): Item[] => {
++    const items: Item[] = [];
++    if (cwd === null || (entry && entry.path.trim() !== entry.path)) return items;
++    const add = (id: EntryCommand, title: string, icon: string) => {
++      if (!permissions[id]) return;
++      const perform = async () => {
++        const source = entry?.path ?? "";
++        const relativePath =
++          id === "deleteEntry"
++            ? source
++            : (
++                await options.prompt({
++                  title,
++                  message: m(
++                    msg("Enter a workspace-relative path. Missing folders will be created."),
++                  ),
++                  initialValue: id === "renameEntry" || !source ? source : source + "/",
++                  confirmText: id === "renameEntry" ? m(msg("Rename")) : m(msg("Create")),
++                })
++              )?.trim();
++        if (!relativePath || (id === "renameEntry" && relativePath === source)) return;
++        if (
++          id === "deleteEntry" &&
++          !(await options.confirm({
++            title,
++            message:
++              entry?.kind === "directory"
++                ? m(
++                    msg`Permanently delete “${{ relativePath }}” and all its contents? This cannot be undone.`,
++                  )
++                : m(msg`Permanently delete “${{ relativePath }}”? This cannot be undone.`),
++            confirmText: m(msg("Delete")),
++            destructive: true,
++          }))
++        )
++          return;
++        if (options.isActive?.() === false) return;
++        const target = { environmentId, input: { cwd, relativePath } };
++        const report = { reportFailure: false };
++        const result =
++          id === "renameEntry"
++            ? await runAtomCommand(
++                registry,
++                commands.renameEntry,
++                {
++                  environmentId,
++                  input: { cwd, relativePath: source, newRelativePath: relativePath },
++                },
++                report,
++              )
++            : id === "deleteEntry"
++              ? await runAtomCommand(registry, commands.deleteEntry, target, report)
++              : await runAtomCommand(registry, commands[id], target, report);
++        if (options.isActive?.() === false) return;
++        if (result._tag === "Failure") {
++          options.alert(title, atomCommandFailureMessage(result, m));
++          return;
++        }
++        const path = id === "deleteEntry" ? null : result.value.relativePath;
++        options.refresh(path);
++        if (id === "createFile") options.onCreateFile(result.value.relativePath);
++        if (id === "renameEntry" || id === "deleteEntry") {
++          options.onEntryChange?.({ path: source, newPath: path });
++        }
++      };
++      items.push({ id, title, icon, destructive: id === "deleteEntry", onPress: perform });
++    };
++    if (!entry || entry.kind === "directory") {
++      if (config?.workspaceFileCreation) add("createFile", m(msg("New file")), "doc.badge.plus");
++      if (config?.workspaceDirectoryCreation)
++        add("createDirectory", m(msg("New folder")), "folder.badge.plus");
++    }
++    if (entry && config?.workspaceEntryMutations) {
++      add("renameEntry", m(msg("Rename or move")), "pencil");
++      add("deleteEntry", m(msg("Delete")), "trash");
++    }
++    return items;
++  };
++}
+diff --git a/packages/client-runtime/src/state/projects.ts b/packages/client-runtime/src/state/projects.ts
+index 66ee9a6dbc2f566f7d1bf673f94166ce4b5686e9..4b16534305fcbfd5fd02c3b149afe03a22233df8 100644
+--- a/packages/client-runtime/src/state/projects.ts
++++ b/packages/client-runtime/src/state/projects.ts
+@@ -257,6 +257,7 @@ export function canNavigateUp(currentPath: string): boolean {
+ }
+ 
+ export * from "./projectCommands.ts";
++export * from "./projectEntryMenu.ts";
+ export * from "./projectEntities.ts";
+ export * from "./projectRemoval.ts";
+ export * from "./projectTrackedFolders.ts";
 diff --git a/packages/client-runtime/stories/CommandPermissions.story.ts b/packages/client-runtime/stories/CommandPermissions.story.ts
 index c4bb3538f30e7ff6424f5c9dca227117856d215d..557f574ea987c7c5c6ca5099fd01c34880dbd9cc 100644
 --- a/packages/client-runtime/stories/CommandPermissions.story.ts

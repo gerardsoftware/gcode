@@ -1,3 +1,3505 @@
+diff --git a/apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridT3UIKit.kt b/apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridT3UIKit.kt
+index f0fcdc8e67276f539f4bef418299672152b80d81..18b123feb30c74e02dbbf58a3cad3c0bd7dcf17a 100644
+--- a/apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridT3UIKit.kt
++++ b/apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridT3UIKit.kt
+@@ -1680,12 +1680,14 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
+       }
+       if ((event.isCtrlPressed || event.isMetaPressed) && event.isAltPressed && !event.isShiftPressed) {
+         return when (event.keyCode) {
++          KeyEvent.KEYCODE_T -> "reopenTab"
+           KeyEvent.KEYCODE_I -> "toggleInspector"
+           else -> null
+         }
+       }
+       val primaryMod = (event.isCtrlPressed || event.isMetaPressed) && !event.isAltPressed
+       if (!primaryMod) return null
++      if (event.keyCode == KeyEvent.KEYCODE_TAB) return if (event.isShiftPressed) "previousTab" else "nextTab"
+       if (event.isShiftPressed) {
+         return when (event.keyCode) {
+           KeyEvent.KEYCODE_F -> "files"
+@@ -1697,6 +1699,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
+         }
+       }
+       return when (event.keyCode) {
++        KeyEvent.KEYCODE_W -> "closeTab"
+         KeyEvent.KEYCODE_K -> "commandPalette"
+         KeyEvent.KEYCODE_N -> "newTask"
+         KeyEvent.KEYCODE_F -> "focusSearch"
+diff --git a/apps/mobile-nitro/Modules/T3UIKit/ios/HardwareKeyboardManager.swift b/apps/mobile-nitro/Modules/T3UIKit/ios/HardwareKeyboardManager.swift
+index 0374c562c591b9044c962033624468996c6dccab..eccb6aa15a00e30355a6ee1dae000aa65e79b28a 100644
+--- a/apps/mobile-nitro/Modules/T3UIKit/ios/HardwareKeyboardManager.swift
++++ b/apps/mobile-nitro/Modules/T3UIKit/ios/HardwareKeyboardManager.swift
+@@ -61,6 +61,10 @@ public final class T3HardwareKeyboardManager {
+     add("files", "f", [.command, .shift], "Open Files")
+     add("terminal", "t", [.command, .shift], "Open Terminal")
+     add("review", "r", [.command, .shift], "Open Review")
++    add("nextTab", "\t", .control, "Next Tab")
++    add("previousTab", "\t", [.control, .shift], "Previous Tab")
++    add("closeTab", "w", .command, "Close Tab")
++    add("reopenTab", "t", [.command, .alternate], "Reopen Closed Tab")
+     add("copyThreadReference", "c", [.command, .shift], "Copy PR Link or Thread")
+     add("toggleSidebar", "\\", .command, "Toggle Sidebar")
+     add("toggleInspector", "i", [.command, .alternate], "Toggle Inspector")
+diff --git a/apps/mobile-nitro/src/features/files/FileScreen.tsx b/apps/mobile-nitro/src/features/files/FileScreen.tsx
+index d8fb5e7b1f3557da82c7eae211667ee3754c2536..7dd92d2d6fe6ffbd4843cf61ef496ffcb37cebdf 100644
+--- a/apps/mobile-nitro/src/features/files/FileScreen.tsx
++++ b/apps/mobile-nitro/src/features/files/FileScreen.tsx
+@@ -128,9 +128,10 @@ function workspaceAssetResource(
+  * apps/mobile's ThreadFile: full rich in-app viewer for source, Markdown, CSV/TSV, SVG,
+  * pinch-zoomable images, PDF, Video, Audio, EPUB, HTML, and ZIP archives.
+  */
+-export function ThreadFileScreen() {
++export function ThreadFileScreen(props?: { readonly workspaceFile?: DetailRoutes["ThreadFile"] }) {
+   const navigation = useNavigation<StackNavigationProp<DetailRoutes, "ThreadFile">>();
+-  const params = useRoute().params as DetailRoutes["ThreadFile"];
++  const routeParams = useRoute().params as DetailRoutes["ThreadFile"];
++  const params = props?.workspaceFile ?? routeParams;
+   const [threadRef] = useState<ScopedThreadRef>(() => ({
+     environmentId: params.environmentId,
+     threadId: params.threadId,
+diff --git a/apps/mobile-nitro/src/features/keyboard/CommandPalette.tsx b/apps/mobile-nitro/src/features/keyboard/CommandPalette.tsx
+index 40b8c63eec78cc55a30527ca997ba501fef352fd..a96f2bc3fffaef9ad8bd3fc0af842648831faf2e 100644
+--- a/apps/mobile-nitro/src/features/keyboard/CommandPalette.tsx
++++ b/apps/mobile-nitro/src/features/keyboard/CommandPalette.tsx
+@@ -1,3 +1,4 @@
++import { workspaceTabActions } from "@t3tools/client-runtime/workspace-tabs";
+ import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
+ import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+ import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
+@@ -96,7 +97,11 @@ import {
+   filterCommandPaletteItems,
+   nextPaletteIndex,
+ } from "./commandPaletteItems.ts";
+-import { type HardwareKeyboardCommand, threadJumpIndex } from "./hardwareKeyboardCommands.ts";
++import {
++  getRegisteredHardwareKeyboardCommands,
++  type HardwareKeyboardCommand,
++  threadJumpIndex,
++} from "./hardwareKeyboardCommands.ts";
+ 
+ export const PALETTE_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
+   "commandPalette",
+@@ -568,7 +573,11 @@ function OpenCommandPaletteContent() {
+     }
+ 
+     if (activeThreadRef) {
++      const registered = getRegisteredHardwareKeyboardCommands();
+       const threadActions = [
++        ...workspaceTabActions
++          .filter(({ command }) => registered.has(command))
++          .map(({ command, label }) => [command, m(label), ["tab", "panel"]] as const),
+         ["agents", m(msg("Agents")), ["agents", "subagents", "workers"]],
+         ["files", m(msg("Go to file")), ["open", "files", "browse", "search"]],
+         ["terminal", m(msg("Open terminal")), ["shell", "console"]],
+diff --git a/apps/mobile-nitro/src/features/keyboard/hardwareKeyboardCommands.logic.ts b/apps/mobile-nitro/src/features/keyboard/hardwareKeyboardCommands.logic.ts
+index fb6c2f8785dec9cd73bf45e6f56f60c43c111fe2..2f2c6364f0a4f7cbe6c9ca560bf0cecbce404cd7 100644
+--- a/apps/mobile-nitro/src/features/keyboard/hardwareKeyboardCommands.logic.ts
++++ b/apps/mobile-nitro/src/features/keyboard/hardwareKeyboardCommands.logic.ts
+@@ -1,3 +1,4 @@
++import type { WorkspaceTabCommand } from "@t3tools/client-runtime/workspace-tabs";
+ import { createThreadJumpHints } from "@t3tools/client-runtime/thread-jump-hints";
+ import {
+   THREAD_JUMP_KEYBINDING_COMMANDS,
+@@ -5,6 +6,7 @@ import {
+ } from "@t3tools/contracts/keybindings";
+ 
+ export type HardwareKeyboardCommand =
++  | WorkspaceTabCommand
+   | ThreadJumpKeybindingCommand
+   | "commandPalette"
+   | "paletteNext"
+diff --git a/apps/mobile-nitro/src/features/thread/MessageMarkdown.tsx b/apps/mobile-nitro/src/features/thread/MessageMarkdown.tsx
+index 4d9750f4b385f17cbaa32f34e5b4e897bb2b03d4..aef15d3c50bea125182557c3a3f4c4ad079b9004 100644
+--- a/apps/mobile-nitro/src/features/thread/MessageMarkdown.tsx
++++ b/apps/mobile-nitro/src/features/thread/MessageMarkdown.tsx
+@@ -482,11 +482,13 @@ function openMessageLink(
+       );
+       if (paths === null) return;
+       const open = (filePath: string) =>
+-        navigation.push("ThreadFile", {
+-          ...threadRef,
+-          path: filePath,
+-          ...(target.line === undefined ? {} : { line: target.line }),
+-        });
++        openInspectorPreview
++          ? openInspectorPreview({ type: "file", path: filePath, line: target.line })
++          : navigation.push("ThreadFile", {
++              ...threadRef,
++              path: filePath,
++              ...(target.line === undefined ? {} : { line: target.line }),
++            });
+       const lookup = startReplyFileLookup(threadRef, reply, path, directory, workspaceRoot);
+       if (lookup === null) {
+         open(paths.open);
+diff --git a/apps/mobile-nitro/src/features/thread/ThreadScreen.tsx b/apps/mobile-nitro/src/features/thread/ThreadScreen.tsx
+index 40c1c475fcb6aaa72c4b02a41c3dbc60de9f3d94..113f60b7b66fc1a90ad5d47118e7f96aea358d3f 100644
+--- a/apps/mobile-nitro/src/features/thread/ThreadScreen.tsx
++++ b/apps/mobile-nitro/src/features/thread/ThreadScreen.tsx
+@@ -79,6 +79,7 @@ import * as Option from "effect/Option";
+ import * as AsyncResult from "effect/reactivity/AsyncResult";
+ import { msg, part, plural } from "gt-i18n";
+ import {
++  Activity,
+   memo,
+   useCallback,
+   useEffect,
+@@ -104,12 +105,14 @@ import { useIsFocused } from "../../lib/screenState.ts";
+ import { reviewPrompt } from "../appStore/reviewPrompt.ts";
+ import {
+   SplitInspector,
++  type InspectorPaneSpec,
+   type SplitInspectorConfig,
+   useCanUseInspectorSheet,
+   useCanUseSplitInspector,
+   useOptionalSplitView,
+ } from "../../navigation/splitView.ts";
+ import type { DetailRoutes } from "../../routes.ts";
++import { useFilesystemReadAccess } from "../../state/filesystem.ts";
+ import { useDeviceSupportEnabled, useThreadDevicePreviewCount } from "../../state/device.ts";
+ import { orchestrationEnvironment } from "../../state/orchestration.ts";
+ import { usePromptSuggestion } from "./usePromptSuggestion.ts";
+@@ -159,6 +162,13 @@ import { BrowserPreviewScreen, useOpenBrowserPreview } from "../browser/BrowserP
+ import { LocalPreviewScreen } from "../browser/LocalPreviewScreen.tsx";
+ import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat.tsx";
+ import { DevicePreviewScreen } from "../devices/DevicePreviewScreen.tsx";
++import { fileBasename } from "@t3tools/shared/path";
++import { ThreadFileScreen } from "../files/FileScreen.tsx";
++import {
++  ThreadTabBar,
++  ThreadWorkspacePane,
++  useThreadWorkspaceTabs,
++} from "./ThreadWorkspaceTabs.tsx";
+ import { ThreadFilesInspectorPane } from "../files/FilesScreen.tsx";
+ import { useThreadWorkspace } from "../files/threadWorkspace.ts";
+ import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands.ts";
+@@ -435,16 +445,6 @@ function toggled<T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> {
+   return next;
+ }
+ 
+-type ThreadInspectorMode =
+-  | "files"
+-  | "git"
+-  | "review"
+-  | "terminal"
+-  | "agents"
+-  | "browser"
+-  | "device"
+-  | "preview";
+-
+ export type ThreadInspectorPreviewProps = DetailRoutes["Thread"] & {
+   readonly onMaximize: () => void;
+   readonly onBackToAgents?: () => void;
+@@ -480,26 +480,53 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
+ }
+ 
+ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
++  const route = useRoute().params as DetailRoutes["Thread"];
++  const params = props?.inspectorPreview ?? route;
++  return (
++    <ThreadWorkspace
++      key={JSON.stringify([params.environmentId, params.threadId])}
++      inspectorPreview={props?.inspectorPreview}
++      params={params}
++    />
++  );
++}
++
++function ThreadWorkspace({
++  inspectorPreview,
++  params,
++}: {
++  readonly inspectorPreview: ThreadInspectorPreviewProps | undefined;
++  readonly params: DetailRoutes["Thread"];
++}) {
+   const theme = useTheme();
+   const bottomInset = useBottomInset();
+   const contentSides = useThreadContentInsets();
+   const posture = useIOSChromePosture();
+   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+-  const routeParams = useRoute().params as DetailRoutes["Thread"];
+-  const inspectorPreview = props?.inspectorPreview;
+-  const params = inspectorPreview ?? routeParams;
+   const { environmentId, threadId } = params;
+   const canUseInspectorColumn = useCanUseSplitInspector() && inspectorPreview === undefined;
+   const canUseInspector = useCanUseInspectorSheet() && inspectorPreview === undefined;
+   const split = useOptionalSplitView();
+-  const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
++  const [threadRef] = useState<ScopedThreadRef>(() => ({ environmentId, threadId }));
++  const { cwd } = useThreadWorkspace(threadRef);
++  const workspace = useThreadWorkspaceTabs(
++    canUseInspector,
++    canUseInspectorColumn,
++    JSON.stringify([environmentId, threadId, cwd]),
++  );
++  const {
++    open: openInspectorMode,
++    toggle: toggleInspectorMode,
++    openPreview,
++    openFile,
++    dispatch,
++    state: tabState,
++  } = workspace;
+   const [inspectorTerminalId, setInspectorTerminalId] = useState<string | undefined>(undefined);
+-  const [previewTarget, setPreviewTarget] = useState<ThreadInspectorPreviewTarget | null>(null);
+   const environmentLabel = useAtomValue(
+     settingsTargetsAtom,
+     (targets) => targets.find((entry) => entry.environmentId === environmentId)?.label,
+   );
+-  const [threadRef] = useState<ScopedThreadRef>(() => ({ environmentId, threadId }));
+   useAtomMount(threadStreamHaptics(threadRef));
+ 
+   const thread = useAtomValue(environmentThreadDetails.threadOutlineAtom(threadRef));
+@@ -607,82 +634,37 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+     threadCanChangeProject(shell);
+   const hostPressure = useThreadHostPressureNote(environmentId, threadId);
+ 
+-  const { cwd } = useThreadWorkspace(threadRef);
+-  const activeInspectorMode: ThreadInspectorMode = (() => {
+-    if (chosenInspectorMode !== null) {
+-      if (chosenInspectorMode === "files" && cwd === null) return "git";
+-      if (chosenInspectorMode === "preview" && previewTarget === null) {
+-        return cwd === null ? "git" : "files";
+-      }
+-      return chosenInspectorMode;
+-    }
+-    return cwd === null ? "git" : "files";
+-  })();
+-
+-  const openInspectorMode = useCallback(
+-    (mode: ThreadInspectorMode) => {
+-      if (!canUseInspector || split === null) return;
+-      setChosenInspectorMode(mode);
+-      split.showInspector();
+-    },
+-    [canUseInspector, split],
+-  );
+-  const toggleInspectorMode = useCallback(
+-    (mode: ThreadInspectorMode) => {
+-      if (!canUseInspector || split === null) return;
+-      if (split.isInspectorVisible && activeInspectorMode === mode) {
+-        split.hideInspector();
+-      } else {
+-        setChosenInspectorMode(mode);
+-        split.showInspector();
+-      }
+-    },
+-    [activeInspectorMode, canUseInspector, split],
+-  );
++  const { canReadFiles } = useFilesystemReadAccess(environmentId);
++  const canBrowseFiles = canReadFiles && cwd !== null;
+   const openInspectorPreview = useCallback(
+     (target: ThreadInspectorPreviewTarget) => {
+-      if (!canUseInspectorColumn || split === null) return;
++      if (!canUseInspector || split === null) return;
++      if (target.type === "file") {
++        if (canReadFiles) openFile(target.path, target.line, "main");
++        return;
++      }
+       if (
+         target.type === "thread" &&
+         target.environmentId === environmentId &&
+         target.threadId === threadId
+       ) {
+         split.hideInspector();
++        dispatch({ type: "chat" });
+         return;
+       }
+-      setPreviewTarget(target);
+-      setChosenInspectorMode("preview");
+-      split.showInspector();
++      openPreview(target);
+     },
+-    [canUseInspectorColumn, environmentId, split, threadId],
+-  );
+-
+-  const threadInspectorShortcuts = useMemo(
+-    () =>
+-      canUseInspectorColumn ? (["agents", "files", "terminal", "review"] as const) : ([] as const),
+-    [canUseInspectorColumn],
++    [
++      canReadFiles,
++      canUseInspector,
++      dispatch,
++      environmentId,
++      openFile,
++      openPreview,
++      split,
++      threadId,
++    ],
+   );
+-  useHardwareKeyboardCommand(threadInspectorShortcuts, (command) => {
+-    if (!canUseInspectorColumn) return false;
+-    if (command === "agents") {
+-      toggleInspectorMode("agents");
+-      return true;
+-    }
+-    if (command === "files") {
+-      if (cwd === null) return false;
+-      toggleInspectorMode("files");
+-      return true;
+-    }
+-    if (command === "terminal") {
+-      toggleInspectorMode("terminal");
+-      return true;
+-    }
+-    if (command === "review") {
+-      toggleInspectorMode("review");
+-      return true;
+-    }
+-    return false;
+-  });
+ 
+   const gitMenu = useThreadGitMenu({
+     threadRef,
+@@ -690,7 +672,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+     navigation,
+     ...(canUseInspector
+       ? {
+-          ...(canUseInspectorColumn ? { onOpenReview: () => openInspectorMode("review") } : {}),
++          onOpenReview: () => openInspectorMode("review"),
+           onOpenGitOverview: () => openInspectorMode("git"),
+         }
+       : {}),
+@@ -698,7 +680,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+   const terminalMenuItems = useThreadTerminalMenu({
+     threadRef,
+     navigation,
+-    ...(canUseInspectorColumn
++    ...(canUseInspector
+       ? {
+           onOpenTerminal: (terminalId?: string) => {
+             setInspectorTerminalId(terminalId);
+@@ -707,14 +689,48 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+         }
+       : {}),
+   });
++  const toggleSidePanel = () => {
++    if (split?.isInspectorVisible) split.hideInspector();
++    else if (tabState.active.sidebar) dispatch({ type: "select", id: tabState.active.sidebar });
++    else openInspectorMode(canBrowseFiles ? "files" : "git", "sidebar");
++  };
++  const threadInspectorShortcuts = canUseInspector
++    ? (["agents", "files", "terminal", "review", "toggleInspector"] as const)
++    : ([] as const);
++  useHardwareKeyboardCommand(threadInspectorShortcuts, (command) => {
++    if (!canUseInspector) return false;
++    if (command === "toggleInspector") {
++      toggleSidePanel();
++      return true;
++    }
++    if (command === "agents") {
++      toggleInspectorMode("agents");
++      return true;
++    }
++    if (command === "files") {
++      if (!canBrowseFiles) return true;
++      toggleInspectorMode("files");
++      return true;
++    }
++    if (command === "terminal") {
++      if (terminalMenuItems.length > 0) toggleInspectorMode("terminal");
++      return true;
++    }
++    if (command === "review") {
++      toggleInspectorMode("review");
++      return true;
++    }
++    return false;
++  });
++
+   const canShareWithGuest = useCanShareWithGuest(environmentId);
+   const { totalCount: linkedPullRequests, hasOverflow: hasLinkedPullRequestOverflow } =
+     gitMenu.linkedPullRequests;
+   const hasSubagents = useThreadHasSubagents(threadRef);
+   const openAgents = useCallback(() => {
+-    if (canUseInspectorColumn) toggleInspectorMode("agents");
++    if (canUseInspector) toggleInspectorMode("agents");
+     else navigation.push("ThreadAgents", threadRef);
+-  }, [canUseInspectorColumn, navigation, threadRef, toggleInspectorMode]);
++  }, [canUseInspector, navigation, threadRef, toggleInspectorMode]);
+   const hasDevin = useAtomValue(
+     serverEnvironment.configValueAtom(environmentId),
+     (config) => config?.availableEditors.includes("devin") === true,
+@@ -888,245 +904,263 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+   });
+   const openBrowserPreviewScreen = useOpenBrowserPreview(environmentId, threadId);
+   const openBrowserPreview = () => {
+-    if (canUseInspectorColumn) toggleInspectorMode("browser");
++    if (canUseInspector) toggleInspectorMode("browser");
+     else openBrowserPreviewScreen();
+   };
+   const openDevicePreview = () => {
+-    if (canUseInspectorColumn) toggleInspectorMode("device");
++    if (canUseInspector) toggleInspectorMode("device");
+     else navigation.push("ThreadDevicePreview", { environmentId, threadId });
+   };
+-  const previewRevision =
+-    previewTarget === null
+-      ? ""
+-      : previewTarget.type === "localPreview"
+-        ? `local:${previewTarget.environmentId}:${previewTarget.url}`
+-        : previewTarget.type === "linkedThread"
+-          ? `linked:${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`
+-          : `thread:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`;
+-  const shouldMountInspector =
+-    canUseInspector &&
+-    (canUseInspectorColumn || chosenInspectorMode !== null || split?.isInspectorVisible === true);
+-  const inspectorConfig: SplitInspectorConfig | null = !shouldMountInspector
+-    ? null
+-    : {
+-        active: activeInspectorMode,
+-        revision: `${cwd ?? ""}|${inspectorTerminalId ?? ""}|${previewRevision}`,
+-        panes: [
+-          ...(cwd === null
+-            ? []
+-            : [
+-                {
+-                  key: "files",
+-                  title: m(msg({ context: "screen title, workspace files" })`Files`),
+-                  render: () => (
+-                    <ThreadFilesInspectorPane
+-                      environmentId={environmentId}
+-                      threadId={threadId}
+-                      onSelectFile={(path) =>
+-                        navigation.push("ThreadFile", { environmentId, threadId, path })
+-                      }
+-                    />
+-                  ),
+-                },
+-              ]),
+-          {
+-            key: "git",
+-            title: m(msg({ context: "screen title" })`Git`),
+-            render: () => (
+-              <GitOverviewScreen
+-                inspector={{
+-                  environmentId,
+-                  threadId,
+-                  onReviewChanges: () => {
+-                    if (canUseInspectorColumn) {
+-                      openInspectorMode("review");
+-                    } else {
+-                      navigation.push("ThreadReview", { environmentId, threadId });
+-                    }
+-                  },
+-                }}
+-              />
+-            ),
+-          },
+-          {
+-            key: "review",
+-            title: m(msg({ context: "screen title, thread code review" })`Review`),
+-            render: () => (
+-              <ThreadReviewScreen
+-                inspector={{
+-                  environmentId,
+-                  threadId,
+-                  onMaximize: () => {
+-                    navigation.push("ThreadReview", { environmentId, threadId });
+-                  },
+-                }}
+-              />
+-            ),
+-          },
+-          {
+-            key: "terminal",
+-            title: m(msg({ context: "screen title" })`Terminal`),
+-            render: () => (
+-              <ThreadTerminalScreen
+-                inspector={{
+-                  environmentId,
+-                  threadId,
+-                  terminalId: inspectorTerminalId,
+-                  onSelectTerminalId: setInspectorTerminalId,
+-                  onMaximize: (activeTerminalId) => {
+-                    navigation.push("ThreadTerminal", {
+-                      environmentId,
+-                      threadId,
+-                      terminalId: activeTerminalId,
+-                    });
+-                  },
+-                  onClose: () => split?.hideInspector(),
+-                }}
+-              />
+-            ),
+-          },
+-          {
+-            key: "agents",
+-            title: m(msg("Agents")),
+-            render: () => (
+-              <ThreadInspectorPreviewContext.Provider
+-                value={canUseInspectorColumn ? openInspectorPreview : null}
+-              >
+-                <ThreadAgentsScreen
+-                  key={`${environmentId}:${threadId}`}
+-                  inspector={{ environmentId, threadId }}
++  const panes: InspectorPaneSpec[] = [
++    ...tabState.tabs.flatMap(({ id, target }): InspectorPaneSpec[] =>
++      target.kind === "file"
++        ? [
++            {
++              key: id,
++              title: fileBasename(target.path),
++              render: () => (
++                <ThreadFileScreen
++                  workspaceFile={{
++                    environmentId,
++                    threadId,
++                    path: target.path,
++                    ...(target.line === undefined ? {} : { line: target.line }),
++                  }}
+                 />
+-              </ThreadInspectorPreviewContext.Provider>
+-            ),
+-          },
++              ),
++            },
++          ]
++        : [],
++    ),
++    ...(cwd === null
++      ? []
++      : [
+           {
+-            key: "browser",
+-            title: m(msg({ context: "screen title" })`Browser`),
+-            headerShown: false,
++            key: "files",
++            title: m(msg({ context: "screen title, workspace files" })`Files`),
+             render: () => (
+-              <BrowserPreviewScreen
+-                inspector={{
+-                  environmentId,
+-                  threadId,
+-                  onClose: () => split?.hideInspector(),
+-                  onMaximize: (tabId) => {
+-                    navigation.push("ThreadBrowserPreview", {
+-                      environmentId,
+-                      threadId,
+-                      ...(tabId === null ? {} : { tabId }),
+-                    });
+-                  },
+-                }}
++              <ThreadFilesInspectorPane
++                environmentId={environmentId}
++                threadId={threadId}
++                onSelectFile={openFile}
++                onEntryChange={workspace.onEntryChange}
+               />
+             ),
+           },
+-          {
+-            key: "device",
+-            title: m(msg({ context: "screen title" })`Devices`),
+-            headerShown: false,
+-            render: () => (
+-              <DevicePreviewScreen
+-                inspector={{
+-                  environmentId,
+-                  threadId,
+-                  onClose: () => split?.hideInspector(),
+-                  onMaximize: (deviceKey) => {
+-                    navigation.push("ThreadDevicePreview", {
+-                      environmentId,
+-                      threadId,
+-                      ...(deviceKey === null ? {} : { deviceKey }),
++        ]),
++    {
++      key: "git",
++      title: m(msg({ context: "screen title" })`Git`),
++      render: () => (
++        <GitOverviewScreen
++          inspector={{
++            environmentId,
++            threadId,
++            onReviewChanges: () => {
++              if (canUseInspector) {
++                openInspectorMode("review");
++              } else {
++                navigation.push("ThreadReview", { environmentId, threadId });
++              }
++            },
++          }}
++        />
++      ),
++    },
++    {
++      key: "review",
++      title: m(msg({ context: "screen title, thread code review" })`Review`),
++      render: () => (
++        <ThreadReviewScreen
++          inspector={{
++            environmentId,
++            threadId,
++            onMaximize: () => {
++              navigation.push("ThreadReview", { environmentId, threadId });
++            },
++          }}
++        />
++      ),
++    },
++    {
++      key: "terminal",
++      title: m(msg({ context: "screen title" })`Terminal`),
++      render: () => (
++        <ThreadTerminalScreen
++          inspector={{
++            environmentId,
++            threadId,
++            terminalId: inspectorTerminalId,
++            onSelectTerminalId: setInspectorTerminalId,
++            onMaximize: (activeTerminalId) => {
++              navigation.push("ThreadTerminal", {
++                environmentId,
++                threadId,
++                terminalId: activeTerminalId,
++              });
++            },
++            onClose: () => dispatch({ type: "close", id: "terminal" }),
++          }}
++        />
++      ),
++    },
++    {
++      key: "agents",
++      title: m(msg("Agents")),
++      render: () => <ThreadAgentsScreen inspector={{ environmentId, threadId }} />,
++    },
++    {
++      key: "browser",
++      title: m(msg({ context: "screen title" })`Browser`),
++      headerShown: false,
++      render: () => (
++        <BrowserPreviewScreen
++          inspector={{
++            environmentId,
++            threadId,
++            onClose: () => dispatch({ type: "close", id: "browser" }),
++            onMaximize: (tabId) => {
++              navigation.push("ThreadBrowserPreview", {
++                environmentId,
++                threadId,
++                ...(tabId === null ? {} : { tabId }),
++              });
++            },
++          }}
++        />
++      ),
++    },
++    {
++      key: "device",
++      title: m(msg({ context: "screen title" })`Devices`),
++      headerShown: false,
++      render: () => (
++        <DevicePreviewScreen
++          inspector={{
++            environmentId,
++            threadId,
++            onClose: () => dispatch({ type: "close", id: "device" }),
++            onMaximize: (deviceKey) => {
++              navigation.push("ThreadDevicePreview", {
++                environmentId,
++                threadId,
++                ...(deviceKey === null ? {} : { deviceKey }),
++              });
++            },
++          }}
++        />
++      ),
++    },
++    ...tabState.tabs.flatMap(({ id, target }): InspectorPaneSpec[] => {
++      if (target.kind !== "preview") return [];
++      const previewTarget = target.preview;
++      return [
++        {
++          key: id,
++          title:
++            previewTarget.type === "localPreview"
++              ? m(msg({ context: "screen title" })`Browser`)
++              : (previewTarget.title ?? m(msg("Thread"))),
++          headerShown: previewTarget.type !== "localPreview",
++          render: () => {
++            if (previewTarget.type === "localPreview") {
++              return (
++                <LocalPreviewScreen
++                  key={`${previewTarget.environmentId}:${previewTarget.url}`}
++                  inspector={{
++                    environmentId: previewTarget.environmentId,
++                    url: previewTarget.url,
++                    onClose: () => dispatch({ type: "close", id }),
++                    onMaximize: (url) => {
++                      navigation.push("ThreadLocalPreview", {
++                        environmentId: previewTarget.environmentId,
++                        url,
++                      });
++                    },
++                  }}
++                />
++              );
++            }
++            if (previewTarget.type === "linkedThread") {
++              return (
++                <LinkedThreadScreen
++                  key={`${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}`}
++                  inspector={{
++                    viaEnvironmentId: previewTarget.viaEnvironmentId,
++                    environmentId: previewTarget.environmentId,
++                    threadId: previewTarget.threadId,
++                    label: previewTarget.label,
++                    ...(previewTarget.title === undefined ? {} : { title: previewTarget.title }),
++                    ...(previewTarget.fromAgents
++                      ? { onBackToAgents: () => openInspectorMode("agents") }
++                      : {}),
++                    onMaximize: () => {
++                      navigation.push("LinkedThread", {
++                        viaEnvironmentId: previewTarget.viaEnvironmentId,
++                        environmentId: previewTarget.environmentId,
++                        threadId: previewTarget.threadId,
++                        label: previewTarget.label,
++                        ...(previewTarget.title === undefined
++                          ? {}
++                          : { title: previewTarget.title }),
++                      });
++                    },
++                  }}
++                />
++              );
++            }
++            return (
++              <ThreadScreen
++                key={`${previewTarget.environmentId}:${previewTarget.threadId}`}
++                inspectorPreview={{
++                  environmentId: previewTarget.environmentId,
++                  threadId: previewTarget.threadId,
++                  title: previewTarget.title,
++                  subtitle: "",
++                  ...(previewTarget.fromAgents
++                    ? { onBackToAgents: () => openInspectorMode("agents") }
++                    : {}),
++                  onMaximize: () => {
++                    navigation.push("Thread", {
++                      environmentId: previewTarget.environmentId,
++                      threadId: previewTarget.threadId,
++                      title: previewTarget.title,
++                      subtitle: "",
+                     });
+                   },
+                 }}
+               />
+-            ),
++            );
+           },
+-          ...(previewTarget === null
+-            ? []
+-            : [
+-                {
+-                  key: "preview",
+-                  title:
+-                    previewTarget.type === "localPreview"
+-                      ? m(msg({ context: "screen title" })`Browser`)
+-                      : (previewTarget.title ?? m(msg("Thread"))),
+-                  headerShown: previewTarget.type !== "localPreview",
+-                  render: () => {
+-                    if (previewTarget.type === "localPreview") {
+-                      return (
+-                        <LocalPreviewScreen
+-                          key={`${previewTarget.environmentId}:${previewTarget.url}`}
+-                          inspector={{
+-                            environmentId: previewTarget.environmentId,
+-                            url: previewTarget.url,
+-                            onClose: () => split?.hideInspector(),
+-                            onMaximize: (url) => {
+-                              navigation.push("ThreadLocalPreview", {
+-                                environmentId: previewTarget.environmentId,
+-                                url,
+-                              });
+-                            },
+-                          }}
+-                        />
+-                      );
+-                    }
+-                    if (previewTarget.type === "linkedThread") {
+-                      return (
+-                        <LinkedThreadScreen
+-                          key={`${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}`}
+-                          inspector={{
+-                            viaEnvironmentId: previewTarget.viaEnvironmentId,
+-                            environmentId: previewTarget.environmentId,
+-                            threadId: previewTarget.threadId,
+-                            label: previewTarget.label,
+-                            ...(previewTarget.title === undefined
+-                              ? {}
+-                              : { title: previewTarget.title }),
+-                            ...(previewTarget.fromAgents
+-                              ? { onBackToAgents: () => openInspectorMode("agents") }
+-                              : {}),
+-                            onMaximize: () => {
+-                              navigation.push("LinkedThread", {
+-                                viaEnvironmentId: previewTarget.viaEnvironmentId,
+-                                environmentId: previewTarget.environmentId,
+-                                threadId: previewTarget.threadId,
+-                                label: previewTarget.label,
+-                                ...(previewTarget.title === undefined
+-                                  ? {}
+-                                  : { title: previewTarget.title }),
+-                              });
+-                            },
+-                          }}
+-                        />
+-                      );
+-                    }
+-                    return (
+-                      <ThreadScreen
+-                        key={`${previewTarget.environmentId}:${previewTarget.threadId}`}
+-                        inspectorPreview={{
+-                          environmentId: previewTarget.environmentId,
+-                          threadId: previewTarget.threadId,
+-                          title: previewTarget.title,
+-                          subtitle: "",
+-                          ...(previewTarget.fromAgents
+-                            ? { onBackToAgents: () => openInspectorMode("agents") }
+-                            : {}),
+-                          onMaximize: () => {
+-                            navigation.push("Thread", {
+-                              environmentId: previewTarget.environmentId,
+-                              threadId: previewTarget.threadId,
+-                              title: previewTarget.title,
+-                              subtitle: "",
+-                            });
+-                          },
+-                        }}
+-                      />
+-                    );
+-                  },
+-                },
+-              ]),
+-        ],
+-      };
++        },
++      ];
++    }),
++  ];
++  const activeSide = tabState.active.sidebar ?? (canBrowseFiles ? "files" : "git");
++  const sideSpec = panes.find((pane) => pane.key === activeSide);
++  const inspectorConfig: SplitInspectorConfig | null =
++    !canUseInspector || !sideSpec
++      ? null
++      : {
++          active: sideSpec.key,
++          revision: `${cwd ?? ""}|${inspectorTerminalId ?? ""}|${workspace.revision}|${canReadFiles}|${canUseInspectorColumn}`,
++          panes: [
++            {
++              ...sideSpec,
++              render: () => (
++                <ThreadInspectorPreviewContext.Provider value={openInspectorPreview}>
++                  {tabState.active.sidebar !== null ? (
++                    <ThreadTabBar workspace={workspace} specs={panes} pane="sidebar" />
++                  ) : null}
++                  {sideSpec.render()}
++                </ThreadInspectorPreviewContext.Provider>
++              ),
++            },
++          ],
++        };
++  const showTabs = tabState.tabs.length > 0 || tabState.closed.length > 0;
++  const showMain =
++    tabState.active.main !== null && panes.some((pane) => pane.key === tabState.active.main);
+ 
+   // apps/mobile shows these beside its floating working control; here they are header buttons.
+   const headerActions = [
+@@ -1179,7 +1213,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+           },
+         ]
+       : []),
+-    ...(cwd === null || inspectorPreview !== undefined
++    ...(!canBrowseFiles || inspectorPreview !== undefined
+       ? []
+       : [
+           { id: "files", title: m(msg("Files")), systemImage: "folder" },
+@@ -1190,15 +1224,19 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+                   title: m(msg({ context: "screen title" })`Git`),
+                   systemImage: "arrow.triangle.branch",
+                 },
+-                {
+-                  id: "terminal",
+-                  title: m(msg({ context: "screen title" })`Terminal`),
+-                  systemImage: "terminal",
+-                },
++                ...(terminalMenuItems.length
++                  ? [
++                      {
++                        id: "terminal",
++                        title: m(msg({ context: "screen title" })`Terminal`),
++                        systemImage: "terminal",
++                      },
++                    ]
++                  : []),
+               ]
+             : []),
+         ]),
+-    ...(canUseInspectorColumn && cwd === null
++    ...(canUseInspectorColumn && !canBrowseFiles
+       ? [{ id: "inspector", title: m(msg("Toggle inspector")), systemImage: "sidebar.right" }]
+       : []),
+   ];
+@@ -1264,10 +1302,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+   const sideChatsShown = accessory === "side-chats" ? sideChats : pendingSideChats;
+   const openThreadReview = useCallback(
+     () =>
+-      canUseInspectorColumn
++      canUseInspector
+         ? openInspectorMode("review")
+         : navigation.push("ThreadReview", { environmentId, threadId }),
+-    [canUseInspectorColumn, environmentId, navigation, openInspectorMode, threadId],
++    [canUseInspector, environmentId, navigation, openInspectorMode, threadId],
+   );
+   const toggleAgentsInspector = useCallback(
+     () => toggleInspectorMode("agents"),
+@@ -1339,7 +1377,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+           threadRef={threadRef}
+           queuedCount={runControls.queuedCount}
+           hasSubagents={hasSubagents}
+-          onOpenAgents={canUseInspectorColumn ? toggleAgentsInspector : undefined}
++          onOpenAgents={canUseInspector ? toggleAgentsInspector : undefined}
+         />
+         <PendingReviewComments threadRef={threadRef} onOpenReview={openThreadReview} />
+         {approval ? (
+@@ -1357,7 +1395,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+       approval,
+       backgroundTasks.length,
+       canOperate,
+-      canUseInspectorColumn,
++      canUseInspector,
+       environmentId,
+       guestShare,
+       hasSubagents,
+@@ -1373,165 +1411,170 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
+   );
+ 
+   return (
+-    <ThreadInspectorPreviewContext.Provider
+-      value={canUseInspectorColumn ? openInspectorPreview : null}
+-    >
+-      {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
+-      {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
+-      <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
+-        <NavigationBar
+-          minimization="automatic"
+-          title={{
+-            text: header.title,
+-            subtitle: header.subtitle,
+-            ...(titleMenu ? { menu: titleMenu } : {}),
+-          }}
+-          {...(inspectorPreview !== undefined
+-            ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
+-            : {
+-                menus: [
+-                  {
+-                    id: "git",
+-                    title: gitMenu.title,
+-                    icon: "point.topleft.down.curvedto.point.bottomright.up",
+-                    items: [...gitMenu.items, ...threadMenuItems],
+-                  },
+-                  ...(terminalMenuItems.length === 0
+-                    ? []
+-                    : [
+-                        {
+-                          id: "terminal",
+-                          title: m(msg("Terminal")),
+-                          icon: "terminal",
+-                          items: terminalMenuItems,
+-                        },
+-                      ]),
+-                ],
+-              })}
+-          {...(headerActions.length === 0
+-            ? {}
+-            : {
+-                actions: {
+-                  items: headerActions,
+-                  onSelect: (id) => {
+-                    if (id === "back-to-agents") {
+-                      inspectorPreview?.onBackToAgents?.();
+-                    } else if (id === "maximize") {
+-                      inspectorPreview?.onMaximize();
+-                    } else if (id === "host-pressure" && hostPressure !== null) {
+-                      showThreadHostPressureNote(hostPressure);
+-                    } else if (id === "devices") {
+-                      openDevicePreview();
+-                    } else if (id === "browser") {
+-                      openBrowserPreview();
+-                    } else if (id === "git") {
+-                      if (canUseInspector) toggleInspectorMode("git");
+-                      else navigation.push("GitOverview", { environmentId, threadId });
+-                    } else if (id === "terminal") {
+-                      if (canUseInspectorColumn) toggleInspectorMode("terminal");
+-                      else navigation.push("ThreadTerminal", { environmentId, threadId });
+-                    } else if (id === "inspector") {
+-                      toggleInspectorMode(activeInspectorMode);
+-                    } else if (id === "files") {
+-                      if (canUseInspector) toggleInspectorMode("files");
+-                      else navigation.push("ThreadFiles", { environmentId, threadId });
+-                    }
+-                  },
++    <ThreadInspectorPreviewContext.Provider value={canUseInspector ? openInspectorPreview : null}>
++      {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
++      <NavigationBar
++        minimization="automatic"
++        title={{
++          text: header.title,
++          subtitle: header.subtitle,
++          ...(titleMenu ? { menu: titleMenu } : {}),
++        }}
++        {...(inspectorPreview !== undefined
++          ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
++          : {
++              menus: [
++                {
++                  id: "git",
++                  title: gitMenu.title,
++                  icon: "point.topleft.down.curvedto.point.bottomright.up",
++                  items: [...gitMenu.items, ...threadMenuItems],
+                 },
+-              })}
+-        />
+-        <ThreadTimelinePane
+-          threadRef={threadRef}
+-          guestShare={guestShare}
+-          shellPreparing={shell?.runtime?.status === "preparing"}
+-          hasWorktree={shell?.worktreePath != null}
+-          syncingMessages={syncingMessages}
+-          latestRun={latestRun}
+-          runlessWorkStartedAt={runlessWorkStartedAt}
+-          activeWorkStartedAt={activeWorkStartedAt}
+-          hasSubagents={hasSubagents}
+-          cwd={cwd}
+-          canQuoteBase={hasComposer && canOperate}
+-          openAgents={openAgents}
+-          contentSidesLeft={contentSides.left}
+-          contentSidesRight={contentSides.right}
+-        />
+-        {inspectorPreview === undefined && serverBrowserEnabled ? (
+-          <ThreadBrowserFloat
+-            environmentId={environmentId}
+-            threadId={threadId}
+-            enabled={serverBrowserEnabled}
+-            onOpen={openBrowserPreview}
++                ...(terminalMenuItems.length === 0
++                  ? []
++                  : [
++                      {
++                        id: "terminal",
++                        title: m(msg("Terminal")),
++                        icon: "terminal",
++                        items: terminalMenuItems,
++                      },
++                    ]),
++              ],
++            })}
++        {...(headerActions.length === 0
++          ? {}
++          : {
++              actions: {
++                items: headerActions,
++                onSelect: (id) => {
++                  if (id === "back-to-agents") {
++                    inspectorPreview?.onBackToAgents?.();
++                  } else if (id === "maximize") {
++                    inspectorPreview?.onMaximize();
++                  } else if (id === "host-pressure" && hostPressure !== null) {
++                    showThreadHostPressureNote(hostPressure);
++                  } else if (id === "devices") {
++                    openDevicePreview();
++                  } else if (id === "browser") {
++                    openBrowserPreview();
++                  } else if (id === "git") {
++                    if (canUseInspector) toggleInspectorMode("git");
++                    else navigation.push("GitOverview", { environmentId, threadId });
++                  } else if (id === "terminal") {
++                    if (canUseInspector) toggleInspectorMode("terminal");
++                    else navigation.push("ThreadTerminal", { environmentId, threadId });
++                  } else if (id === "inspector") {
++                    toggleSidePanel();
++                  } else if (id === "files") {
++                    if (canUseInspector) toggleInspectorMode("files");
++                    else navigation.push("ThreadFiles", { environmentId, threadId });
++                  }
++                },
++              },
++            })}
++      />
++      {showTabs ? <ThreadTabBar workspace={workspace} pane="main" specs={panes} /> : null}
++      {showMain ? <ThreadWorkspacePane workspace={workspace} pane="main" specs={panes} /> : null}
++      <Activity mode={showMain ? "hidden" : "visible"}>
++        {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
++        <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
++          <ThreadTimelinePane
++            threadRef={threadRef}
++            guestShare={guestShare}
++            shellPreparing={shell?.runtime?.status === "preparing"}
++            hasWorktree={shell?.worktreePath != null}
++            syncingMessages={syncingMessages}
++            latestRun={latestRun}
++            runlessWorkStartedAt={runlessWorkStartedAt}
++            activeWorkStartedAt={activeWorkStartedAt}
++            hasSubagents={hasSubagents}
++            cwd={cwd}
++            canQuoteBase={hasComposer && canOperate}
++            openAgents={openAgents}
++            contentSidesLeft={contentSides.left}
++            contentSidesRight={contentSides.right}
+           />
+-        ) : null}
+-        {isProviderSubagent && shell ? (
+-          <View
+-            layout={{
+-              position: "absolute",
+-              left: contentSides.left + 12,
+-              right: contentSides.right + 12,
+-              bottom: bottomInset + 8,
+-              gap: 6,
+-            }}
+-          >
+-            <ThreadHandoffCard thread={shell} />
+-            <ChildThreadApprovals threadRef={threadRef} />
+-            <ProviderSubagentBar
+-              provider={providerSubagentProvider}
+-              modelLabel={
+-                providerSubagentModel?.name ?? formatModelSlugName(shell.modelSelection.model)
+-              }
+-              effortLabel={formatModelSelectionEffort(
+-                shell.modelSelection,
+-                providerSubagentProvider?.models,
+-              )}
++          {inspectorPreview === undefined && serverBrowserEnabled ? (
++            <ThreadBrowserFloat
+               environmentId={environmentId}
+-              status={providerSubagentStatus}
+-              inspect={
+-                providerSubagentProvider?.driver === "antigravity"
+-                  ? { environmentId, threadId }
+-                  : null
+-              }
+-              onOpenParent={
+-                shell.lineage.parentThreadId === null
+-                  ? null
+-                  : () => {
+-                      const parent = { environmentId, threadId: shell.lineage.parentThreadId! };
+-                      const state = navigation.getState();
+-                      if (
+-                        inspectorPreview === undefined &&
+-                        threadLinkStep(state.routes, state.index, parent) === "pop"
+-                      ) {
+-                        navigation.goBack();
+-                        return;
++              threadId={threadId}
++              enabled={serverBrowserEnabled}
++              onOpen={openBrowserPreview}
++            />
++          ) : null}
++          {isProviderSubagent && shell ? (
++            <View
++              layout={{
++                position: "absolute",
++                left: contentSides.left + 12,
++                right: contentSides.right + 12,
++                bottom: bottomInset + 8,
++                gap: 6,
++              }}
++            >
++              <ThreadHandoffCard thread={shell} />
++              <ChildThreadApprovals threadRef={threadRef} />
++              <ProviderSubagentBar
++                provider={providerSubagentProvider}
++                modelLabel={
++                  providerSubagentModel?.name ?? formatModelSlugName(shell.modelSelection.model)
++                }
++                effortLabel={formatModelSelectionEffort(
++                  shell.modelSelection,
++                  providerSubagentProvider?.models,
++                )}
++                environmentId={environmentId}
++                status={providerSubagentStatus}
++                inspect={
++                  providerSubagentProvider?.driver === "antigravity"
++                    ? { environmentId, threadId }
++                    : null
++                }
++                onOpenParent={
++                  shell.lineage.parentThreadId === null
++                    ? null
++                    : () => {
++                        const parent = { environmentId, threadId: shell.lineage.parentThreadId! };
++                        const state = navigation.getState();
++                        if (
++                          inspectorPreview === undefined &&
++                          threadLinkStep(state.routes, state.index, parent) === "pop"
++                        ) {
++                          navigation.goBack();
++                          return;
++                        }
++                        navigation.push("Thread", { ...parent, title: "", subtitle: "" });
+                       }
+-                      navigation.push("Thread", { ...parent, title: "", subtitle: "" });
+-                    }
+-              }
++                }
++              />
++            </View>
++          ) : handoffClosesComposer && shell ? (
++            <View
++              layout={{
++                position: "absolute",
++                left: contentSides.left + 12,
++                right: contentSides.right + 12,
++                bottom: bottomInset + 8,
++                gap: 6,
++              }}
++            >
++              <ThreadHandoffCard thread={shell} />
++            </View>
++          ) : (
++            <Composer
++              threadRef={threadRef}
++              bottomInset={bottomInset}
++              workspaceMissing={missingWorkspace !== null}
++              run={composerRun}
++              accessory={composerAccessory}
+             />
+-          </View>
+-        ) : handoffClosesComposer && shell ? (
+-          <View
+-            layout={{
+-              position: "absolute",
+-              left: contentSides.left + 12,
+-              right: contentSides.right + 12,
+-              bottom: bottomInset + 8,
+-              gap: 6,
+-            }}
+-          >
+-            <ThreadHandoffCard thread={shell} />
+-          </View>
+-        ) : (
+-          <Composer
+-            threadRef={threadRef}
+-            bottomInset={bottomInset}
+-            workspaceMissing={missingWorkspace !== null}
+-            run={composerRun}
+-            accessory={composerAccessory}
+-          />
+-        )}
+-      </KeyboardInset>
++          )}
++        </KeyboardInset>
++      </Activity>
++      {tabState.active.bottom !== null ? (
++        <ThreadWorkspacePane workspace={workspace} pane="bottom" specs={panes} />
++      ) : null}
+     </ThreadInspectorPreviewContext.Provider>
+   );
+ }
+diff --git a/apps/mobile-nitro/src/features/thread/ThreadWorkspaceTabs.tsx b/apps/mobile-nitro/src/features/thread/ThreadWorkspaceTabs.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..871277f53f5576481f67f88a5a1d6175cea0403e
+--- /dev/null
++++ b/apps/mobile-nitro/src/features/thread/ThreadWorkspaceTabs.tsx
+@@ -0,0 +1,276 @@
++import { useAtomValue } from "@effect/atom-react";
++import { appAtomRegistry } from "../../state/registry.ts";
++import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
++import {
++  activeWorkspaceTab,
++  createThreadTabFamily,
++  visibleWorkspaceTabs,
++  workspaceTabActions,
++  workspaceTabCommands,
++  workspaceTabCommandAction,
++  workspaceTabsReducer,
++  type WorkspacePane,
++  type WorkspaceTabAction,
++} from "@t3tools/client-runtime/workspace-tabs";
++import { msg } from "gt-i18n";
++import { useCallback, useState } from "react";
++import { View } from "nitro-ui-renderer";
++import { useMessages } from "../../i18n/messages.ts";
++import { SingleScreenStack } from "../../navigation/createSheetSplitNavigator.tsx";
++import {
++  type InspectorPaneSpec,
++  InspectorPaneContext,
++  SplitRoleContext,
++  useOptionalSplitView,
++} from "../../navigation/splitView.ts";
++import { ButtonChip, ChipRow, FilterMenuChip } from "../../ui/MenuChips.tsx";
++import { useSafeArea } from "../../ui/safeArea.ts";
++import { useTheme } from "../../ui/theme.ts";
++import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands.ts";
++import type { ThreadInspectorPreviewTarget } from "./threadInspectorContext.ts";
++
++type ThreadInspectorMode =
++  | "files"
++  | "git"
++  | "review"
++  | "terminal"
++  | "agents"
++  | "browser"
++  | "device";
++type PreviewTarget = Exclude<ThreadInspectorPreviewTarget, { type: "file" }>;
++type Target =
++  | { readonly kind: ThreadInspectorMode }
++  | { readonly kind: "file"; readonly path: string; readonly line?: number }
++  | { readonly kind: "preview"; readonly preview: PreviewTarget };
++
++function fileTab(path: string, line?: number) {
++  return {
++    id: `file:${path}`,
++    target: { kind: "file" as const, path, ...(line === undefined ? {} : { line }) },
++  };
++}
++
++const threadTabs = createThreadTabFamily<Target>();
++
++export function useThreadWorkspaceTabs(enabled: boolean, wide: boolean, scope: string) {
++  const split = useOptionalSplitView();
++  const tabAtom = threadTabs(enabled ? scope : "");
++  const state = useAtomValue(tabAtom);
++  const [revision, setRevision] = useState(0);
++  const dispatch = useCallback(
++    (action: WorkspaceTabAction<Target>) => {
++      if (!enabled) return;
++      const prev = appAtomRegistry.get(tabAtom);
++      const next = workspaceTabsReducer(prev, action);
++      if (prev === next) {
++        if (next.focused === "sidebar" && action.type !== "entryChange") split?.showInspector();
++        return;
++      }
++      appAtomRegistry.set(tabAtom, next);
++      setRevision((value) => value + 1);
++      if (next.active.sidebar === null || (!wide && next.focused !== "sidebar")) {
++        split?.hideInspector();
++      } else if (next.focused === "sidebar" && action.type !== "entryChange") {
++        split?.showInspector();
++      }
++    },
++    [enabled, split, wide, tabAtom],
++  );
++
++  const open = useCallback(
++    (mode: ThreadInspectorMode, pane?: WorkspacePane) => {
++      const existing = appAtomRegistry.get(tabAtom).tabs.find((tab) => tab.id === mode);
++      dispatch({
++        type: "open",
++        id: mode,
++        target: { kind: mode },
++        pane: pane ?? existing?.pane ?? (wide ? "sidebar" : "main"),
++      });
++    },
++    [dispatch, wide, tabAtom],
++  );
++  const toggle = useCallback(
++    (mode: ThreadInspectorMode) => {
++      if (appAtomRegistry.get(tabAtom).active.sidebar === mode && split?.isInspectorVisible) {
++        split.hideInspector();
++      } else if (appAtomRegistry.get(tabAtom).active.main === mode) {
++        dispatch({ type: "chat" });
++      } else open(mode);
++    },
++    [dispatch, open, split, tabAtom],
++  );
++  const openFile = useCallback(
++    (path: string, line?: number, source?: WorkspacePane) => {
++      const pane =
++        source ?? appAtomRegistry.get(tabAtom).tabs.find((tab) => tab.id === "files")?.pane;
++      dispatch({
++        type: "open",
++        ...fileTab(path, line),
++        pane: pane === "bottom" ? "bottom" : "main",
++      });
++    },
++    [dispatch, tabAtom],
++  );
++  const onEntryChange = useCallback(
++    ({ path, newPath }: { path: string; newPath: string | null }) => {
++      dispatch({
++        type: "entryChange",
++        path,
++        newPath,
++        filePath: (target) => (target.kind === "file" ? projectEntryPath(target.path) : undefined),
++        rename: (_, next) => fileTab(projectPanelPath(next)),
++      });
++    },
++    [dispatch],
++  );
++  const openPreview = useCallback(
++    (preview: PreviewTarget) => {
++      const id =
++        preview.type === "localPreview"
++          ? `url:${preview.environmentId}:${preview.url}`
++          : `thread:${preview.environmentId}:${preview.threadId}`;
++      dispatch({
++        type: "open",
++        id,
++        target: { kind: "preview", preview },
++        pane: wide ? "sidebar" : "main",
++      });
++    },
++    [dispatch, wide],
++  );
++  // Dismissing a native sheet leaves its tabs available, but shortcuts should address a visible tab.
++  const keyboardState = visibleWorkspaceTabs(state, Boolean(split?.isInspectorVisible));
++  const commands = enabled ? workspaceTabCommands(keyboardState) : [];
++  useHardwareKeyboardCommand(commands, (command) => {
++    const action = workspaceTabCommandAction(keyboardState, command);
++    if (!action) return false;
++    dispatch(action);
++    return true;
++  });
++  return { state, dispatch, open, toggle, openFile, onEntryChange, openPreview, revision };
++}
++
++type Workspace = ReturnType<typeof useThreadWorkspaceTabs>;
++
++interface PaneProps {
++  readonly workspace: Workspace;
++  readonly pane: WorkspacePane;
++  readonly specs: readonly InspectorPaneSpec[];
++}
++
++export function ThreadTabBar({ workspace, pane, specs }: PaneProps) {
++  const { state, dispatch } = workspace;
++  const m = useMessages();
++  const theme = useTheme();
++  const safe = useSafeArea("top", "left", "right");
++  const active = activeWorkspaceTab(state, pane);
++  const tabs = state.tabs.filter((tab) => tab.pane === pane);
++  const other = state.tabs.filter((tab) => tab.pane !== pane);
++  const title = (id: string) => specs.find((s) => s.key === id)?.title ?? m(msg("Files"));
++  const paneLabel = {
++    main: m(msg("Main panel")),
++    bottom: m(msg("Bottom panel")),
++    sidebar: m(msg("Side panel")),
++  };
++  const panelState = workspaceTabsReducer(state, { type: "focus", pane });
++  const items = [
++    ...workspaceTabActions.flatMap(({ command, label }) => {
++      if (
++        command === "nextTab" ||
++        command === "previousTab" ||
++        !workspaceTabCommandAction(panelState, command)
++      )
++        return [];
++      return [{ id: command, title: m(label), on: false, group: paneLabel[pane] }];
++    }),
++    ...other.map((tab) => ({
++      id: tab.id,
++      title: title(tab.id),
++      group: paneLabel[tab.pane],
++      on: false,
++    })),
++  ];
++  return (
++    <View
++      layout={{
++        paddingTop: pane === "bottom" ? 0 : safe.top,
++        paddingLeft: safe.left,
++        paddingRight: safe.right,
++      }}
++      style={{ background: theme.screen }}
++    >
++      <ChipRow inset={10}>
++        {pane === "main" ? (
++          <ButtonChip
++            key="chat"
++            chip={{
++              id: "chat",
++              label: m(msg("Chat")),
++              active: active === undefined,
++              icon: "bubble.left",
++              onPress: () => dispatch({ type: "chat" }),
++            }}
++          />
++        ) : null}
++        {items.length > 0 ? (
++          <FilterMenuChip
++            key="tabs"
++            label={m(msg("Tabs"))}
++            accessibilityTitle={paneLabel[pane]}
++            items={items}
++            onSelect={(id) =>
++              dispatch(workspaceTabCommandAction(panelState, id) ?? { type: "select", id })
++            }
++          />
++        ) : null}
++        {tabs.map((tab) => (
++          <ButtonChip
++            key={tab.id}
++            chip={{
++              id: tab.id,
++              label: title(tab.id),
++              active: active?.id === tab.id,
++              icon:
++                pane === "main"
++                  ? "rectangle"
++                  : pane === "sidebar"
++                    ? "sidebar.right"
++                    : "rectangle.split.1x2",
++              onPress: () => dispatch({ type: "select", id: tab.id }),
++            }}
++          />
++        ))}
++      </ChipRow>
++    </View>
++  );
++}
++
++export function ThreadWorkspacePane(props: PaneProps) {
++  const { workspace, pane, specs } = props;
++  const active = activeWorkspaceTab(workspace.state, pane);
++  const spec = specs.find((s) => s.key === active?.id);
++  if (!spec || !active) return null;
++  return (
++    <View layout={{ flex: 1 }}>
++      {pane === "bottom" ? <ThreadTabBar {...props} /> : null}
++      <SingleScreenStack
++        key={active.id}
++        title={spec.title}
++        headerShown={spec.headerShown !== false}
++      >
++        <SplitRoleContext.Provider value="inspector">
++          <InspectorPaneContext.Provider
++            value={{
++              active: true,
++              presentedInSheet: false,
++              close: () => workspace.dispatch({ type: "close", id: active.id }),
++              closeAndRun: (then) => then(),
++            }}
++          >
++            {spec.render()}
++          </InspectorPaneContext.Provider>
++        </SplitRoleContext.Provider>
++      </SingleScreenStack>
++    </View>
++  );
++}
+diff --git a/apps/mobile-nitro/src/features/thread/threadInspectorContext.ts b/apps/mobile-nitro/src/features/thread/threadInspectorContext.ts
+index 4d73022ac794d99c1fd741d243d53ecccd10644c..0afbc660e0f81b65ba9cb24d86ccd4c429e6842e 100644
+--- a/apps/mobile-nitro/src/features/thread/threadInspectorContext.ts
++++ b/apps/mobile-nitro/src/features/thread/threadInspectorContext.ts
+@@ -2,6 +2,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+ import { createContext, useContext } from "react";
+ 
+ export type ThreadInspectorPreviewTarget =
++  | { readonly type: "file"; readonly path: string; readonly line?: number | undefined }
+   | {
+       readonly type: "thread";
+       readonly environmentId: EnvironmentId;
+@@ -25,8 +26,7 @@ export type ThreadInspectorPreviewTarget =
+     };
+ 
+ /**
+- * Provided by ThreadScreen on expanded split views so subagents, side chats, linked threads, and
+- * localhost links open directly in the native 3rd Inspector column instead of pushing full screen.
++ * Provided inside thread workspaces so links open as tabs. Standalone screens push a new route.
+  */
+ export const ThreadInspectorPreviewContext = createContext<
+   ((target: ThreadInspectorPreviewTarget) => void) | null
+diff --git a/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3KeyboardCommandsModule.kt b/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3KeyboardCommandsModule.kt
+index 0fd974db1cafa7228395eb3fb268037ad47925b9..5d34c1620cdd632341708ed604e33a4a9d7c1e36 100644
+--- a/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3KeyboardCommandsModule.kt
++++ b/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3KeyboardCommandsModule.kt
+@@ -82,6 +82,10 @@ class T3KeyboardCommandsView(
+       return null
+     }
+     return when {
++      event.keyCode == KeyEvent.KEYCODE_TAB && !event.isAltPressed ->
++        if (event.isShiftPressed) "previousTab" else "nextTab"
++      event.keyCode == KeyEvent.KEYCODE_W && !event.isAltPressed && !event.isShiftPressed -> "closeTab"
++      event.keyCode == KeyEvent.KEYCODE_T && event.isAltPressed && !event.isShiftPressed -> "reopenTab"
+       event.keyCode == KeyEvent.KEYCODE_C && event.isShiftPressed && !event.isAltPressed ->
+         "copyThreadReference"
+       event.keyCode == KeyEvent.KEYCODE_H && event.isShiftPressed && !event.isAltPressed ->
+diff --git a/apps/mobile/modules/t3-native-controls/ios/T3KeyboardCommandsModule.swift b/apps/mobile/modules/t3-native-controls/ios/T3KeyboardCommandsModule.swift
+index e953b498268a3c963d11a997631ba3f0b08d183f..bca3a7116d05eaee5991006af7fa27647b69c847 100644
+--- a/apps/mobile/modules/t3-native-controls/ios/T3KeyboardCommandsModule.swift
++++ b/apps/mobile/modules/t3-native-controls/ios/T3KeyboardCommandsModule.swift
+@@ -50,6 +50,10 @@ public final class T3KeyboardCommandsView: ExpoView {
+       enabledCommand("files", input: "f", modifiers: [.command, .shift], action: #selector(openFiles), title: "Open Files"),
+       enabledCommand("terminal", input: "t", modifiers: [.command, .shift], action: #selector(openTerminal), title: "Open Terminal"),
+       enabledCommand("review", input: "r", modifiers: [.command, .shift], action: #selector(openReview), title: "Open Review"),
++      enabledCommand("nextTab", input: "\t", modifiers: .control, action: #selector(nextTab), title: "Next Tab"),
++      enabledCommand("previousTab", input: "\t", modifiers: [.control, .shift], action: #selector(previousTab), title: "Previous Tab"),
++      enabledCommand("closeTab", input: "w", modifiers: .command, action: #selector(closeTab), title: "Close Tab"),
++      enabledCommand("reopenTab", input: "t", modifiers: [.command, .alternate], action: #selector(reopenTab), title: "Reopen Closed Tab"),
+       enabledCommand(
+         "copyThreadReference",
+         input: "c",
+@@ -162,6 +166,10 @@ public final class T3KeyboardCommandsView: ExpoView {
+   @objc private func openFiles() { emit("files") }
+   @objc private func openTerminal() { emit("terminal") }
+   @objc private func openReview() { emit("review") }
++  @objc private func nextTab() { emit("nextTab") }
++  @objc private func previousTab() { emit("previousTab") }
++  @objc private func closeTab() { emit("closeTab") }
++  @objc private func reopenTab() { emit("reopenTab") }
+   @objc private func copyThreadReference() { emit("copyThreadReference") }
+   @objc private func handleToggleSidebar() { emit("toggleSidebar") }
+   @objc private func cycleHost() { emit("cycleHost") }
+diff --git a/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx b/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
+index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511ae153e0c 100644
+--- a/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
++++ b/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
+@@ -14,7 +14,7 @@ import {
+   type StaticScreenProps,
+ } from "@react-navigation/native";
+ import { useGT, useMessages } from "gt-react-native";
+-import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
++import { type ReactNode, use, useEffect, useId, useMemo, useState } from "react";
+ import { Platform, View } from "react-native";
+ import { useSafeAreaInsets } from "react-native-safe-area-context";
+ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+@@ -64,6 +64,7 @@ import {
+ } from "../layout/AdaptiveWorkspaceLayout";
+ import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+ import { fileReturnToThread } from "../threads/thread-inspector-navigation";
++import { WorkspaceTabNavigation } from "../threads/WorkspaceTabNavigation";
+ import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
+ import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
+ import { FileMarkdownPreview } from "./FileMarkdownPreview";
+@@ -674,8 +675,24 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
+   );
+ }
+ 
++function FileSelectionGuard(props: {
++  readonly selectingText: boolean;
++  readonly onCancel: () => void;
++}) {
++  const navigation = useNavigation();
++  usePreventRemove(props.selectingText, ({ data }) => {
++    props.onCancel();
++    // The re-dispatched action skips this guard, so "Return to chat" still leaves in one tap.
++    if (data.action.type !== "GO_BACK" && data.action.type !== "POP") {
++      navigation.dispatch(data.action);
++    }
++  });
++  return null;
++}
++
+ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+   const navigation = useNavigation();
++  const tab = use(WorkspaceTabNavigation);
+   const gt = useGT();
+   const insets = useSafeAreaInsets();
+   const bottomInset = useUnadjustedBottomInset();
+@@ -886,13 +903,6 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+     // One selectable view lays out the whole text; past the 1 MB preview that stalls.
+     fileContents.length <= 1024 * 1024;
+   const selectingText = canSelectText && textSelectionPath === relativePath;
+-  usePreventRemove(selectingText, ({ data }) => {
+-    setTextSelectionPath(null);
+-    // The re-dispatched action skips this guard, so "Return to chat" still leaves in one tap.
+-    if (data.action.type !== "GO_BACK" && data.action.type !== "POP") {
+-      navigation.dispatch(data.action);
+-    }
+-  });
+   const canQuoteLines =
+     threadId !== null &&
+     resolvedActiveMode === "source" &&
+@@ -959,6 +969,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+       );
+       return;
+     }
++    if (tab) return tab.openFile(segments.join("/"));
+     const destination = {
+       environmentId: String(environmentId),
+       threadId: String(threadId),
+@@ -989,15 +1000,16 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+         }}
+       />
+     ) : undefined;
+-  const inspector = fileInspector.supported ? (
+-    <Inspector
+-      content={{
+-        active: "files",
+-        resetKeys: [threadId, cwd],
+-        panes: [{ key: "files", render: renderInspector }],
+-      }}
+-    />
+-  ) : null;
++  const inspector =
++    !tab && fileInspector.supported ? (
++      <Inspector
++        content={{
++          active: "files",
++          resetKeys: [threadId, cwd],
++          panes: [{ key: "files", render: renderInspector }],
++        }}
++      />
++    ) : null;
+   const withInspector = (content: ReactNode) => (
+     <>
+       {inspector}
+@@ -1137,6 +1149,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+   })();
+ 
+   const handleReturnToThread = () => {
++    if (tab) return tab.chat();
+     if (environmentId !== null && threadId !== null) {
+       const { action, revealInspector } = fileReturnToThread(navigation.getState(), {
+         environmentId: String(environmentId),
+@@ -1148,6 +1161,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+     }
+   };
+   const handleBack = () => {
++    if (tab) return selectingText ? setTextSelectionPath(null) : tab.close();
+     if (navigation.canGoBack()) {
+       navigation.goBack();
+       return;
+@@ -1236,11 +1250,17 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+ 
+   return withInspector(
+     <View className="flex-1 bg-sheet">
++      {!tab && (
++        <FileSelectionGuard
++          selectingText={selectingText}
++          onCancel={() => setTextSelectionPath(null)}
++        />
++      )}
+       <FileHeader
+         title={basename(relativePath)}
+         subtitle={headerSubtitle}
+         activeMode={resolvedActiveMode}
+-        fileInspectorSupported={fileInspector.supported}
++        fileInspectorSupported={!tab && fileInspector.supported}
+         onBack={handleBack}
+         onReturnToThread={handleReturnToThread}
+         actions={fileMenuActions}
+diff --git a/apps/mobile/src/features/keyboard/CommandPalette.tsx b/apps/mobile/src/features/keyboard/CommandPalette.tsx
+index f8a201dd8dee68b14d79975fad6056784e1ff0db..18a4cfc319248f3ed93dbdfde2e9af541d97b689 100644
+--- a/apps/mobile/src/features/keyboard/CommandPalette.tsx
++++ b/apps/mobile/src/features/keyboard/CommandPalette.tsx
+@@ -1,3 +1,4 @@
++import { workspaceTabActions } from "@t3tools/client-runtime/workspace-tabs";
+ import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
+ import { useAtomValue } from "@effect/atom-react";
+ import { uuidv4 } from "../../lib/uuid";
+@@ -83,7 +84,11 @@ import {
+   type CommandPaletteItem,
+   type CommandPaletteResult,
+ } from "./commandPaletteItems";
+-import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareKeyboardCommands";
++import {
++  getRegisteredHardwareKeyboardCommands,
++  parseActiveThreadPath,
++  type HardwareKeyboardCommand,
++} from "./hardwareKeyboardCommands";
+ import { threadJumpIndex } from "./threadKeyboardShortcuts";
+ import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+ import { openSettings } from "../settings/settings-navigation";
+@@ -251,6 +256,7 @@ export function CommandPalette(props: {
+ }) {
+   const navigation = useNavigation();
+   const gt = useGT();
++  const m = useMessages();
+   const selectTab = useSelectWorkspaceTab();
+   const { themeVariables } = useAppearancePreferences();
+   const selectDetail = useSelectWorkspaceDetail();
+@@ -481,7 +487,11 @@ export function CommandPalette(props: {
+       });
+     }
+     if (activeThreadRef) {
++      const registered = getRegisteredHardwareKeyboardCommands();
+       const threadActions = [
++        ...workspaceTabActions
++          .filter(({ command }) => registered.has(command))
++          .map(({ command, label }) => [command, m(label), ["tab", "panel"]] as const),
+         ["files", gt`Go to file`, ["open", "files", "browse", "search"]],
+         ["agents", gt`Agents`, ["subagents", "agents", "workers"]],
+         ["terminal", gt`Open terminal`, ["shell", "console"]],
+@@ -600,6 +610,7 @@ export function CommandPalette(props: {
+     return [...actions, ...projectItems, ...threadItems];
+   }, [
+     selectTab,
++    m,
+     activeThread,
+     activeThreadRef,
+     boringSidebarEnabled,
+diff --git a/apps/mobile/src/features/keyboard/hardwareKeyboardCommands.ts b/apps/mobile/src/features/keyboard/hardwareKeyboardCommands.ts
+index 80120be21cf690d68c8ebf06ec4bfbd73aa06765..12610626d7e0a47460924c71bfd19d3140d8db2c 100644
+--- a/apps/mobile/src/features/keyboard/hardwareKeyboardCommands.ts
++++ b/apps/mobile/src/features/keyboard/hardwareKeyboardCommands.ts
+@@ -1,3 +1,4 @@
++import type { WorkspaceTabCommand } from "@t3tools/client-runtime/workspace-tabs";
+ import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+ import type { ThreadJumpKeybindingCommand } from "@t3tools/contracts/keybindings";
+ import { use, useEffect } from "react";
+@@ -5,6 +6,7 @@ import { use, useEffect } from "react";
+ import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+ 
+ export type HardwareKeyboardCommand =
++  | WorkspaceTabCommand
+   | ThreadJumpKeybindingCommand
+   | "commandPalette"
+   | "paletteNext"
+diff --git a/apps/mobile/src/features/layout/AdaptiveWorkspaceLayout.tsx b/apps/mobile/src/features/layout/AdaptiveWorkspaceLayout.tsx
+index 9cc5c73df20db28a05a9d2d4f9422e17e1915b7b..5f28a017e7e7037f072008ecaa9e8478bfb3fab0 100644
+--- a/apps/mobile/src/features/layout/AdaptiveWorkspaceLayout.tsx
++++ b/apps/mobile/src/features/layout/AdaptiveWorkspaceLayout.tsx
+@@ -540,6 +540,7 @@ function AdaptiveWorkspaceLayoutContent(
+     setInspectorSheetRoute(top?.key ?? null);
+   };
+   const handleOpenFilesCommand = () => {
++    if (props.workspaceRouteName === "Thread") return false;
+     const activeThread = parseActiveThreadPath(pathname);
+     if (!layout.usesSplitView || !fileInspector.supported || activeThread === null) {
+       return false;
+@@ -990,11 +991,19 @@ function AdaptiveWorkspaceLayoutContent(
+     () => ({
+       panes,
+       fileInspector,
++      inspectorSheetOpen,
+       primarySidebarSearchQuery,
+       sidebarToggleable,
+       sidebarByOrientation,
+     }),
+-    [panes, fileInspector, primarySidebarSearchQuery, sidebarToggleable, sidebarByOrientation],
++    [
++      panes,
++      fileInspector,
++      inspectorSheetOpen,
++      primarySidebarSearchQuery,
++      sidebarToggleable,
++      sidebarByOrientation,
++    ],
+   );
+ 
+   const inspectorSheet = (
+diff --git a/apps/mobile/src/features/layout/ThreadWorkspaceTabs.tsx b/apps/mobile/src/features/layout/ThreadWorkspaceTabs.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b1941b5400ff696353ba5c88f648bcd53ca3fbe
+--- /dev/null
++++ b/apps/mobile/src/features/layout/ThreadWorkspaceTabs.tsx
+@@ -0,0 +1,175 @@
++import {
++  activeWorkspaceTab,
++  workspaceTabsReducer,
++  type WorkspaceTabs,
++  type WorkspaceTabAction,
++  type WorkspacePane,
++} from "@t3tools/client-runtime/workspace-tabs";
++import { useGT } from "gt-react-native";
++import { use, type ReactNode } from "react";
++import { Pressable, View } from "react-native";
++import { useSafeAreaInsets } from "react-native-safe-area-context";
++
++import { AppText } from "../../components/ui/AppText";
++import { SymbolView } from "../../components/ui/AppSymbol";
++import { Menu } from "../../components/ui/Menu";
++import { NativeScrollView } from "../../native/NativeScrollViewMarker";
++import { useBarOverlap } from "../../components/ui/useBarInset";
++import { useWorkspacePaneState } from "./adaptive-workspace-context";
++import { InspectorSheetContext } from "./workspace-inspector-sheet";
++import { InspectorPanes } from "./inspector-host";
++import type { InspectorPane } from "./inspector-panes";
++import { cn } from "../../lib/cn";
++
++export function ThreadWorkspaceTabs<T>(props: {
++  readonly state: WorkspaceTabs<T>;
++  readonly dispatch: (action: WorkspaceTabAction<T>) => void;
++  readonly label: (target: T) => string;
++  readonly open: (kind: "files" | "terminal" | "git" | "agents" | "review") => void;
++  readonly files: boolean;
++  readonly terminal: boolean;
++}) {
++  const gt = useGT();
++  const { state } = props;
++  const dismiss = use(InspectorSheetContext);
++  const dispatch = (action: WorkspaceTabAction<T>) => {
++    if (dismiss && workspaceTabsReducer(state, action).focused !== "sidebar") {
++      dismiss(() => props.dispatch(action));
++    } else props.dispatch(action);
++  };
++  const active = activeWorkspaceTab(state);
++  const insets = useSafeAreaInsets();
++  const locations = { main: gt`Main panel`, bottom: gt`Bottom panel`, sidebar: gt`Side panel` };
++  const moves = {
++    main: gt`Move to main panel`,
++    bottom: gt`Move to bottom panel`,
++    sidebar: gt`Move to side panel`,
++  };
++  const panes: WorkspacePane[] = ["main", "bottom", "sidebar"];
++  const actions = [
++    ...(props.files ? [{ id: "files", title: gt`Files` }] : []),
++    ...(props.terminal ? [{ id: "terminal", title: gt`Terminal` }] : []),
++    { id: "git", title: gt`Git` },
++    { id: "review", title: gt`Review changes` },
++    { id: "agents", title: gt`Agents` },
++    ...panes
++      .filter((pane) => active && active.pane !== pane)
++      .map((pane) => ({ id: pane, title: moves[pane] })),
++    ...(active ? [{ id: "close", title: gt`Close tab` }] : []),
++    ...(state.closed.length ? [{ id: "reopen", title: gt`Reopen closed tab` }] : []),
++  ];
++  return (
++    <View
++      className="flex-row items-center border-t border-border bg-screen"
++      style={{ paddingBottom: insets.bottom }}
++    >
++      <NativeScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-1">
++        {[null, ...state.tabs].map((tab) => {
++          const selected = tab ? active?.id === tab.id : !active;
++          const title = tab ? props.label(tab.target) : gt`Chat`;
++          return (
++            <Pressable
++              key={tab?.id ?? "chat"}
++              accessibilityRole="tab"
++              accessibilityState={{ selected }}
++              accessibilityLabel={tab ? `${title}, ${locations[tab.pane]}` : title}
++              className={cn(
++                "min-h-12 max-w-48 flex-row items-center gap-1 rounded-lg px-3",
++                selected && "bg-input",
++              )}
++              onPress={() => dispatch(tab ? { type: "select", id: tab.id } : { type: "chat" })}
++            >
++              {tab && tab.pane !== "main" ? (
++                <SymbolView
++                  name={tab.pane === "bottom" ? "arrow.down" : "sidebar.right"}
++                  size={14}
++                  tintColorClassName="accent-icon-muted"
++                  type="monochrome"
++                />
++              ) : null}
++              <AppText
++                numberOfLines={1}
++                className={cn(
++                  "shrink text-sm",
++                  selected ? "font-t3-medium" : "text-foreground-secondary",
++                )}
++              >
++                {title}
++              </AppText>
++            </Pressable>
++          );
++        })}
++      </NativeScrollView>
++      <Menu
++        accessible
++        accessibilityRole="button"
++        accessibilityLabel={gt`Tabs`}
++        actions={actions}
++        onPressAction={({ nativeEvent: { event } }) => {
++          if (
++            event === "files" ||
++            event === "terminal" ||
++            event === "git" ||
++            event === "agents" ||
++            event === "review"
++          ) {
++            if (dismiss) dismiss(() => props.open(event));
++            else props.open(event);
++          }
++          if (event === "reopen") dispatch({ type: "reopen" });
++          if (event === "close" && active) dispatch({ type: "close", id: active.id });
++          if (active && (event === "main" || event === "sidebar" || event === "bottom"))
++            dispatch({ type: "move", id: active.id, pane: event });
++        }}
++      >
++        <View className="size-12 items-center justify-center">
++          <SymbolView
++            name="ellipsis"
++            size={20}
++            tintColorClassName="accent-icon-muted"
++            type="monochrome"
++          />
++        </View>
++      </Menu>
++    </View>
++  );
++}
++
++export function ThreadWorkspaceSidebar(props: {
++  readonly children: ReactNode;
++  readonly tabs: ReactNode;
++  readonly onFocus: () => void;
++}) {
++  const { panes } = useWorkspacePaneState();
++  const sheet = use(InspectorSheetContext);
++  if (!sheet && !panes.auxiliaryPaneVisible) return null;
++  return (
++    <>
++      <View className="flex-1" onTouchStart={props.onFocus}>
++        {props.children}
++      </View>
++      {sheet && props.tabs}
++    </>
++  );
++}
++
++export function ThreadWorkspacePane(props: {
++  readonly pane: InspectorPane;
++  readonly main: boolean;
++  readonly onFocus: () => void;
++  readonly close: () => void;
++}) {
++  const overlap = useBarOverlap();
++  return (
++    <View
++      className="flex-1 overflow-hidden border-t border-border"
++      style={props.main ? { paddingTop: overlap } : undefined}
++      onTouchStart={props.onFocus}
++    >
++      <InspectorPanes
++        content={{ active: props.pane.key, panes: [props.pane] }}
++        onClose={props.close}
++      />
++    </View>
++  );
++}
+diff --git a/apps/mobile/src/features/layout/adaptive-workspace-context.ts b/apps/mobile/src/features/layout/adaptive-workspace-context.ts
+index 0c09b6a8e7c676dc0cee7739b0b084721c0232df..3d121465cbcef3bbfcaa9b8ee6666f2ee7b9ca44 100644
+--- a/apps/mobile/src/features/layout/adaptive-workspace-context.ts
++++ b/apps/mobile/src/features/layout/adaptive-workspace-context.ts
+@@ -51,6 +51,7 @@ interface AdaptiveWorkspaceLayoutValue extends AdaptiveWorkspaceActions {
+ 
+ /** Changes as panes toggle and the keyboard comes and goes; read it only where that shows. */
+ interface WorkspacePaneStateValue {
++  readonly inspectorSheetOpen: boolean;
+   readonly panes: WorkspacePaneLayout;
+   readonly fileInspector: FileInspectorPaneLayout;
+   readonly primarySidebarSearchQuery: string;
+@@ -93,6 +94,7 @@ export const AdaptiveWorkspaceContext = createContext<AdaptiveWorkspaceLayoutVal
+   setNativeInspectorWidth: () => undefined,
+ });
+ export const WorkspacePaneStateContext = createContext<WorkspacePaneStateValue>({
++  inspectorSheetOpen: false,
+   panes: compactPanes,
+   fileInspector: compactFileInspector,
+   primarySidebarSearchQuery: "",
+diff --git a/apps/mobile/src/features/review/ReviewSheet.tsx b/apps/mobile/src/features/review/ReviewSheet.tsx
+index 217ca06ff0f28cf71210b0c27f99eed5d410d0a0..df041fca122d558a6658c688d3ea7b636ed3ac96 100644
+--- a/apps/mobile/src/features/review/ReviewSheet.tsx
++++ b/apps/mobile/src/features/review/ReviewSheet.tsx
+@@ -1,3 +1,4 @@
++import { WorkspaceTabNavigation } from "../threads/WorkspaceTabNavigation";
+ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+ import * as AsyncResult from "effect/reactivity/AsyncResult";
+ import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+@@ -12,6 +13,7 @@ import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
+ import {
+   type Ref,
+   type ReactElement,
++  use,
+   useEffect,
+   useImperativeHandle,
+   useRef,
+@@ -490,6 +492,7 @@ type ReviewSheetProps = StaticScreenProps<{
+ }>;
+ 
+ export function ReviewSheet(props: ReviewSheetProps) {
++  const tab = use(WorkspaceTabNavigation);
+   const gt = useGT();
+   const reduceMotion = useReduceMotionEnabled();
+   const { nativeReviewDiffStyle } = useAppearanceCodeSurface();
+@@ -736,6 +739,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
+     void retryEnvironment(environmentId);
+   };
+   const handleReturnToThread = () => {
++    if (tab) return tab.chat();
+     if (navigation.canGoBack()) {
+       navigation.goBack();
+       return;
+@@ -755,6 +759,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
+     .join(" · ");
+ 
+   const showChangedFilesPane =
++    !tab &&
+     !showConnectionNotice &&
+     selectedSection !== null &&
+     parsedDiff.kind === "files" &&
+diff --git a/apps/mobile/src/features/terminal/ThreadTerminalRouteScreen.tsx b/apps/mobile/src/features/terminal/ThreadTerminalRouteScreen.tsx
+index d60b3d57020b4ea4bd7ffa3aed180697bb959d78..fcd3319b3ff4ebf12eeef81e2bb3e96646c5283d 100644
+--- a/apps/mobile/src/features/terminal/ThreadTerminalRouteScreen.tsx
++++ b/apps/mobile/src/features/terminal/ThreadTerminalRouteScreen.tsx
+@@ -22,7 +22,7 @@ import { useContentTopInset, useUnadjustedBottomInset } from "../../components/u
+ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+ import { useAtomMount } from "@effect/atom-react";
+ import { type M, msg, T, useGT, useMessages } from "gt-react-native";
+-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
++import { use, useMemo, useRef, useState, useSyncExternalStore } from "react";
+ import { Platform, Pressable, View } from "react-native";
+ import { useSafeAreaInsets } from "react-native-safe-area-context";
+ import { AppText as Text } from "../../components/ui/AppText";
+@@ -74,6 +74,7 @@ import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnection
+ import { useRetryEnvironment } from "../connection/useRetryEnvironment";
+ import { TerminalSurface, type TerminalSurfaceHandle } from "./NativeTerminalSurface";
+ import { getMobileTerminalTheme } from "./terminalTheme";
++import { WorkspaceTabNavigation } from "../threads/WorkspaceTabNavigation";
+ import { useTerminalExitNavigation } from "./useTerminalExitNavigation";
+ import {
+   useInitialTerminalLaunchLocation,
+@@ -431,6 +432,7 @@ function ThreadTerminal(props: {
+   const nativeColumnMetrics = useNativeColumnLayoutMetrics();
+   const contentTopInset = useContentTopInset();
+   const navigation = useNavigation();
++  const tab = use(WorkspaceTabNavigation);
+   const writeTerminal = useAtomCommand(terminalEnvironment.write, "terminal write");
+   const clearTerminal = useAtomCommand(terminalEnvironment.clear, "terminal clear");
+   const closeTerminal = useAtomCommand(terminalEnvironment.close, "terminal close");
+@@ -482,6 +484,7 @@ function ThreadTerminal(props: {
+   const exitNavigation = useTerminalExitNavigation({
+     environmentId: String(selectedThread.environmentId),
+     threadId: String(selectedThread.id),
++    onTabExit: tab?.close,
+     readFallbackTerminalId: () =>
+       previousLiveTerminalId({
+         sessions: readLiveTerminalSessions(
+@@ -739,6 +742,7 @@ function ThreadTerminal(props: {
+       return;
+     }
+ 
++    if (tab) return tab.openTerminal(nextTerminalId);
+     navigation.dispatch(
+       StackActions.replace("ThreadTerminal", {
+         environmentId: String(selectedThread.environmentId),
+@@ -749,6 +753,7 @@ function ThreadTerminal(props: {
+   };
+ 
+   const handleBack = () => {
++    if (tab) return tab.close();
+     if (navigation.canGoBack()) {
+       navigation.goBack();
+       return;
+@@ -784,18 +789,14 @@ function ThreadTerminal(props: {
+       return;
+     }
+ 
+-    navigation.dispatch(
+-      StackActions.replace("ThreadTerminal", {
+-        environmentId: String(selectedThread.environmentId),
+-        threadId: String(selectedThread.id),
+-        terminalId: nextOpenTerminalId({
+-          listedTerminalIds: terminalMenuSessions.map((session) => session.terminalId),
+-          activeRouteTerminalId: terminalId,
+-          ...(knownSessions === null ||
+-          !readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope)
+-            ? { uniqueSuffix: uuidv4() }
+-            : {}),
+-        }),
++    handleSelectTerminal(
++      nextOpenTerminalId({
++        listedTerminalIds: terminalMenuSessions.map((session) => session.terminalId),
++        activeRouteTerminalId: terminalId,
++        ...(knownSessions === null ||
++        !readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope)
++          ? { uniqueSuffix: uuidv4() }
++          : {}),
+       }),
+     );
+   };
+@@ -891,7 +892,8 @@ function ThreadTerminal(props: {
+           onClose={() => setCapturedOutput(null)}
+           onAttach={() => {
+             setCapturedOutput(null);
+-            if (navigation.canGoBack()) navigation.goBack();
++            if (tab) tab.chat();
++            else if (navigation.canGoBack()) navigation.goBack();
+           }}
+         />
+       ) : null}
+diff --git a/apps/mobile/src/features/terminal/useTerminalExitNavigation.ts b/apps/mobile/src/features/terminal/useTerminalExitNavigation.ts
+index 6a5377fcf6749585161ae3eacab6b36a0c67ef8d..b30f8542cccf59934abcae802c23a00abefa83e8 100644
+--- a/apps/mobile/src/features/terminal/useTerminalExitNavigation.ts
++++ b/apps/mobile/src/features/terminal/useTerminalExitNavigation.ts
+@@ -10,12 +10,14 @@ import { useEffect, useEffectEvent, useRef } from "react";
+ export function useTerminalExitNavigation(target: {
+   readonly environmentId: string;
+   readonly threadId: string;
++  readonly onTabExit?: (() => void) | undefined;
+   readonly readFallbackTerminalId: () => string | null;
+ }) {
+   const navigation = useNavigation();
+   const pendingRef = useRef(false);
+ 
+   const navigateAway = useEffectEvent(() => {
++    if (target.onTabExit) return target.onTabExit();
+     const fallbackTerminalId = target.readFallbackTerminalId();
+     if (fallbackTerminalId !== null) {
+       navigation.dispatch(
+diff --git a/apps/mobile/src/features/threads/ThreadAgentsSheet.tsx b/apps/mobile/src/features/threads/ThreadAgentsSheet.tsx
+index aacc0eb47a038cfd1a098fc0f79665fc1a9ab7bb..8254c40b4c47f5a431a370d86cc98692f026d883 100644
+--- a/apps/mobile/src/features/threads/ThreadAgentsSheet.tsx
++++ b/apps/mobile/src/features/threads/ThreadAgentsSheet.tsx
+@@ -63,6 +63,7 @@ import { MetaSeparator, ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
+ import { ScreenContent } from "../../components/ui/ScreenContent";
+ import { useLinkedThreadReach } from "../../state/linkedThread";
+ 
++import { ThreadTabLinks } from "./WorkspaceTabNavigation";
+ import { useOpenThreadInspector } from "./thread-inspector-navigation";
+ import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
+ 
+@@ -306,6 +307,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
+   const isInspector = props.presentation === "inspector";
+   const navigation = useNavigation();
+   const openInspector = useOpenThreadInspector();
++  const tabs = use(ThreadTabLinks);
+   const openLinkedRead = useOpenLinkedThreadRead();
+   const closeInspectorSheet = use(InspectorSheetContext);
+   const insets = useSafeAreaInsets();
+@@ -356,7 +358,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
+   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
+     void Haptics.selectionAsync();
+     if (child.linked !== undefined) {
+-      if (closeInspectorSheet !== null) {
++      if (!tabs && closeInspectorSheet !== null) {
+         closeInspectorSheet(() =>
+           openLinkedRead(child, child.linked!, title, {
+             source: target,
+@@ -374,7 +376,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
+       return;
+     }
+     if (
+-      closeInspectorSheet === null &&
++      (tabs || closeInspectorSheet === null) &&
+       openInspector(target, {
+         type: "thread",
+         environmentId: child.environmentId,
+diff --git a/apps/mobile/src/features/threads/ThreadFeed.tsx b/apps/mobile/src/features/threads/ThreadFeed.tsx
+index 0a2adfb1fce64d5e1e8d4c85b2066f98bbf58951..0cd80cdb55c252344280e0d2e58283a9d6f608c8 100644
+--- a/apps/mobile/src/features/threads/ThreadFeed.tsx
++++ b/apps/mobile/src/features/threads/ThreadFeed.tsx
+@@ -1,3 +1,4 @@
++import { ThreadTabLinks } from "./WorkspaceTabNavigation";
+ import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
+ import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+ import { useAtomValue } from "@effect/atom-react";
+@@ -3911,8 +3912,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+   );
+   const screenColor = theme["--color-screen"];
+   const userBubbleColor = theme["--color-user-bubble"];
++  const tabs = useContext(ThreadTabLinks);
+   const openSkillInstructions = (path: string) => {
+     void Haptics.selectionAsync();
++    if (tabs) return tabs.openFile(path);
+     navigation.navigate("ThreadFile", {
+       environmentId: String(props.environmentId),
+       threadId: String(props.threadId),
+@@ -4177,6 +4180,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+           .then(async (result) => {
+             if (request.signal.aborted) return;
+             if (result._tag === "Success" && result.value?.kind === "directory") {
++              if (tabs) return tabs.openFile(mediaPath);
+               navigation.navigate("ThreadFile", {
+                 environmentId: String(props.environmentId),
+                 threadId: String(props.threadId),
+@@ -4220,6 +4224,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+       void findFileLinkTarget(presentation.path, path, request.signal, reply).then((target) => {
+         if (request.signal.aborted) return;
+         void Haptics.selectionAsync();
++        if (tabs) return tabs.openFile(projectPanelPath(target), presentation.line ?? undefined);
+         navigation.navigate("ThreadFile", {
+           environmentId: String(props.environmentId),
+           threadId: String(props.threadId),
+@@ -4399,6 +4404,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+           markdownLinkRequest.current?.abort();
+           void Haptics.selectionAsync();
+           setReviewSelectedSectionIdForThread(ref, getReviewSectionIdForCheckpoint(found.summary));
++          if (
++            tabs &&
++            ref.environmentId === props.environmentId &&
++            ref.threadId === props.threadId
++          ) {
++            tabs.openReview(found.summary.checkpointTurnCount, found.path);
++            return;
++          }
+           navigation.navigate("ThreadReview", {
+             ...ref,
+             turnCount: found.summary.checkpointTurnCount,
+diff --git a/apps/mobile/src/features/threads/ThreadGitControls.tsx b/apps/mobile/src/features/threads/ThreadGitControls.tsx
+index 51cb802d849f8432679fe1542e6de5d293a5c10a..b970a4c5eec3182acba8ad2169dce3170fc75a51 100644
+--- a/apps/mobile/src/features/threads/ThreadGitControls.tsx
++++ b/apps/mobile/src/features/threads/ThreadGitControls.tsx
+@@ -55,6 +55,7 @@ export type ThreadGitMenuProps = {
+   readonly gitOperationLabel: string | null;
+   readonly onOpenFilesInspector?: () => void;
+   readonly onOpenGitInspector?: () => void;
++  readonly onOpenReview?: () => void;
+   readonly onMergeBack?: () => void;
+   readonly onPull: () => Promise<void>;
+   readonly onRunAction: (input: GitActionRequestInput) => Promise<GitRunStackedActionResult | null>;
+@@ -260,6 +261,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
+   };
+ 
+   const openReview = () => {
++    if (props.onOpenReview) return props.onOpenReview();
+     navigation.navigate("ThreadReview", {
+       environmentId: EnvironmentId.make(String(environmentId)),
+       threadId: ThreadId.make(String(threadId)),
+diff --git a/apps/mobile/src/features/threads/ThreadRouteScreen.tsx b/apps/mobile/src/features/threads/ThreadRouteScreen.tsx
+index 6668a2e8e17ca83e0eed64b52fdb3dc98344c7e4..b30fd74f40788d5f95474ced04d0f520152b2c7e 100644
+--- a/apps/mobile/src/features/threads/ThreadRouteScreen.tsx
++++ b/apps/mobile/src/features/threads/ThreadRouteScreen.tsx
+@@ -1,5 +1,31 @@
+ import * as Dialog from "../../components/ui/Dialog";
+-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
++import {
++  activeWorkspaceTab,
++  createThreadTabFamily,
++  visibleWorkspaceTabs,
++  workspaceTabCommandAction,
++  workspaceTabCommands,
++  workspaceTabsReducer,
++  type WorkspacePane,
++  type WorkspaceTab,
++  type WorkspaceTabAction,
++} from "@t3tools/client-runtime/workspace-tabs";
++import {
++  basename,
++  fileRoutePathSegments,
++  resolveWorkspaceRelativeFilePath,
++} from "../files/filePath";
++import { ReviewSheet } from "../review/ReviewSheet";
++import { ThreadFileScreen } from "../files/ThreadFilesRouteScreen";
++import { ThreadTerminalRouteScreen } from "../terminal/ThreadTerminalRouteScreen";
++import {
++  ThreadWorkspacePane,
++  ThreadWorkspaceTabs,
++  ThreadWorkspaceSidebar,
++} from "../layout/ThreadWorkspaceTabs";
++import { WorkspaceTabNavigation, ThreadTabLinks } from "./WorkspaceTabNavigation";
++import { appAtomRegistry } from "../../state/atom-registry";
++import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+ import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
+ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+ import { useRememberThreadProject } from "./useRememberThreadProject";
+@@ -143,12 +169,9 @@ import {
+   THREAD_CONTENT_READY,
+   threadSyncStatusLabel,
+ } from "./threadContentPresentation";
+-import {
+-  Inspector,
+-  useAdaptiveWorkspaceLayout,
+-  useWorkspacePaneState,
+-} from "../layout/AdaptiveWorkspaceLayout";
++import { Inspector, useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
+ import { ThreadFileNavigatorPane } from "../files/thread-file-navigator-pane";
++import { useWorkspacePaneState } from "../layout/adaptive-workspace-context";
+ import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
+ import type { InspectorContent } from "../layout/inspector-panes";
+ import {
+@@ -170,7 +193,7 @@ import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./threa
+ import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
+ import { useStartSideChat } from "./useStartSideChat";
+ import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
+-import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
++import type { ThreadInspectorTarget } from "./thread-inspector-navigation";
+ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+ import {
+   forgetWorkspaceThread,
+@@ -206,7 +229,22 @@ function useRouteConnectionState(
+   return runtimeConnectionState ?? fallbackConnectionState;
+ }
+ const EMPTY_THREAD_KEYBOARD_COMMANDS: ReadonlyArray<never> = [];
+-const AGENTS_THREAD_KEYBOARD_COMMANDS = ["agents"] as const;
++type TabTarget =
++  | { readonly kind: "files" | "git" | "agents" }
++  | {
++      readonly kind: "review";
++      readonly turnCount?: number | undefined;
++      readonly path?: string | undefined;
++    }
++  | { readonly kind: "file"; readonly path: string; readonly line?: number | undefined }
++  | { readonly kind: "terminal"; readonly terminalId?: string | undefined }
++  | { readonly kind: "preview"; readonly target: ThreadInspectorTarget };
++
++const threadTabs = createThreadTabFamily<TabTarget>();
++
++function fileTab(path: string, line?: number) {
++  return { id: `file:${path}`, target: { kind: "file", path, line } as const };
++}
+ const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
+ 
+ // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
+@@ -745,6 +783,7 @@ function ThreadRouteContent(
+   const gt = useGT();
+   const m = useMessages();
+   const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
++  const { panes, inspectorSheetOpen } = useWorkspacePaneState();
+   const onReconnectEnvironment = useRetryEnvironment();
+   const {
+     selectedThread,
+@@ -774,7 +813,93 @@ function ThreadRouteContent(
+   );
+   const detailHistory = useSelectedThreadDetailHistory();
+   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
+-  const startSideChat = useStartSideChat();
++  const params = props.route.params ?? {};
++  const environmentIdRaw = firstRouteParam(params.environmentId);
++  const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
++  const threadId = firstRouteParam(params.threadId);
++  const routeThreadIdentity =
++    environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
++  const tabsEnabled = !props.inspectorPresentation && routeThreadIdentity !== null;
++  const tabsFocused = useIsFocused() && tabsEnabled;
++  const tabScope = tabsEnabled ? JSON.stringify([environmentId, threadId, selectedThreadCwd]) : "";
++  const tabAtom = threadTabs(tabScope);
++  const tabs = visibleWorkspaceTabs(
++    useAtomValue(tabAtom),
++    panes.auxiliaryPaneVisible || inspectorSheetOpen,
++  );
++  const dispatchTab = (action: WorkspaceTabAction<TabTarget>) => {
++    if (!tabsEnabled) return;
++    const current = appAtomRegistry.get(tabAtom);
++    const next = workspaceTabsReducer(
++      action.type === "entryChange"
++        ? current
++        : visibleWorkspaceTabs(current, panes.auxiliaryPaneVisible || inspectorSheetOpen),
++      action,
++    );
++    appAtomRegistry.set(tabAtom, next);
++    if (next.focused === "sidebar" && action.type !== "entryChange" && action.type !== "focus")
++      showInspector();
++  };
++  const focusPane = (pane: WorkspacePane) => {
++    if (tabs.focused !== pane) dispatchTab({ type: "focus", pane });
++  };
++  const openTool = (kind: "git" | "files" | "agents") =>
++    dispatchTab({
++      type: "open",
++      id: kind,
++      target: { kind },
++      ...(tabs.tabs.some((tab) => tab.id === kind) ? {} : { pane: "sidebar" }),
++    });
++  const openPreview = (target: ThreadInspectorTarget) => {
++    const id = JSON.stringify([
++      target.type,
++      target.environmentId,
++      target.threadId,
++      target.linked?.viaEnvironmentId,
++      target.url,
++      target.deviceKey,
++    ]);
++    dispatchTab({ type: "open", id, target: { kind: "preview", target }, pane: "sidebar" });
++  };
++  const openTabPreview = useStableCallback(openPreview);
++  const openFileInPane = (path: string, line?: number, pane: WorkspacePane = "main") => {
++    const relative = resolveWorkspaceRelativeFilePath(selectedThreadCwd, path);
++    const file = fileTab(relative ? projectPanelPath(relative) : path, line);
++    dispatchTab({
++      type: "open",
++      ...file,
++      ...(tabs.tabs.some((tab) => tab.id === file.id) ? {} : { pane }),
++    });
++  };
++  const openTabFile = useStableCallback((path: string, line?: number) =>
++    openFileInPane(path, line),
++  );
++  const openReview = useStableCallback((turnCount?: number, path?: string) => {
++    const id = JSON.stringify(["review", turnCount, path]);
++    dispatchTab({
++      type: "open",
++      id,
++      target: { kind: "review", turnCount, path },
++      ...(tabs.tabs.some((tab) => tab.id === id) ? {} : { pane: "main" }),
++    });
++  });
++  const [links] = useState(() => ({
++    openFile: openTabFile,
++    openPreview: openTabPreview,
++    openReview,
++  }));
++  const sideTab = activeWorkspaceTab(tabs, "sidebar");
++  const inspectorMode = sideTab?.target.kind ?? (props.renderInspector ? "route" : null);
++  const startSideChat = useStartSideChat(
++    props.inspectorPresentation
++      ? undefined
++      : (target) =>
++          openPreview({
++            type: "thread",
++            environmentId: target.environmentId,
++            threadId: target.threadId,
++          }),
++  );
+   const missingWorkspace = useMissingWorkspace(selectedThread);
+   const composer = useThreadComposerState({
+     startSideChat,
+@@ -900,33 +1025,15 @@ function ThreadRouteContent(
+       params: { environmentId: selectedThread.environmentId, threadId: mergeBackTargetThreadId },
+     });
+   };
+-  const params = props.route.params ?? {};
+-  const environmentIdRaw = firstRouteParam(params.environmentId);
+-  const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
+-  const threadId = firstRouteParam(params.threadId);
+-  const routeThreadIdentity =
+-    environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
+-  // The chosen mode survives thread switches; "route" only applies while the route
+-  // supplies an inspector, which is also the default whenever it does.
+-  const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
+   const previewTarget = props.inspectorPresentation ? undefined : params.inspector;
+-  const inspectorMode = (() => {
+-    if (previewTarget) return "preview";
+-    const mode =
+-      props.renderInspector === undefined
+-        ? chosenInspectorMode === "route"
+-          ? null
+-          : chosenInspectorMode
+-        : chosenInspectorMode === null || chosenInspectorMode === "route"
+-          ? "route"
+-          : chosenInspectorMode;
+-    return mode === "files" && selectedThreadCwd === null ? null : mode;
+-  })();
+-  const revealPreview = useEffectEvent(() => showInspector());
+-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the workspace navigator's inspector pane when route params bring a preview target
++  const revealPreview = useEffectEvent((target: ThreadInspectorTarget) => {
++    openPreview(target);
++    navigation.setParams({ inspector: undefined });
++  });
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consumes a preview request delivered by the native navigation stack
+   useEffect(() => {
+-    if (previewTarget) revealPreview();
+-  }, [previewTarget]);
++    if (previewTarget && tabsEnabled) revealPreview(previewTarget);
++  }, [previewTarget, tabsEnabled]);
+   const routeEnvironmentRuntime = useRemoteEnvironmentRuntime(environmentId);
+   const routeConnectionState = useRouteConnectionState(
+     environmentId,
+@@ -996,127 +1103,239 @@ function ThreadRouteContent(
+       : { environmentId: selectedThread.environmentId, threadId: selectedThread.id };
+   const gitActionProgress = useGitActionProgress(gitActionProgressTarget, gitActionThreadRef);
+ 
+-  const handleOpenGitInspector = () => {
+-    navigation.setParams({ inspector: undefined });
+-    setChosenInspectorMode("git");
+-    showInspector();
+-  };
++  const handleOpenGitInspector = () => openTool("git");
+   const handleOpenFilesInspector = () => {
+-    if (selectedThread === null || selectedThreadCwd === null) {
+-      return;
+-    }
+-    navigation.setParams({ inspector: undefined });
+-    setChosenInspectorMode(props.renderInspector === undefined ? "files" : "route");
+-    showInspector();
++    if (selectedThreadCwd === null) return;
++    openTool("files");
+   };
+-  const handleOpenAgentsInspector = () => {
+-    if (selectedThread === null) {
+-      return;
+-    }
+-    navigation.setParams({ inspector: undefined });
+-    setChosenInspectorMode("agents");
+-    showInspector();
++  const handleOpenAgentsInspector = () => openTool("agents");
++  const openTerminal = (requestedId?: string | null, pane?: WorkspacePane) => {
++    const terminalId = requestedId ?? terminalMenuSessions[0]?.terminalId;
++    const id = `terminal:${terminalId ?? ""}`;
++    dispatchTab({
++      type: "open",
++      id,
++      target: { kind: "terminal", terminalId },
++      ...(pane ? { pane } : tabs.tabs.some((tab) => tab.id === id) ? {} : { pane: "bottom" }),
++    });
+   };
+-  useHardwareKeyboardCommand(
+-    props.inspectorPresentation ? EMPTY_THREAD_KEYBOARD_COMMANDS : AGENTS_THREAD_KEYBOARD_COMMANDS,
+-    () => {
+-      if (selectedThread === null || !navigation.isFocused()) return false;
+-      handleOpenAgentsInspector();
+-      return true;
+-    },
+-  );
+-  const handleSelectInspectorFile = (path: string) => {
+-    if (selectedThread === null) {
++  const handleOpenTerminal = (nextTerminalId?: string | null) => {
++    if (
++      !selectedThread ||
++      !selectedThreadProject?.workspaceRoot ||
++      (!readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope) &&
++        !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope))
++    ) {
+       return;
+     }
+-    const params = {
++
++    if (tabsEnabled) return openTerminal(nextTerminalId);
++    void navigation.navigate("ThreadTerminal", {
+       environmentId: String(selectedThread.environmentId),
+       threadId: String(selectedThread.id),
+-      path: projectPanelPath(path)
+-        .split("/")
+-        .filter((segment) => segment.length > 0),
+-    };
+-    navigation.navigate("ThreadFile", params);
++      ...(nextTerminalId ? { terminalId: nextTerminalId } : {}),
++    });
+   };
+-  const renderGitInspector = () => (
+-    <GitOverviewSheet
+-      presentation="inspector"
+-      route={{ params: { environmentId: environmentId!, threadId: threadId! } }}
+-    />
+-  );
+-  const renderAgentsInspector = () =>
+-    environmentId !== null && threadId !== null ? (
+-      <ThreadAgentsInspectorWhileVisible
+-        key={`${environmentId}:${threadId}`}
+-        active={inspectorMode === "agents"}
+-        environmentId={environmentId}
+-        threadId={ThreadId.make(threadId)}
++
++  const tabLabel = (target: TabTarget) => {
++    switch (target.kind) {
++      case "file":
++        return basename(target.path);
++      case "files":
++        return gt`Files`;
++      case "git":
++        return gt`Git`;
++      case "review":
++        return target.path ? basename(target.path) : gt`Review changes`;
++      case "agents":
++        return gt`Agents`;
++      case "terminal":
++        return (
++          terminalMenuSessions.find((session) => session.terminalId === target.terminalId)
++            ?.displayLabel ?? gt`Terminal`
++        );
++      case "preview":
++        return (
++          target.target.url ??
++          target.target.linked?.title ??
++          (target.target.type === "device" ? gt`Device` : gt`Thread`)
++        );
++    }
++  };
++  const tabBar =
++    tabsEnabled && (tabs.tabs.length > 0 || tabs.closed.length > 0) ? (
++      <ThreadWorkspaceTabs
++        state={tabs}
++        dispatch={dispatchTab}
++        label={tabLabel}
++        files={selectedThreadCwd !== null}
++        terminal={
++          Boolean(selectedThreadProject?.workspaceRoot) && (canReadTerminal || canOperateTerminal)
++        }
++        open={(kind) =>
++          kind === "terminal"
++            ? handleOpenTerminal()
++            : kind === "review"
++              ? openReview()
++              : openTool(kind)
++        }
+       />
+     ) : null;
+-  const renderFilesInspector = () =>
+-    selectedThread !== null && selectedThreadCwd !== null ? (
+-      <InspectorSheetContext.Consumer>
+-        {(closeInspectorSheet) => (
+-          <ThreadFileNavigatorPane
+-            cwd={selectedThreadCwd}
+-            environmentId={selectedThread.environmentId}
+-            projectName={selectedThreadProject?.title ?? gt`Files`}
+-            selectedPath={null}
+-            onSelectFile={(path) =>
+-              closeInspectorSheet
+-                ? closeInspectorSheet(() => handleSelectInspectorFile(path))
+-                : handleSelectInspectorFile(path)
+-            }
+-          />
+-        )}
+-      </InspectorSheetContext.Consumer>
+-    ) : null;
+-  const renderPreviewInspector = () =>
+-    previewTarget ? (
+-      <ThreadInspectorPreviewWhileVisible
+-        target={previewTarget}
+-        onBack={previewTarget.fromAgents ? handleOpenAgentsInspector : undefined}
+-        renderThread={(screen) => <ThreadRouteScreen {...screen} />}
+-        onClose={toggleAuxiliaryPane}
+-        onOpen={(inspector) => {
+-          if (
+-            inspector.type === "thread" &&
+-            inspector.environmentId === environmentId &&
+-            inspector.threadId === threadId
+-          ) {
+-            toggleAuxiliaryPane();
+-            return;
+-          }
+-          navigation.setParams({
+-            inspector:
+-              previewTarget.fromAgents && inspector.fromAgents === undefined
+-                ? { ...inspector, fromAgents: true }
+-                : inspector,
+-          });
+-        }}
++  const paneKey = (id: string) => JSON.stringify([tabScope, id]);
++  const tabPane = (tab: WorkspaceTab<TabTarget>) => {
++    const { target, pane, id } = tab;
++    const close = () => dispatchTab({ type: "close", id });
++    const openFile = (path: string) =>
++      openFileInPane(path, undefined, pane === "sidebar" ? "main" : pane);
++    const render = () => {
++      if (!environmentId || !threadId) return null;
++      const ref = { environmentId, threadId: ThreadId.make(threadId) };
++      switch (target.kind) {
++        case "review":
++          return (
++            <ReviewSheet
++              route={{
++                params: {
++                  ...ref,
++                  ...(target.path ? { path: target.path } : {}),
++                  ...(target.turnCount === undefined ? {} : { turnCount: target.turnCount }),
++                },
++              }}
++            />
++          );
++        case "git":
++          return (
++            <ThreadTabLinks value={links}>
++              <GitOverviewSheet presentation="inspector" route={{ params: ref }} />
++            </ThreadTabLinks>
++          );
++        case "agents":
++          return (
++            <ThreadTabLinks value={links}>
++              <ThreadAgentsSheet presentation="inspector" route={{ params: ref }} />
++            </ThreadTabLinks>
++          );
++        case "files":
++          return selectedThreadCwd !== null ? (
++            <InspectorSheetContext.Consumer>
++              {(dismiss) => (
++                <ThreadFileNavigatorPane
++                  cwd={selectedThreadCwd}
++                  environmentId={environmentId}
++                  projectName={selectedThreadProject?.title ?? gt`Files`}
++                  selectedPath={null}
++                  onEntryChange={(change) =>
++                    dispatchTab({
++                      type: "entryChange",
++                      ...change,
++                      filePath: (t) => (t.kind === "file" ? projectEntryPath(t.path) : undefined),
++                      rename: (_, path) => fileTab(projectPanelPath(path)),
++                    })
++                  }
++                  onSelectFile={(path) => {
++                    const select = () => openFile(projectPanelPath(path));
++                    if (dismiss) dismiss(select);
++                    else select();
++                  }}
++                />
++              )}
++            </InspectorSheetContext.Consumer>
++          ) : null;
++        case "file":
++          return (
++            <ThreadFileScreen
++              route={{
++                params: {
++                  ...ref,
++                  path: fileRoutePathSegments(target.path),
++                  ...(target.line ? { line: String(target.line) } : {}),
++                },
++              }}
++            />
++          );
++        case "terminal":
++          return (
++            <ThreadTerminalRouteScreen
++              route={{
++                params: { ...ref, ...(target.terminalId ? { terminalId: target.terminalId } : {}) },
++              }}
++            />
++          );
++        case "preview":
++          return (
++            <ThreadInspectorPreview
++              target={target.target}
++              onBack={target.target.fromAgents ? handleOpenAgentsInspector : undefined}
++              onClose={close}
++              onOpen={(next) =>
++                next.type === "thread" &&
++                next.environmentId === environmentId &&
++                next.threadId === threadId
++                  ? close()
++                  : openPreview(
++                      target.target.fromAgents && next.fromAgents === undefined
++                        ? { ...next, fromAgents: true }
++                        : next,
++                    )
++              }
++              renderThread={(screen) => <ThreadRouteScreen {...screen} />}
++            />
++          );
++      }
++    };
++    return {
++      key: paneKey(id),
++      render: () => {
++        const content = (
++          <InspectorSheetContext.Consumer>
++            {(dismiss) => {
++              const chat = () => dispatchTab({ type: "chat" });
++              return (
++                <WorkspaceTabNavigation
++                  value={{
++                    close,
++                    openFile,
++                    openTerminal: (next) => openTerminal(next, pane),
++                    chat: dismiss ? () => dismiss(chat) : chat,
++                  }}
++                >
++                  <InspectorContentScope>{render()}</InspectorContentScope>
++                </WorkspaceTabNavigation>
++              );
++            }}
++          </InspectorSheetContext.Consumer>
++        );
++        return pane === "sidebar" ? (
++          <ThreadWorkspaceSidebar tabs={tabBar} onFocus={() => focusPane(pane)}>
++            {content}
++          </ThreadWorkspaceSidebar>
++        ) : (
++          content
++        );
++      },
++    };
++  };
++  const embeddedTab = (pane: WorkspacePane) => {
++    const tab = activeWorkspaceTab(tabs, pane);
++    return tab ? (
++      <ThreadWorkspacePane
++        key={paneKey(tab.id)}
++        main={pane === "main"}
++        onFocus={() => focusPane(pane)}
++        pane={tabPane(tab)}
++        close={() => dispatchTab({ type: "close", id: tab.id })}
+       />
+     ) : null;
+-  const inspectorContent: InspectorContent | null =
+-    inspectorMode === null
+-      ? null
+-      : {
+-          active: inspectorMode,
+-          resetKeys: [routeThreadIdentity, selectedThreadCwd],
+-          panes: [
+-            ...(inspectorMode === "preview"
+-              ? [
+-                  {
+-                    key: "preview",
+-                    render: renderPreviewInspector,
+-                  },
+-                ]
+-              : []),
+-            { key: "files", render: renderFilesInspector, prewarm: true },
+-            { key: "git", render: renderGitInspector, prewarm: true },
+-            { key: "agents", render: renderAgentsInspector },
+-            ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
+-          ],
+-        };
++  };
++  const inspectorContent: InspectorContent | null = sideTab
++    ? {
++        active: paneKey(sideTab.id),
++        resetKeys: [routeThreadIdentity, selectedThreadCwd],
++        panes: [tabPane(sideTab)],
++      }
++    : props.renderInspector
++      ? { active: "route", panes: [{ key: "route", render: props.renderInspector }] }
++      : null;
+ 
+   const handleOpenConnectionEditor = () => {
+     void navigation.navigate("Connections");
+@@ -1181,23 +1400,6 @@ function ThreadRouteContent(
+     });
+   };
+ 
+-  const handleOpenTerminal = (nextTerminalId?: string | null) => {
+-    if (
+-      !selectedThread ||
+-      !selectedThreadProject?.workspaceRoot ||
+-      (!readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope) &&
+-        !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope))
+-    ) {
+-      return;
+-    }
+-
+-    void navigation.navigate("ThreadTerminal", {
+-      environmentId: String(selectedThread.environmentId),
+-      threadId: String(selectedThread.id),
+-      ...(nextTerminalId ? { terminalId: nextTerminalId } : {}),
+-    });
+-  };
+-
+   const handleOpenNewTerminal = () => {
+     if (
+       !selectedThread ||
+@@ -1214,6 +1416,7 @@ function ThreadRouteContent(
+         ? { uniqueSuffix: uuidv4() }
+         : {}),
+     });
++    if (tabsEnabled) return openTerminal(nextId);
+     void navigation.navigate("ThreadTerminal", {
+       environmentId: String(selectedThread.environmentId),
+       threadId: String(selectedThread.id),
+@@ -1267,17 +1470,39 @@ function ThreadRouteContent(
+       },
+     });
+ 
++    if (tabsEnabled) return openTerminal(targetTerminalId);
+     void navigation.navigate("ThreadTerminal", {
+       environmentId: String(selectedThread.environmentId),
+       threadId: String(selectedThread.id),
+       terminalId: targetTerminalId,
+     });
+   };
++  useHardwareKeyboardCommand(
++    tabsFocused && selectedThread
++      ? ["agents", "files", "terminal", "review", ...workspaceTabCommands(tabs)]
++      : EMPTY_THREAD_KEYBOARD_COMMANDS,
++    (command) => {
++      if (!navigation.isFocused() || !selectedThread) return false;
++      if (command === "agents") handleOpenAgentsInspector();
++      else if (command === "files") handleOpenFilesInspector();
++      else if (command === "terminal") handleOpenTerminal();
++      else if (command === "review") openReview();
++      else {
++        const action = workspaceTabCommandAction(tabs, command);
++        if (!action) return false;
++        if (inspectorSheetOpen && workspaceTabsReducer(tabs, action).focused !== "sidebar")
++          toggleAuxiliaryPane();
++        dispatchTab(action);
++      }
++      return true;
++    },
++  );
+   const threadGitControlProps = {
+     environmentId: environmentIdRaw ?? "",
+     threadId: threadId ?? "",
+     onOpenFilesInspector: selectedThreadCwd !== null ? handleOpenFilesInspector : undefined,
+     onOpenGitInspector: handleOpenGitInspector,
++    ...(tabsEnabled ? { onOpenReview: openReview } : {}),
+     onMergeBack:
+       mergeBackTargetThreadId !== null && mergeBackRun !== null
+         ? () => void handleMergeBack()
+@@ -1665,6 +1890,17 @@ function ThreadRouteContent(
+         onOpenPullRequest={openPullRequest}
+       />
+       <ThreadScreenBinding
++        workspace={
++          tabsEnabled
++            ? {
++                links,
++                focusChat: () => focusPane("main"),
++                main: embeddedTab("main"),
++                bottom: embeddedTab("bottom"),
++                tabs: tabBar,
++              }
++            : undefined
++        }
+         header={
+           props.inspectorPresentation ? null : (
+             <ThreadRouteHeader
+@@ -1679,7 +1915,13 @@ function ThreadRouteContent(
+               activityMenu={activityMenu}
+               hasThreadCwd={selectedThreadCwd !== null}
+               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
+-              inspectorMode={inspectorMode}
++              inspectorMode={
++                inspectorMode === "terminal" ||
++                inspectorMode === "file" ||
++                inspectorMode === "review"
++                  ? null
++                  : inspectorMode
++              }
+               onOpenFilesInspector={handleOpenFilesInspector}
+               onReturnToThread={props.onReturnToThread}
+             />
+@@ -1803,26 +2045,3 @@ export function FullscreenThreadRouteScreen(
+     </InspectorContentScope>
+   );
+ }
+-
+-/** Reads the pane state itself, so a sidebar toggle doesn't re-render the whole thread screen. */
+-function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspectorPreview>[0]) {
+-  const { panes } = useWorkspacePaneState();
+-  return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
+-}
+-
+-/** Avoids keeping overview derivations and live timers active while the Agents pane is detached or hidden. */
+-function ThreadAgentsInspectorWhileVisible(props: {
+-  readonly active: boolean;
+-  readonly environmentId: EnvironmentId;
+-  readonly threadId: ThreadId;
+-}) {
+-  const { panes } = useWorkspacePaneState();
+-  const closeInspectorSheet = use(InspectorSheetContext);
+-  if (!props.active || (!panes.auxiliaryPaneVisible && closeInspectorSheet === null)) return null;
+-  return (
+-    <ThreadAgentsSheet
+-      presentation="inspector"
+-      route={{ params: { environmentId: props.environmentId, threadId: props.threadId } }}
+-    />
+-  );
+-}
+diff --git a/apps/mobile/src/features/threads/ThreadScreenHost.tsx b/apps/mobile/src/features/threads/ThreadScreenHost.tsx
+index 81c32fbadb685d3c155ea486671862b773119813..31618e9ef0915098a9021d93d2762f35011f03bb 100644
+--- a/apps/mobile/src/features/threads/ThreadScreenHost.tsx
++++ b/apps/mobile/src/features/threads/ThreadScreenHost.tsx
+@@ -8,11 +8,24 @@ import {
+ } from "react";
+ import { View } from "react-native";
+ 
++import { ThreadTabLinks, type TabLinks } from "./WorkspaceTabNavigation";
+ import { ScreenContent } from "../../components/ui/ScreenContent";
+ import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
+ 
++interface WorkspaceContent {
++  readonly links: TabLinks;
++  readonly focusChat: () => void;
++  readonly main?: ReactNode;
++  readonly bottom?: ReactNode;
++  readonly tabs?: ReactNode;
++}
++
+ type ThreadScreenContent =
+-  | { readonly props: ThreadDetailScreenProps; readonly header?: ReactNode }
++  | {
++      readonly props: ThreadDetailScreenProps;
++      readonly workspace?: WorkspaceContent | undefined;
++      readonly header?: ReactNode;
++    }
+   | { readonly fallback: ReactNode; readonly header?: ReactNode };
+ 
+ type Handler = (...args: never[]) => unknown;
+@@ -68,8 +81,9 @@ function createThreadScreenStore() {
+         ) as unknown as ThreadDetailScreenProps;
+         const sameProps = shown !== null && shallowEqual(shown.props, props);
+         // Unchanged props keep their identity, so only the header re-renders when it alone changed.
+-        if (sameProps && shown.header === content.header) return;
+-        next = { props: sameProps ? shown.props : props, header: content.header };
++        if (sameProps && shown.header === content.header && shown.workspace === content.workspace)
++          return;
++        next = { ...content, props: sameProps ? shown.props : props };
+       }
+       current = next;
+       for (const listener of listeners) listener();
+@@ -115,14 +129,26 @@ function ThreadScreenOutlet() {
+   const store = useContext(ThreadScreenContext)!;
+   const content = useSyncExternalStore(store.subscribe, store.getSnapshot);
+   if (content === null) return null;
++  const workspace = "props" in content ? content.workspace : undefined;
+   const screenProps = "props" in content ? content.props : null;
+   const fallback = "fallback" in content ? content.fallback : null;
+   return (
+     <>
+       {content.header}
+-      <ScreenContent surface="canvas">
+-        {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
+-      </ScreenContent>
++      <View
++        className="flex-1"
++        onTouchStart={workspace?.focusChat}
++        style={workspace?.main ? { display: "none" } : undefined}
++      >
++        <ThreadTabLinks value={workspace?.links ?? null}>
++          <ScreenContent surface="canvas">
++            {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
++          </ScreenContent>
++        </ThreadTabLinks>
++      </View>
++      {workspace?.main}
++      {workspace?.bottom}
++      {workspace?.tabs}
+     </>
+   );
+ }
+@@ -144,12 +170,16 @@ export function ThreadScreenHost({ children }: { readonly children: ReactNode })
+ /** Handler props reach the screen as stable functions; call them from handlers and effects only. */
+ export function ThreadScreenBinding({
+   header,
++  workspace,
+   ...props
+-}: ThreadDetailScreenProps & { readonly header?: ReactNode }) {
++}: ThreadDetailScreenProps & {
++  readonly header?: ReactNode;
++  readonly workspace?: WorkspaceContent | undefined;
++}) {
+   const store = useContext(ThreadScreenContext)!;
+   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the route's thread screen props to the external store the outlet reads
+   useLayoutEffect(() => {
+-    store.publish({ props, header });
++    store.publish({ props, header, workspace });
+   });
+   return null;
+ }
+diff --git a/apps/mobile/src/features/threads/WorkspaceTabNavigation.ts b/apps/mobile/src/features/threads/WorkspaceTabNavigation.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..fdd423f3e1b77ebf395a38cc52c2a46ca84f3630
+--- /dev/null
++++ b/apps/mobile/src/features/threads/WorkspaceTabNavigation.ts
+@@ -0,0 +1,16 @@
++import { createContext } from "react";
++import type { ThreadInspectorTarget } from "./thread-inspector-navigation";
++
++export interface TabLinks {
++  readonly openReview: (turnCount?: number, path?: string) => void;
++  readonly openFile: (path: string, line?: number) => void;
++  readonly openPreview: (target: ThreadInspectorTarget) => void;
++}
++export const ThreadTabLinks = createContext<TabLinks | null>(null);
++
++export const WorkspaceTabNavigation = createContext<{
++  readonly openFile: (path: string) => void;
++  readonly openTerminal: (id: string) => void;
++  readonly close: () => void;
++  readonly chat: () => void;
++} | null>(null);
+diff --git a/apps/mobile/src/features/threads/git/GitOverviewSheet.tsx b/apps/mobile/src/features/threads/git/GitOverviewSheet.tsx
+index 987d5e6f85ae14722c2e16a758dc78f4d4e1fe74..06be7cbe2d760b8ac615d6bad8da225f0ec95a95 100644
+--- a/apps/mobile/src/features/threads/git/GitOverviewSheet.tsx
++++ b/apps/mobile/src/features/threads/git/GitOverviewSheet.tsx
+@@ -1,3 +1,4 @@
++import { ThreadTabLinks } from "../WorkspaceTabNavigation";
+ import * as Dialog from "../../../components/ui/Dialog";
+ import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
+ import {
+@@ -85,6 +86,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
+   const presentation = props.presentation ?? "sheet";
+   const isInspector = presentation === "inspector";
+   const closeInspectorSheet = use(InspectorSheetContext);
++  const tabs = use(ThreadTabLinks);
+   const presentRoute = (present: () => void) =>
+     closeInspectorSheet ? closeInspectorSheet(present) : present();
+   const environmentId = EnvironmentId.make(props.route.params.environmentId);
+@@ -498,6 +500,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
+                 }
+                 disabled={busy || !(isRepo || trackedRepositoryCount > 0)}
+                 onPress={() => {
++                  if (tabs) return presentRoute(() => tabs.openReview());
+                   const params = { environmentId, threadId };
+                   if (presentation === "sheet") {
+                     navigation.dispatch(StackActions.replace("ThreadReview", params));
+diff --git a/apps/mobile/src/features/threads/thread-inspector-navigation.ts b/apps/mobile/src/features/threads/thread-inspector-navigation.ts
+index db8da283fe0608964ffe47c4b7b5d3514aefc6a1..5bca8f7758a6a321f8cf15917df3f3abdb28c2fe 100644
+--- a/apps/mobile/src/features/threads/thread-inspector-navigation.ts
++++ b/apps/mobile/src/features/threads/thread-inspector-navigation.ts
+@@ -3,6 +3,7 @@ import { createContext, use } from "react";
+ 
+ import { resolveMobileSideThreadPresentation } from "@t3tools/client-runtime/side-thread";
+ 
++import { ThreadTabLinks } from "./WorkspaceTabNavigation";
+ import { useWorkspacePaneState } from "../layout/AdaptiveWorkspaceLayout";
+ 
+ export type ThreadInspectorMode = "route" | "git" | "files" | "agents" | "preview";
+@@ -32,10 +33,15 @@ export function useOpenThreadInspector() {
+   const navigation = useNavigation();
+   const { fileInspector } = useWorkspacePaneState();
+   const openInInspector = use(ThreadInspectorNavigationContext);
++  const tabs = use(ThreadTabLinks);
+   return (
+     source: { readonly environmentId: string; readonly threadId: string },
+     target: ThreadInspectorTarget,
+   ) => {
++    if (tabs && isNearestThreadRoute(navigation.getState(), source)) {
++      tabs.openPreview(target);
++      return true;
++    }
+     const presentation = resolveMobileSideThreadPresentation({
+       inspectorAvailable: fileInspector.supported,
+     });
+diff --git a/apps/mobile/src/features/threads/useStartSideChat.ts b/apps/mobile/src/features/threads/useStartSideChat.ts
+index 79affcfe67d9d3bcf9fff28c283a9e5979e7ca71..ddeae3d6d573d61cb838f55bf353af661231ff2c 100644
+--- a/apps/mobile/src/features/threads/useStartSideChat.ts
++++ b/apps/mobile/src/features/threads/useStartSideChat.ts
+@@ -55,7 +55,7 @@ export type SideChatMessage = Pick<
+  * it like any linked thread. Resolves false when the side chat did not start. `settings` are
+  * what the parent's composer would send, which its thread gets only on its next send.
+  */
+-export function useStartSideChat() {
++export function useStartSideChat(onOpened?: (target: ScopedThreadRef) => void) {
+   const m = useMessages();
+   const gt = useGT();
+   const confirmSideChatTurn = useAtomCommand(threadEnvironment.confirmSideChatTurn, {
+@@ -66,6 +66,7 @@ export function useStartSideChat() {
+   const setRuntimeMode = useAtomCommand(threadEnvironment.setRuntimeMode, { reportFailure: false });
+   const startTurn = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
+   const openLinkedThread = useOpenLinkedThread();
++  const openSideChat = onOpened ?? openLinkedThread;
+ 
+   const alertFailure = (
+     failure: Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>,
+@@ -132,7 +133,7 @@ export function useStartSideChat() {
+       const shell = readShell(targetThreadId);
+       if (shell && threadRuntimeIsActive(shell.runtime))
+         armActivity(message.titleSeed || shell.title);
+-      openLinkedThread(targetRef);
++      openSideChat(targetRef);
+       return true;
+     }
+     // Stored before sending so an app restart while the fork is in flight still resends it.
+@@ -223,7 +224,7 @@ export function useStartSideChat() {
+     }
+     unconfirmedForks.clear(source, turnId, turnKey);
+     armActivity(titleSeed || sideChat.title);
+-    openLinkedThread(targetRef);
++    openSideChat(targetRef);
+     return true;
+   };
+   return (
+diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
+index e07a8c404647153b95818c2d896501064665dff8..7fdd3e35869c2e762a177f5e3d0a7fe6a7048a81 100644
+--- a/apps/mobile/src/i18n/translations/de.json
++++ b/apps/mobile/src/i18n/translations/de.json
+@@ -8515,5 +8515,17 @@
+   "00a02b04650ef833": ["„", ["relativePath"], "“ endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
+   "8e999a3e77c6d9cc": "Neue Datei",
+   "b746ff89419e03ef": "Neuer Ordner",
+-  "62b9f9130781e985": "Umbenennen oder verschieben"
++  "62b9f9130781e985": "Umbenennen oder verschieben",
++  "55dfbfecd6745493": "Hauptbereich",
++  "1eaa8cb66bacddf7": "Unterer Bereich",
++  "8467ff4782eb3d00": "Seitenbereich",
++  "cd04c4ccb9803931": "Tabs",
++  "77e088ca747bb79e": "Nächster Tab",
++  "75965b85fbf0a894": "Vorheriger Tab",
++  "641da20a65c0e777": "Geschlossenen Tab wieder öffnen",
++  "8e9597fe7a040ae4": "In den Hauptbereich verschieben",
++  "1941ca332a4e7ab3": "In den unteren Bereich verschieben",
++  "59bfd3ac51b46785": "In den Seitenbereich verschieben",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "Gerät"
+ }
+diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
+index 0ba3946bc48a614809607d72d2f9ee91ad167dbe..f91a0bc744ea682f8aac556e6b6daf1026fc014b 100644
+--- a/apps/mobile/src/i18n/translations/en.json
++++ b/apps/mobile/src/i18n/translations/en.json
+@@ -7863,5 +7863,17 @@
+   "00a02b04650ef833": ["Permanently delete “", ["relativePath"], "”? This cannot be undone."],
+   "8e999a3e77c6d9cc": "New file",
+   "b746ff89419e03ef": "New folder",
+-  "62b9f9130781e985": "Rename or move"
++  "62b9f9130781e985": "Rename or move",
++  "55dfbfecd6745493": "Main panel",
++  "1eaa8cb66bacddf7": "Bottom panel",
++  "8467ff4782eb3d00": "Side panel",
++  "cd04c4ccb9803931": "Tabs",
++  "77e088ca747bb79e": "Next tab",
++  "75965b85fbf0a894": "Previous tab",
++  "641da20a65c0e777": "Reopen closed tab",
++  "8e9597fe7a040ae4": "Move to main panel",
++  "1941ca332a4e7ab3": "Move to bottom panel",
++  "59bfd3ac51b46785": "Move to side panel",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "Device"
+ }
+diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
+index 5e7b94fbd7bb2d777aaedd02fb381efc7b1c3707..bd9569e8e0fa5c59bcb8f1240359ed6d76fc4a97 100644
+--- a/apps/mobile/src/i18n/translations/es.json
++++ b/apps/mobile/src/i18n/translations/es.json
+@@ -8355,5 +8355,17 @@
+   "00a02b04650ef833": ["¿Eliminar «", ["relativePath"], "» de forma permanente? Esta acción no se puede deshacer."],
+   "8e999a3e77c6d9cc": "Nuevo archivo",
+   "b746ff89419e03ef": "Nueva carpeta",
+-  "62b9f9130781e985": "Renombrar o mover"
++  "62b9f9130781e985": "Renombrar o mover",
++  "55dfbfecd6745493": "Panel principal",
++  "1eaa8cb66bacddf7": "Panel inferior",
++  "8467ff4782eb3d00": "Panel lateral",
++  "cd04c4ccb9803931": "Pestañas",
++  "77e088ca747bb79e": "Pestaña siguiente",
++  "75965b85fbf0a894": "Pestaña anterior",
++  "641da20a65c0e777": "Volver a abrir la pestaña cerrada",
++  "8e9597fe7a040ae4": "Mover al panel principal",
++  "1941ca332a4e7ab3": "Mover al panel inferior",
++  "59bfd3ac51b46785": "Mover al panel lateral",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "Dispositivo"
+ }
+diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
+index 1ee09cbc16d2624ef78f0f8977ef71c5cf1a2d8a..c177f0c889aad2090cd553d7590cbff48ef6eb25 100644
+--- a/apps/mobile/src/i18n/translations/fr.json
++++ b/apps/mobile/src/i18n/translations/fr.json
+@@ -8375,5 +8375,17 @@
+   "00a02b04650ef833": ["Supprimer définitivement « ", ["relativePath"], " » ? Cette action est irréversible."],
+   "8e999a3e77c6d9cc": "Nouveau fichier",
+   "b746ff89419e03ef": "Nouveau dossier",
+-  "62b9f9130781e985": "Renommer ou déplacer"
++  "62b9f9130781e985": "Renommer ou déplacer",
++  "55dfbfecd6745493": "Panneau principal",
++  "1eaa8cb66bacddf7": "Panneau inférieur",
++  "8467ff4782eb3d00": "Panneau latéral",
++  "cd04c4ccb9803931": "Onglets",
++  "77e088ca747bb79e": "Onglet suivant",
++  "75965b85fbf0a894": "Onglet précédent",
++  "641da20a65c0e777": "Rouvrir l’onglet fermé",
++  "8e9597fe7a040ae4": "Déplacer vers le panneau principal",
++  "1941ca332a4e7ab3": "Déplacer vers le panneau inférieur",
++  "59bfd3ac51b46785": "Déplacer vers le panneau latéral",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "Appareil"
+ }
+diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
+index 3e583e1a9173fbbfb457f3a1066d0b5efa371d75..62a4b6a11956a1ad8f64e6bf0633545853267128 100644
+--- a/apps/mobile/src/i18n/translations/ja.json
++++ b/apps/mobile/src/i18n/translations/ja.json
+@@ -8371,5 +8371,17 @@
+   "00a02b04650ef833": ["「", ["relativePath"], "」を完全に削除しますか？この操作は取り消せません。"],
+   "8e999a3e77c6d9cc": "新しいファイル",
+   "b746ff89419e03ef": "新しいフォルダ",
+-  "62b9f9130781e985": "名前の変更または移動"
++  "62b9f9130781e985": "名前の変更または移動",
++  "55dfbfecd6745493": "メインパネル",
++  "1eaa8cb66bacddf7": "下部パネル",
++  "8467ff4782eb3d00": "サイドパネル",
++  "cd04c4ccb9803931": "タブ",
++  "77e088ca747bb79e": "次のタブ",
++  "75965b85fbf0a894": "前のタブ",
++  "641da20a65c0e777": "閉じたタブを再度開く",
++  "8e9597fe7a040ae4": "メインパネルに移動",
++  "1941ca332a4e7ab3": "下部パネルに移動",
++  "59bfd3ac51b46785": "サイドパネルに移動",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "デバイス"
+ }
+diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
+index c8bcb7381167aba01e7c1e010f5d3dba37b3cf6f..7ee6ef3ccaf1e1c7fe870291c489a9322b4daab2 100644
+--- a/apps/mobile/src/i18n/translations/ko.json
++++ b/apps/mobile/src/i18n/translations/ko.json
+@@ -7635,5 +7635,17 @@
+   "00a02b04650ef833": ["‘", ["relativePath"], "’을(를) 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다."],
+   "8e999a3e77c6d9cc": "새 파일",
+   "b746ff89419e03ef": "새 폴더",
+-  "62b9f9130781e985": "이름 변경 또는 이동"
++  "62b9f9130781e985": "이름 변경 또는 이동",
++  "55dfbfecd6745493": "기본 패널",
++  "1eaa8cb66bacddf7": "하단 패널",
++  "8467ff4782eb3d00": "측면 패널",
++  "cd04c4ccb9803931": "탭",
++  "77e088ca747bb79e": "다음 탭",
++  "75965b85fbf0a894": "이전 탭",
++  "641da20a65c0e777": "닫은 탭 다시 열기",
++  "8e9597fe7a040ae4": "기본 패널로 이동",
++  "1941ca332a4e7ab3": "하단 패널로 이동",
++  "59bfd3ac51b46785": "측면 패널로 이동",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "기기"
+ }
+diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
+index 4cee97ba93e90f1d7119ea374015a7af43c3d901..7ff8f81595e36f803f59e8934fcc788fbf97bb7f 100644
+--- a/apps/mobile/src/i18n/translations/pl.json
++++ b/apps/mobile/src/i18n/translations/pl.json
+@@ -8995,5 +8995,17 @@
+   "00a02b04650ef833": ["Trwale usunąć „", ["relativePath"], "”? Tej operacji nie można cofnąć."],
+   "8e999a3e77c6d9cc": "Nowy plik",
+   "b746ff89419e03ef": "Nowy folder",
+-  "62b9f9130781e985": "Zmień nazwę lub przenieś"
++  "62b9f9130781e985": "Zmień nazwę lub przenieś",
++  "55dfbfecd6745493": "Panel główny",
++  "1eaa8cb66bacddf7": "Panel dolny",
++  "8467ff4782eb3d00": "Panel boczny",
++  "cd04c4ccb9803931": "Karty",
++  "77e088ca747bb79e": "Następna karta",
++  "75965b85fbf0a894": "Poprzednia karta",
++  "641da20a65c0e777": "Otwórz ponownie zamkniętą kartę",
++  "8e9597fe7a040ae4": "Przenieś do panelu głównego",
++  "1941ca332a4e7ab3": "Przenieś do panelu dolnego",
++  "59bfd3ac51b46785": "Przenieś do panelu bocznego",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "Urządzenie"
+ }
+diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
+index 9371977e2ea50cd33922b8a5f2d11a9e0cc29047..e713c533c4341c180d2ab5ee4e70ed01fc6ba942 100644
+--- a/apps/mobile/src/i18n/translations/pt-BR.json
++++ b/apps/mobile/src/i18n/translations/pt-BR.json
+@@ -8319,5 +8319,17 @@
+   "00a02b04650ef833": ["Excluir “", ["relativePath"], "” permanentemente? Esta ação não pode ser desfeita."],
+   "8e999a3e77c6d9cc": "Novo arquivo",
+   "b746ff89419e03ef": "Nova pasta",
+-  "62b9f9130781e985": "Renomear ou mover"
++  "62b9f9130781e985": "Renomear ou mover",
++  "55dfbfecd6745493": "Painel principal",
++  "1eaa8cb66bacddf7": "Painel inferior",
++  "8467ff4782eb3d00": "Painel lateral",
++  "cd04c4ccb9803931": "Abas",
++  "77e088ca747bb79e": "Próxima aba",
++  "75965b85fbf0a894": "Aba anterior",
++  "641da20a65c0e777": "Reabrir aba fechada",
++  "8e9597fe7a040ae4": "Mover para o painel principal",
++  "1941ca332a4e7ab3": "Mover para o painel inferior",
++  "59bfd3ac51b46785": "Mover para o painel lateral",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "Dispositivo"
+ }
+diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
+index a8da439ba21493c55066d624780f8554e432674e..e1dcbc6b715f5ddde2e37f823f54eaa115bfe579 100644
+--- a/apps/mobile/src/i18n/translations/ru.json
++++ b/apps/mobile/src/i18n/translations/ru.json
+@@ -8806,5 +8806,17 @@
+   "00a02b04650ef833": ["Удалить «", ["relativePath"], "» навсегда? Это действие нельзя отменить."],
+   "8e999a3e77c6d9cc": "Новый файл",
+   "b746ff89419e03ef": "Новая папка",
+-  "62b9f9130781e985": "Переименовать или переместить"
++  "62b9f9130781e985": "Переименовать или переместить",
++  "55dfbfecd6745493": "Основная панель",
++  "1eaa8cb66bacddf7": "Нижняя панель",
++  "8467ff4782eb3d00": "Боковая панель",
++  "cd04c4ccb9803931": "Вкладки",
++  "77e088ca747bb79e": "Следующая вкладка",
++  "75965b85fbf0a894": "Предыдущая вкладка",
++  "641da20a65c0e777": "Открыть закрытую вкладку",
++  "8e9597fe7a040ae4": "Переместить на основную панель",
++  "1941ca332a4e7ab3": "Переместить на нижнюю панель",
++  "59bfd3ac51b46785": "Переместить на боковую панель",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "Устройство"
+ }
+diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
+index e77fdeb0e8424f9ce2b2811d3a052de615e95aa1..3e8411165f7798b85128451bc943b38c0f0ce6d2 100644
+--- a/apps/mobile/src/i18n/translations/sv.json
++++ b/apps/mobile/src/i18n/translations/sv.json
+@@ -8115,5 +8115,17 @@
+   "00a02b04650ef833": ["Ta bort ”", ["relativePath"], "” permanent? Det går inte att ångra."],
+   "8e999a3e77c6d9cc": "Ny fil",
+   "b746ff89419e03ef": "Ny mapp",
+-  "62b9f9130781e985": "Byt namn eller flytta"
++  "62b9f9130781e985": "Byt namn eller flytta",
++  "55dfbfecd6745493": "Huvudpanel",
++  "1eaa8cb66bacddf7": "Nedre panel",
++  "8467ff4782eb3d00": "Sidopanel",
++  "cd04c4ccb9803931": "Flikar",
++  "77e088ca747bb79e": "Nästa flik",
++  "75965b85fbf0a894": "Föregående flik",
++  "641da20a65c0e777": "Öppna stängd flik igen",
++  "8e9597fe7a040ae4": "Flytta till huvudpanelen",
++  "1941ca332a4e7ab3": "Flytta till nedre panelen",
++  "59bfd3ac51b46785": "Flytta till sidopanelen",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "Enhet"
+ }
+diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
+index b7188cb7f992c3a5470709f8a76c069d5715f415..2f87c7a5c82446989294708c1ecf9d487f362046 100644
+--- a/apps/mobile/src/i18n/translations/zh.json
++++ b/apps/mobile/src/i18n/translations/zh.json
+@@ -7414,5 +7414,17 @@
+   "00a02b04650ef833": ["永久删除“", ["relativePath"], "”？此操作无法撤销。"],
+   "8e999a3e77c6d9cc": "新建文件",
+   "b746ff89419e03ef": "新建文件夹",
+-  "62b9f9130781e985": "重命名或移动"
++  "62b9f9130781e985": "重命名或移动",
++  "55dfbfecd6745493": "主面板",
++  "1eaa8cb66bacddf7": "底部面板",
++  "8467ff4782eb3d00": "侧面板",
++  "cd04c4ccb9803931": "标签页",
++  "77e088ca747bb79e": "下一个标签页",
++  "75965b85fbf0a894": "上一个标签页",
++  "641da20a65c0e777": "重新打开已关闭的标签页",
++  "8e9597fe7a040ae4": "移至主面板",
++  "1941ca332a4e7ab3": "移至底部面板",
++  "59bfd3ac51b46785": "移至侧面板",
++  "c367eebfba5f8a58": "Git",
++  "1764defd1d3b1deb": "设备"
+ }
 diff --git a/apps/server/src/keybindings.test.ts b/apps/server/src/keybindings.test.ts
 index cc4cfcba6b87730d77be5ecdf115d96892423aac..31ab57630c8ce4c611f58f54293e78d3964b977c 100644
 --- a/apps/server/src/keybindings.test.ts
@@ -8732,7 +12234,7 @@ index df2201751430a30485a5c4b938ed1a56004aad59..5adb314933a5c6c0b7b6777ae8d13c1f
  
    return {
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 7b8c9dd1ecc85d973924ab5f1786ae56db79dc54..6d8722ebc838086093d333174a45d545e05a36f2 100644
+index 15aec1bab12ae7ae27254fde69cf43b8c3077cc1..301cf86837e00b8e48f20244be2fb99655cf8d2c 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
 @@ -13364,7 +13364,6 @@
@@ -8743,12 +12245,10 @@ index 7b8c9dd1ecc85d973924ab5f1786ae56db79dc54..6d8722ebc838086093d333174a45d545
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Datenschutzerklärung von T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Datenschutzerklärung von T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13457,5 +13456,21 @@
-   "aba29e77e52bca46": "Löschen",
+@@ -13458,8 +13457,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -8764,10 +12264,19 @@ index 7b8c9dd1ecc85d973924ab5f1786ae56db79dc54..6d8722ebc838086093d333174a45d545
 +  "3ec50d8ad65a6b40": "Aktiven Tab ins untere Panel verschieben",
 +  "283ff4c864151fec": "Aktiven Tab in Seitenbereich verschieben",
 +  "8e9597fe7a040ae4": "Ins Hauptpanel verschieben",
-+  "59bfd3ac51b46785": "In Seitenbereich verschieben"
++  "59bfd3ac51b46785": "In Seitenbereich verschieben",
+   "847c5a690474948e": "Gib einen Pfad relativ zum Arbeitsbereich ein. Fehlende Ordner werden erstellt.",
+   "4f6036e5b926d4db": ["„", ["relativePath"], "“ samt Inhalt endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
+   "00a02b04650ef833": ["„", ["relativePath"], "“ endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
+-  "62b9f9130781e985": "Umbenennen oder verschieben"
++  "62b9f9130781e985": "Umbenennen oder verschieben",
++  "77e088ca747bb79e": "Nächster Tab",
++  "75965b85fbf0a894": "Vorheriger Tab",
++  "641da20a65c0e777": "Geschlossenen Tab wieder öffnen",
++  "fde4e843d123ffe2": "Tab schließen"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1f8e4161f444366cca1589e44a22333420c48bf4..d60ba63f150013fa70a9179ab4cdd9f7c60ba797 100644
+index a4f7dea6d957ba0ce6ecee76601cbb6ad8fed194..c12afcdc800216a8f1cdf997b51eb03ab501d23e 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
 @@ -12581,7 +12581,6 @@
@@ -8778,12 +12287,10 @@ index 1f8e4161f444366cca1589e44a22333420c48bf4..d60ba63f150013fa70a9179ab4cdd9f7
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code Privacy Policy" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code Privacy Policy" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12674,5 +12673,21 @@
-   "aba29e77e52bca46": "Delete",
+@@ -12675,8 +12674,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -8799,10 +12306,19 @@ index 1f8e4161f444366cca1589e44a22333420c48bf4..d60ba63f150013fa70a9179ab4cdd9f7
 +  "3ec50d8ad65a6b40": "Move active tab to bottom panel",
 +  "283ff4c864151fec": "Move active tab to side panel",
 +  "8e9597fe7a040ae4": "Move to main panel",
-+  "59bfd3ac51b46785": "Move to side panel"
++  "59bfd3ac51b46785": "Move to side panel",
+   "847c5a690474948e": "Enter a workspace-relative path. Missing folders will be created.",
+   "4f6036e5b926d4db": ["Permanently delete “", ["relativePath"], "” and all its contents? This cannot be undone."],
+   "00a02b04650ef833": ["Permanently delete “", ["relativePath"], "”? This cannot be undone."],
+-  "62b9f9130781e985": "Rename or move"
++  "62b9f9130781e985": "Rename or move",
++  "77e088ca747bb79e": "Next tab",
++  "75965b85fbf0a894": "Previous tab",
++  "641da20a65c0e777": "Reopen closed tab",
++  "fde4e843d123ffe2": "Close tab"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index e275394f80b3b4e9fb8c5abad9ff3433bbb3e11e..c23df07a60678ec2d24833b95f17ae31305159bf 100644
+index bf7e554425c9ca0da77c94408c48b41aec6d77ea..d8ff6e3f23a5bee29b1d73e8a49da80b597c2468 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
 @@ -13121,7 +13121,6 @@
@@ -8813,12 +12329,10 @@ index e275394f80b3b4e9fb8c5abad9ff3433bbb3e11e..c23df07a60678ec2d24833b95f17ae31
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Política de privacidad de T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Política de privacidad de T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13214,5 +13213,21 @@
-   "aba29e77e52bca46": "Eliminar",
+@@ -13215,8 +13214,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -8834,10 +12348,19 @@ index e275394f80b3b4e9fb8c5abad9ff3433bbb3e11e..c23df07a60678ec2d24833b95f17ae31
 +  "3ec50d8ad65a6b40": "Mover pestaña activa al panel inferior",
 +  "283ff4c864151fec": "Mover pestaña activa al panel lateral",
 +  "8e9597fe7a040ae4": "Mover al panel principal",
-+  "59bfd3ac51b46785": "Mover al panel lateral"
++  "59bfd3ac51b46785": "Mover al panel lateral",
+   "847c5a690474948e": "Introduce una ruta relativa al espacio de trabajo. Se crearán las carpetas que falten.",
+   "4f6036e5b926d4db": ["¿Eliminar «", ["relativePath"], "» y todo su contenido de forma permanente? Esta acción no se puede deshacer."],
+   "00a02b04650ef833": ["¿Eliminar «", ["relativePath"], "» de forma permanente? Esta acción no se puede deshacer."],
+-  "62b9f9130781e985": "Renombrar o mover"
++  "62b9f9130781e985": "Renombrar o mover",
++  "77e088ca747bb79e": "Pestaña siguiente",
++  "75965b85fbf0a894": "Pestaña anterior",
++  "641da20a65c0e777": "Volver a abrir la pestaña cerrada",
++  "fde4e843d123ffe2": "Cerrar pestaña"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 6d14c6caccfd12d6a2f8733d942fa1f6eb554f81..8655bd7abff05026f85fcf4eb1c375555404bb7a 100644
+index 13ac32b99a1d652fe3654b7c3dac639844fa8e88..99f794032b8ca5dd3b0fa8adccc635b7897963ce 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
 @@ -13174,7 +13174,6 @@
@@ -8848,12 +12371,10 @@ index 6d14c6caccfd12d6a2f8733d942fa1f6eb554f81..8655bd7abff05026f85fcf4eb1c37555
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Politique de confidentialité de T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Politique de confidentialité de T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13267,5 +13266,21 @@
-   "aba29e77e52bca46": "Supprimer",
+@@ -13268,8 +13267,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -8869,10 +12390,19 @@ index 6d14c6caccfd12d6a2f8733d942fa1f6eb554f81..8655bd7abff05026f85fcf4eb1c37555
 +  "3ec50d8ad65a6b40": "Déplacer l’onglet actif vers le panneau inférieur",
 +  "283ff4c864151fec": "Déplacer l’onglet actif vers le panneau latéral",
 +  "8e9597fe7a040ae4": "Déplacer vers le panneau principal",
-+  "59bfd3ac51b46785": "Déplacer vers le panneau latéral"
++  "59bfd3ac51b46785": "Déplacer vers le panneau latéral",
+   "847c5a690474948e": "Saisissez un chemin relatif à l’espace de travail. Les dossiers manquants seront créés.",
+   "4f6036e5b926d4db": ["Supprimer définitivement « ", ["relativePath"], " » et tout son contenu ? Cette action est irréversible."],
+   "00a02b04650ef833": ["Supprimer définitivement « ", ["relativePath"], " » ? Cette action est irréversible."],
+-  "62b9f9130781e985": "Renommer ou déplacer"
++  "62b9f9130781e985": "Renommer ou déplacer",
++  "77e088ca747bb79e": "Onglet suivant",
++  "75965b85fbf0a894": "Onglet précédent",
++  "641da20a65c0e777": "Rouvrir l’onglet fermé",
++  "fde4e843d123ffe2": "Fermer l’onglet"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 5eba630351e1d5eebc1fc36586a1214db7674ebd..7199019938752574f1e26a614d92b196ef699349 100644
+index 99d0edae8887119f9d793381f13c8f2c983b30ce..848a4aea15cab5725a9922939d7783aa7bc21b2e 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
 @@ -13197,7 +13197,6 @@
@@ -8883,12 +12413,10 @@ index 5eba630351e1d5eebc1fc36586a1214db7674ebd..7199019938752574f1e26a614d92b196
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code プライバシーポリシー" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code プライバシーポリシー" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13290,5 +13289,21 @@
-   "aba29e77e52bca46": "削除",
+@@ -13291,8 +13290,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -8904,10 +12432,19 @@ index 5eba630351e1d5eebc1fc36586a1214db7674ebd..7199019938752574f1e26a614d92b196
 +  "3ec50d8ad65a6b40": "アクティブなタブを下部パネルに移動",
 +  "283ff4c864151fec": "アクティブなタブをサイドパネルに移動",
 +  "8e9597fe7a040ae4": "メインパネルに移動",
-+  "59bfd3ac51b46785": "サイドパネルに移動"
++  "59bfd3ac51b46785": "サイドパネルに移動",
+   "847c5a690474948e": "ワークスペースからの相対パスを入力してください。存在しないフォルダは作成されます。",
+   "4f6036e5b926d4db": ["「", ["relativePath"], "」とそのすべての内容を完全に削除しますか？この操作は取り消せません。"],
+   "00a02b04650ef833": ["「", ["relativePath"], "」を完全に削除しますか？この操作は取り消せません。"],
+-  "62b9f9130781e985": "名前の変更または移動"
++  "62b9f9130781e985": "名前の変更または移動",
++  "77e088ca747bb79e": "次のタブ",
++  "75965b85fbf0a894": "前のタブ",
++  "641da20a65c0e777": "閉じたタブを再度開く",
++  "fde4e843d123ffe2": "タブを閉じる"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 4e418ec7751d28c0bc8b77876c7bbe69fea37c3c..7067efa0780413f12c06604be738abedd3d07200 100644
+index 3fdfef631a2d77727b0eaad17d52901f3d62da42..e92c1eee385442a4260b37cd09bfeac786c1feb6 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
 @@ -12355,7 +12355,6 @@
@@ -8918,12 +12455,10 @@ index 4e418ec7751d28c0bc8b77876c7bbe69fea37c3c..7067efa0780413f12c06604be738abed
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code 개인정보 처리방침" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code 개인정보 처리방침" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12448,5 +12447,21 @@
-   "aba29e77e52bca46": "삭제",
+@@ -12449,8 +12448,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -8939,10 +12474,19 @@ index 4e418ec7751d28c0bc8b77876c7bbe69fea37c3c..7067efa0780413f12c06604be738abed
 +  "3ec50d8ad65a6b40": "활성 탭을 하단 패널로 이동",
 +  "283ff4c864151fec": "활성 탭을 사이드 패널로 이동",
 +  "8e9597fe7a040ae4": "기본 패널로 이동",
-+  "59bfd3ac51b46785": "사이드 패널로 이동"
++  "59bfd3ac51b46785": "사이드 패널로 이동",
+   "847c5a690474948e": "작업 공간을 기준으로 상대 경로를 입력하세요. 없는 폴더는 자동으로 생성됩니다.",
+   "4f6036e5b926d4db": ["‘", ["relativePath"], "’ 및 모든 내용을 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다."],
+   "00a02b04650ef833": ["‘", ["relativePath"], "’을(를) 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다."],
+-  "62b9f9130781e985": "이름 변경 또는 이동"
++  "62b9f9130781e985": "이름 변경 또는 이동",
++  "77e088ca747bb79e": "다음 탭",
++  "75965b85fbf0a894": "이전 탭",
++  "641da20a65c0e777": "닫은 탭 다시 열기",
++  "fde4e843d123ffe2": "탭 닫기"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 995ef2fffb7f8f192a570e407bae469262d026af..d238055191f14d6bda35a002c0c950a5a946b997 100644
+index ad980bf77c565a881b81f5cca77ffbdb1a18df2a..5a2d794226fb719d494e555bb9539fa5ff4bd9a5 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
 @@ -13988,7 +13988,6 @@
@@ -8953,12 +12497,10 @@ index 995ef2fffb7f8f192a570e407bae469262d026af..d238055191f14d6bda35a002c0c950a5
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Polityka prywatności T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Polityka prywatności T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -14081,5 +14080,21 @@
-   "aba29e77e52bca46": "Usuń",
+@@ -14082,8 +14081,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -8974,10 +12516,19 @@ index 995ef2fffb7f8f192a570e407bae469262d026af..d238055191f14d6bda35a002c0c950a5
 +  "3ec50d8ad65a6b40": "Przenieś aktywną kartę do dolnego panelu",
 +  "283ff4c864151fec": "Przenieś aktywną kartę do panelu bocznego",
 +  "8e9597fe7a040ae4": "Przenieś do głównego panelu",
-+  "59bfd3ac51b46785": "Przenieś do panelu bocznego"
++  "59bfd3ac51b46785": "Przenieś do panelu bocznego",
+   "847c5a690474948e": "Podaj ścieżkę względem obszaru roboczego. Brakujące foldery zostaną utworzone.",
+   "4f6036e5b926d4db": ["Trwale usunąć „", ["relativePath"], "” wraz z całą zawartością? Tej operacji nie można cofnąć."],
+   "00a02b04650ef833": ["Trwale usunąć „", ["relativePath"], "”? Tej operacji nie można cofnąć."],
+-  "62b9f9130781e985": "Zmień nazwę lub przenieś"
++  "62b9f9130781e985": "Zmień nazwę lub przenieś",
++  "77e088ca747bb79e": "Następna karta",
++  "75965b85fbf0a894": "Poprzednia karta",
++  "641da20a65c0e777": "Otwórz ponownie zamkniętą kartę",
++  "fde4e843d123ffe2": "Zamknij kartę"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index f6c92d4b0814480992600075015033d6e077afb5..3126ecdbe93f4e86186ae9beada630491bb2c91a 100644
+index dc3d2d20cdfe34365d9a26178a0f8a4196e8ba09..7fc86c5476aa7c1cc0c6c1d0c8c639c32effe960 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
 @@ -13075,7 +13075,6 @@
@@ -8988,12 +12539,10 @@ index f6c92d4b0814480992600075015033d6e077afb5..3126ecdbe93f4e86186ae9beada63049
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Política de privacidade do T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Política de privacidade do T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13168,5 +13167,21 @@
-   "aba29e77e52bca46": "Excluir",
+@@ -13169,8 +13168,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -9009,10 +12558,19 @@ index f6c92d4b0814480992600075015033d6e077afb5..3126ecdbe93f4e86186ae9beada63049
 +  "3ec50d8ad65a6b40": "Mover guia ativa para o painel inferior",
 +  "283ff4c864151fec": "Mover guia ativa para o painel lateral",
 +  "8e9597fe7a040ae4": "Mover para o painel principal",
-+  "59bfd3ac51b46785": "Mover para o painel lateral"
++  "59bfd3ac51b46785": "Mover para o painel lateral",
+   "847c5a690474948e": "Digite um caminho relativo ao espaço de trabalho. As pastas ausentes serão criadas.",
+   "4f6036e5b926d4db": ["Excluir “", ["relativePath"], "” e todo o conteúdo permanentemente? Esta ação não pode ser desfeita."],
+   "00a02b04650ef833": ["Excluir “", ["relativePath"], "” permanentemente? Esta ação não pode ser desfeita."],
+-  "62b9f9130781e985": "Renomear ou mover"
++  "62b9f9130781e985": "Renomear ou mover",
++  "77e088ca747bb79e": "Próxima aba",
++  "75965b85fbf0a894": "Aba anterior",
++  "641da20a65c0e777": "Reabrir aba fechada",
++  "fde4e843d123ffe2": "Fechar aba"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index b7286541f4f96c399cb5178333e5bed76f1f123b..0ec98e2dcdb5fb5c5fea6b6e53fbf230746eefa4 100644
+index c6080516fe89cfd259c615289d5c6f90f53cdba3..d155b9d199ead043da9b180227356fd18e20e7c5 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
 @@ -13870,7 +13870,6 @@
@@ -9023,12 +12581,10 @@ index b7286541f4f96c399cb5178333e5bed76f1f123b..0ec98e2dcdb5fb5c5fea6b6e53fbf230
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Политика конфиденциальности T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Политика конфиденциальности T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13963,5 +13962,21 @@
-   "aba29e77e52bca46": "Удалить",
+@@ -13964,8 +13963,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -9044,10 +12600,19 @@ index b7286541f4f96c399cb5178333e5bed76f1f123b..0ec98e2dcdb5fb5c5fea6b6e53fbf230
 +  "3ec50d8ad65a6b40": "Переместить активную вкладку на нижнюю панель",
 +  "283ff4c864151fec": "Переместить активную вкладку на боковую панель",
 +  "8e9597fe7a040ae4": "Переместить на основную панель",
-+  "59bfd3ac51b46785": "Переместить на боковую панель"
++  "59bfd3ac51b46785": "Переместить на боковую панель",
+   "847c5a690474948e": "Введите путь относительно рабочей области. Недостающие папки будут созданы.",
+   "4f6036e5b926d4db": ["Удалить «", ["relativePath"], "» со всем содержимым навсегда? Это действие нельзя отменить."],
+   "00a02b04650ef833": ["Удалить «", ["relativePath"], "» навсегда? Это действие нельзя отменить."],
+-  "62b9f9130781e985": "Переименовать или переместить"
++  "62b9f9130781e985": "Переименовать или переместить",
++  "77e088ca747bb79e": "Следующая вкладка",
++  "75965b85fbf0a894": "Предыдущая вкладка",
++  "641da20a65c0e777": "Открыть закрытую вкладку",
++  "fde4e843d123ffe2": "Закрыть вкладку"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index ba339574a0193fad971e0f60cfd36a72e57783e5..cd0ddc502b29e13705d78e06b759d2e89a2c5ea4 100644
+index ff9a0ed787b7cc38d9afca9e8672d066c00df42c..04d41a761ce0a2e5892dc20486c418b66e63370c 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
 @@ -12855,7 +12855,6 @@
@@ -9058,12 +12623,10 @@ index ba339574a0193fad971e0f60cfd36a72e57783e5..cd0ddc502b29e13705d78e06b759d2e8
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Integritetspolicy för T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Integritetspolicy för T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12948,5 +12947,21 @@
-   "aba29e77e52bca46": "Ta bort",
+@@ -12949,8 +12948,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -9079,10 +12642,19 @@ index ba339574a0193fad971e0f60cfd36a72e57783e5..cd0ddc502b29e13705d78e06b759d2e8
 +  "3ec50d8ad65a6b40": "Flytta aktiv flik till nedre panelen",
 +  "283ff4c864151fec": "Flytta aktiv flik till sidopanelen",
 +  "8e9597fe7a040ae4": "Flytta till huvudpanelen",
-+  "59bfd3ac51b46785": "Flytta till sidopanelen"
++  "59bfd3ac51b46785": "Flytta till sidopanelen",
+   "847c5a690474948e": "Ange en sökväg relativt arbetsytan. Mappar som saknas skapas.",
+   "4f6036e5b926d4db": ["Ta bort ”", ["relativePath"], "” och allt innehåll permanent? Det går inte att ångra."],
+   "00a02b04650ef833": ["Ta bort ”", ["relativePath"], "” permanent? Det går inte att ångra."],
+-  "62b9f9130781e985": "Byt namn eller flytta"
++  "62b9f9130781e985": "Byt namn eller flytta",
++  "77e088ca747bb79e": "Nästa flik",
++  "75965b85fbf0a894": "Föregående flik",
++  "641da20a65c0e777": "Öppna stängd flik igen",
++  "fde4e843d123ffe2": "Stäng flik"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index bacd0c8787b7a1661d1b58a65e4f7f3d31e032d5..c59fb0a840d47a9ea8cc1fe3c43ad2662507816e 100644
+index 2ca5f4612cf099cd46f54d4179516a5c2c398189..f65e774b220bcf8ece38076b79204ff4dc806c1d 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
 @@ -12142,7 +12142,6 @@
@@ -9093,12 +12665,10 @@ index bacd0c8787b7a1661d1b58a65e4f7f3d31e032d5..c59fb0a840d47a9ea8cc1fe3c43ad266
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code 隐私政策" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code 隐私政策" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12235,5 +12234,21 @@
-   "aba29e77e52bca46": "删除",
+@@ -12236,8 +12235,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
--  "dda0b75fc5854fda": "Delete"
-+  "dda0b75fc5854fda": "Delete",
+   "dda0b75fc5854fda": "Delete",
 +  "1941ca332a4e7ab3": "Move to bottom panel",
 +  "53bdab274d4436c8": "Split down",
 +  "d51abfdfc9026b8f": "Split right",
@@ -9114,7 +12684,16 @@ index bacd0c8787b7a1661d1b58a65e4f7f3d31e032d5..c59fb0a840d47a9ea8cc1fe3c43ad266
 +  "3ec50d8ad65a6b40": "将活动标签页移至下方面板",
 +  "283ff4c864151fec": "将活动标签页移至侧边面板",
 +  "8e9597fe7a040ae4": "移至主面板",
-+  "59bfd3ac51b46785": "移至侧边面板"
++  "59bfd3ac51b46785": "移至侧边面板",
+   "847c5a690474948e": "请输入相对于工作区的路径。系统将创建缺失的文件夹。",
+   "4f6036e5b926d4db": ["永久删除“", ["relativePath"], "”及其所有内容？此操作无法撤销。"],
+   "00a02b04650ef833": ["永久删除“", ["relativePath"], "”？此操作无法撤销。"],
+-  "62b9f9130781e985": "重命名或移动"
++  "62b9f9130781e985": "重命名或移动",
++  "77e088ca747bb79e": "下一个标签页",
++  "75965b85fbf0a894": "上一个标签页",
++  "641da20a65c0e777": "重新打开已关闭的标签页",
++  "fde4e843d123ffe2": "关闭标签页"
  }
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
 index 799ca5857461d2e16b3a788ba24d2bec31e8bd7f..578cb6823dd01c4f4944e314f9749f201652f094 100644
@@ -11896,10 +15475,10 @@ index 509a09ca101c2eb073be0613a308715515513c1e..1c9032cd5825351cf3fd9f798e4b118b
 +  );
 +}
 diff --git a/docs/user/appearance.md b/docs/user/appearance.md
-index 258c4a97450bfc1602ad4d30d25b11f2325ff74b..2e500d132be6905f04f05d115326dd6608c3e931 100644
+index 258c4a97450bfc1602ad4d30d25b11f2325ff74b..3237afab1294f042339f4f8aab2df58fcd438a9a 100644
 --- a/docs/user/appearance.md
 +++ b/docs/user/appearance.md
-@@ -16,6 +16,16 @@ To replace the desktop interface with your own build or try live edits, see [Cus
+@@ -16,6 +16,18 @@ To replace the desktop interface with your own build or try live edits, see [Cus
  
  Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
  
@@ -11913,14 +15492,16 @@ index 258c4a97450bfc1602ad4d30d25b11f2325ff74b..2e500d132be6905f04f05d115326dd66
 +
 +Links clicked inside a panel open as tabs in that same panel (moving an existing tab there instead of duplicating it). Drag tabs between visible tab strips, or right-click a tab (or use the command palette) to move it to the main panel, bottom panel, or side panel. To close a view, hover over its tab and click **×**.
 +
++On mobile, open a file or tool in a thread, then use its tab menu to move it to the main, bottom, or side panel. On smaller screens the side panel opens as a sheet. Choose **Chat** to return to the conversation or **Reopen closed tab** to restore the last view to its panel.
++
  ## Math
  
  Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
 diff --git a/docs/user/keybindings.md b/docs/user/keybindings.md
-index 1dc6b748c0b492e3a97d2be90ae6ac65c3ed2630..c9712fd54e3a1ecde216740e35de0414400938cd 100644
+index 1dc6b748c0b492e3a97d2be90ae6ac65c3ed2630..f9606c72ef7cd8efe9543712c44abc35a490fb6c 100644
 --- a/docs/user/keybindings.md
 +++ b/docs/user/keybindings.md
-@@ -40,6 +40,18 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
+@@ -40,8 +40,22 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
  - **PDF** (`preview.find`, default `mod+f`): Search the loaded document with the PDF pane focused. Press Esc to close Find.
  - **Browser page** (`preview.find`, default `mod+f` in a desktop browser tab): Searches the open page. If a page handles `mod+f` itself, use the browser's **⋮** menu. Not supported in web clients or streamed browser tabs.
  
@@ -11938,8 +15519,12 @@ index 1dc6b748c0b492e3a97d2be90ae6ac65c3ed2630..c9712fd54e3a1ecde216740e35de0414
 +
  ## Hardware keyboards on iPad and Android
  
++Cycle through the thread and its open tabs with `Ctrl+Tab` and `Ctrl+Shift+Tab`. Close the current tab with `Cmd+W` on iPad or `Ctrl+W` on Android. Reopen it with `Cmd+Option+T` on iPad or `Ctrl+Alt+T` on Android.
++
  - **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads. Hold `Cmd` to see each thread's number; the numbers stay put until you let go, even if new activity reorders the list. `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` cycles host on a new thread. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for opposite follow-up). Change Return behavior in **Settings → Keyboard**.
-@@ -66,7 +78,7 @@ Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`
+ - **Android**: `Ctrl+1`–`Ctrl+9` open threads the same way, and holding `Ctrl` shows their numbers. Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
+ 
+@@ -66,7 +80,7 @@ Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`
  
  ### When conditions
  
@@ -11948,7 +15533,7 @@ index 1dc6b748c0b492e3a97d2be90ae6ac65c3ed2630..c9712fd54e3a1ecde216740e35de0414
  
  Combine with `!`, `&&`, `||`, and parentheses:
  
-@@ -90,7 +102,7 @@ The last matching rule in `keybindings.json` wins, even across different command
+@@ -90,7 +104,7 @@ The last matching rule in `keybindings.json` wins, even across different command
  - `chat.citeSelection`: Cites the text selected in an assistant message, like clicking **Cite** (unbound by default).
  - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
  - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
@@ -11957,6 +15542,328 @@ index 1dc6b748c0b492e3a97d2be90ae6ac65c3ed2630..c9712fd54e3a1ecde216740e35de0414
  - To switch by visit history, assign shortcuts to `thread.recent.next` and `thread.recent.previous` in **Settings → Keybindings**. With a Ctrl shortcut, hold Ctrl to see the list, press Tab to move, then release Ctrl to open the selected thread. Press Escape to cancel.
  - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
  
+diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
+index 33ff234e7dc9039f79ce8e702513a9c25b2f4402..74442ffc110decef42653101fa4c41cd1528aeb4 100644
+--- a/packages/client-runtime/package.json
++++ b/packages/client-runtime/package.json
+@@ -32,6 +32,7 @@
+     "./zip/tree": "./src/zip/zipTree.ts",
+     "./project-entry-path": "./src/projectEntryPath.ts",
+     "./process-signal": "./src/processSignal.ts",
++    "./workspace-tabs": "./src/workspaceTabs.ts",
+     "./workspace-basename-lookup": "./src/workspaceBasenameLookup.ts",
+     "./relative-time": "./src/relativeTime.ts",
+     "./weekday-label": "./src/weekdayLabel.ts",
+diff --git a/packages/client-runtime/src/workspaceTabs.test.ts b/packages/client-runtime/src/workspaceTabs.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..06e78b45ee27c071cc4d5d961e5d256413a27307
+--- /dev/null
++++ b/packages/client-runtime/src/workspaceTabs.test.ts
+@@ -0,0 +1,66 @@
++import { expect, it } from "vite-plus/test";
++import {
++  activeWorkspaceTab,
++  visibleWorkspaceTabs,
++  createWorkspaceTabs,
++  workspaceTabCommandAction,
++  workspaceTabCommands,
++  workspaceTabsReducer,
++  type WorkspaceTabAction,
++} from "./workspaceTabs.ts";
++
++function workspace() {
++  let state = createWorkspaceTabs<string>();
++  const send = (action: WorkspaceTabAction<string>) =>
++    (state = workspaceTabsReducer(state, action));
++  const command = (name: string) => {
++    const action = workspaceTabCommandAction(state, name);
++    if (!action) throw new Error("Unavailable command: " + name);
++    return send(action);
++  };
++  return { send, command };
++}
++
++it("moves an existing view without duplicating it and restores the original pane on reopen", () => {
++  const { send, command } = workspace();
++  send({ type: "open", id: "tree", target: "Files", pane: "sidebar" });
++  send({ type: "open", id: "a", target: "a.ts", pane: "main" });
++  send({ type: "open", id: "b", target: "b.ts", pane: "main" });
++  const moved = command("moveTabBottom");
++  expect(moved.active).toEqual({ main: "a", bottom: "b", sidebar: "tree" });
++  expect(activeWorkspaceTab(moved)?.target).toBe("b.ts");
++  const closed = command("closeTab");
++  expect(closed.active).toEqual({ main: "a", bottom: null, sidebar: "tree" });
++  expect(workspaceTabCommands(closed)).toContain("reopenTab");
++  expect(command("reopenTab").active).toEqual(moved.active);
++  const reopened = send({ type: "open", id: "b", target: "b.ts", pane: "sidebar" });
++  expect(reopened.tabs.map((tab) => tab.id)).toEqual(["tree", "a", "b"]);
++  expect(reopened.active).toEqual({ main: "a", bottom: null, sidebar: "b" });
++  expect(activeWorkspaceTab(visibleWorkspaceTabs(reopened, false))?.id).toBe("a");
++  expect(activeWorkspaceTab(visibleWorkspaceTabs(reopened, true))?.id).toBe("b");
++  expect(command("nextTab").active.main).toBeNull();
++  expect(command("previousTab").focused).toBe("sidebar");
++});
++
++it("moves descendant paths and clears deleted files from all panes and closed history", () => {
++  const { send, command } = workspace();
++  const change = (path: string, newPath: string | null) =>
++    send({
++      type: "entryChange",
++      path,
++      newPath,
++      filePath: (target) => target,
++      rename: (_, target) => ({ id: target, target }),
++    });
++  send({ type: "open", id: "src2/a", target: "src2/a", pane: "main" });
++  send({ type: "open", id: "src/a", target: "src/a", pane: "sidebar" });
++  send({ type: "open", id: "src/b", target: "src/b", pane: "bottom" });
++  command("closeTab");
++  expect(change("src", "lib").active.sidebar).toBe("lib/a");
++  expect(command("reopenTab").active.bottom).toBe("lib/b");
++  command("closeTab");
++  const next = change("lib", null);
++  expect(next.tabs.map((tab) => tab.id)).toEqual(["src2/a"]);
++  expect(next.active).toEqual({ main: "src2/a", bottom: null, sidebar: null });
++  expect(workspaceTabCommands(next)).not.toContain("reopenTab");
++});
+diff --git a/packages/client-runtime/src/workspaceTabs.ts b/packages/client-runtime/src/workspaceTabs.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..6bc7e5a39ea807924d071e35d16211c2208d5b10
+--- /dev/null
++++ b/packages/client-runtime/src/workspaceTabs.ts
+@@ -0,0 +1,232 @@
++import * as Atom from "effect/reactivity/Atom";
++import { msg } from "gt-i18n";
++import { changedProjectEntryPath } from "./projectEntryPath.ts";
++
++export type WorkspacePane = "main" | "bottom" | "sidebar";
++
++export interface WorkspaceTab<T> {
++  readonly id: string;
++  readonly target: T;
++  readonly pane: WorkspacePane;
++}
++
++export interface WorkspaceTabs<T> {
++  readonly tabs: readonly WorkspaceTab<T>[];
++  readonly active: Readonly<Record<WorkspacePane, string | null>>;
++  readonly focused: WorkspacePane;
++  readonly closed: readonly WorkspaceTab<T>[];
++}
++
++interface EntryChange<T> {
++  readonly type: "entryChange";
++  readonly path: string;
++  readonly newPath: string | null;
++  readonly filePath: (target: T) => string | undefined;
++  readonly rename: (target: T, path: string) => Pick<WorkspaceTab<T>, "id" | "target">;
++}
++
++export type WorkspaceTabAction<T> =
++  | {
++      readonly type: "open";
++      readonly id: string;
++      readonly target: T;
++      readonly pane?: WorkspacePane;
++    }
++  | { readonly type: "move"; readonly id: string; readonly pane: WorkspacePane }
++  | { readonly type: "select" | "close"; readonly id: string }
++  | { readonly type: "focus"; readonly pane: WorkspacePane }
++  | { readonly type: "reset" | "chat" | "reopen" }
++  | EntryChange<T>;
++
++export function createWorkspaceTabs<T>(): WorkspaceTabs<T> {
++  return {
++    tabs: [],
++    active: { main: null, bottom: null, sidebar: null },
++    focused: "main",
++    closed: [],
++  };
++}
++
++export function createThreadTabFamily<T>() {
++  return Atom.family((scope: string) =>
++    Atom.make(createWorkspaceTabs<T>()).pipe(
++      Atom.setIdleTTL(60 * 60_000),
++      Atom.withLabel(`thread-tabs:${scope}`),
++    ),
++  );
++}
++
++export function visibleWorkspaceTabs<T>(state: WorkspaceTabs<T>, sideVisible: boolean) {
++  return state.focused === "sidebar" && !sideVisible
++    ? workspaceTabsReducer(state, { type: "focus", pane: "main" })
++    : state;
++}
++
++export function activeWorkspaceTab<T>(state: WorkspaceTabs<T>, pane = state.focused) {
++  const id = state.active[pane];
++  return state.tabs.find((tab) => tab.id === id);
++}
++
++function select<T>(state: WorkspaceTabs<T>, tab: WorkspaceTab<T>): WorkspaceTabs<T> {
++  if (state.focused === tab.pane && state.active[tab.pane] === tab.id) return state;
++  return { ...state, focused: tab.pane, active: { ...state.active, [tab.pane]: tab.id } };
++}
++
++function remove<T>(state: WorkspaceTabs<T>, tab: WorkspaceTab<T>): WorkspaceTabs<T> {
++  const tabs = state.tabs.filter((item) => item !== tab);
++  if (state.active[tab.pane] !== tab.id) return { ...state, tabs };
++  const index = state.tabs.indexOf(tab);
++  const samePane = (other: WorkspaceTab<T>) => other.pane === tab.pane;
++  const next = tabs.slice(index).find(samePane) ?? tabs.slice(0, index).findLast(samePane);
++  return {
++    ...state,
++    tabs,
++    active: { ...state.active, [tab.pane]: next?.id ?? null },
++    focused: !next && state.focused === tab.pane ? "main" : state.focused,
++  };
++}
++
++function updatePaths<T>(state: WorkspaceTabs<T>, change: EntryChange<T>): WorkspaceTabs<T> {
++  const renamed = new Map<string, string>();
++  function update(tab: WorkspaceTab<T>): WorkspaceTab<T>[] {
++    const path = change.filePath(tab.target);
++    if (path === undefined) return [tab];
++    const newPath = changedProjectEntryPath(path, change);
++    if (newPath === path) return [tab];
++    if (newPath === null) return [];
++    const next = change.rename(tab.target, newPath);
++    renamed.set(tab.id, next.id);
++    return [{ ...tab, ...next }];
++  }
++  // A previously missing path may already have a tab. Prefer the moved file in its original pane.
++  const updated = state.tabs.flatMap(update);
++  const replaced = new Set(renamed.values());
++  const tabs = updated.filter((tab) => !replaced.has(tab.id) || !state.tabs.includes(tab));
++  const seen = new Set(tabs.map((tab) => tab.id));
++  const closed = state.closed.flatMap(update).filter((tab) => {
++    if (seen.has(tab.id)) return false;
++    seen.add(tab.id);
++    return true;
++  });
++  const selection = (pane: WorkspacePane) => {
++    const id = state.active[pane];
++    if (id === null) return null;
++    const next = renamed.get(id) ?? id;
++    return tabs.some((tab) => tab.pane === pane && tab.id === next)
++      ? next
++      : (tabs.find((tab) => tab.pane === pane)?.id ?? null);
++  };
++  const active = {
++    main: selection("main"),
++    bottom: selection("bottom"),
++    sidebar: selection("sidebar"),
++  };
++  return { tabs, active, closed, focused: active[state.focused] === null ? "main" : state.focused };
++}
++
++export function workspaceTabsReducer<T>(
++  state: WorkspaceTabs<T>,
++  action: WorkspaceTabAction<T>,
++): WorkspaceTabs<T> {
++  switch (action.type) {
++    case "reset":
++      return createWorkspaceTabs();
++    case "chat":
++      return { ...state, focused: "main", active: { ...state.active, main: null } };
++    case "focus":
++      if (action.pane === state.focused) return state;
++      return action.pane === "main" || state.active[action.pane] !== null
++        ? { ...state, focused: action.pane }
++        : state;
++    case "entryChange":
++      return updatePaths(state, action);
++    case "reopen": {
++      const tab = state.closed[0];
++      return tab ? workspaceTabsReducer(state, { type: "open", ...tab }) : state;
++    }
++    case "open": {
++      const existing = state.tabs.find((tab) => tab.id === action.id);
++      const pane = action.pane ?? existing?.pane ?? state.focused;
++      const tab = { id: action.id, target: action.target, pane };
++      if (existing?.pane === pane) {
++        return select(
++          { ...state, tabs: state.tabs.map((item) => (item === existing ? tab : item)) },
++          tab,
++        );
++      }
++      const rest = existing ? remove(state, existing) : state;
++      return select(
++        {
++          ...rest,
++          tabs: [...rest.tabs, tab],
++          closed: rest.closed.filter((item) => item.id !== tab.id),
++        },
++        tab,
++      );
++    }
++    case "select":
++    case "move":
++    case "close": {
++      const tab = state.tabs.find((item) => item.id === action.id);
++      if (!tab) return state;
++      if (action.type === "select") return select(state, tab);
++      if (action.type === "move") {
++        return workspaceTabsReducer(state, { type: "open", ...tab, pane: action.pane });
++      }
++      return { ...remove(state, tab), closed: [tab, ...state.closed].slice(0, 20) };
++    }
++  }
++}
++
++const destinations = {
++  moveTabMain: "main",
++  moveTabBottom: "bottom",
++  moveTabSide: "sidebar",
++} as const;
++
++export const workspaceTabActions = [
++  { command: "nextTab", label: msg("Next tab") },
++  { command: "previousTab", label: msg("Previous tab") },
++  { command: "closeTab", label: msg("Close tab") },
++  { command: "reopenTab", label: msg("Reopen closed tab") },
++  { command: "moveTabMain", label: msg("Move to main panel") },
++  { command: "moveTabBottom", label: msg("Move to bottom panel") },
++  { command: "moveTabSide", label: msg("Move to side panel") },
++] as const;
++export type WorkspaceTabCommand = (typeof workspaceTabActions)[number]["command"];
++
++export function workspaceTabCommands<T>(state: WorkspaceTabs<T>): readonly WorkspaceTabCommand[] {
++  return workspaceTabActions.flatMap(({ command }) =>
++    workspaceTabCommandAction(state, command) ? [command] : [],
++  );
++}
++
++export function workspaceTabCommandAction<T>(
++  state: WorkspaceTabs<T>,
++  command: string,
++): WorkspaceTabAction<T> | undefined {
++  const id = state.active[state.focused];
++  switch (command) {
++    case "closeTab":
++      return id === null ? undefined : { type: "close", id };
++    case "reopenTab":
++      return state.closed.length > 0 ? { type: "reopen" } : undefined;
++    case "moveTabMain":
++    case "moveTabBottom":
++    case "moveTabSide": {
++      const pane = destinations[command];
++      return id === null || pane === state.focused ? undefined : { type: "move", id, pane };
++    }
++    case "nextTab":
++    case "previousTab": {
++      const count = state.tabs.length;
++      if (count === 0) return undefined;
++      const index = state.tabs.findIndex((tab) => tab.id === id);
++      const offset = command === "nextTab" ? 1 : -1;
++      const next = state.tabs[index < 0 && offset < 0 ? count - 1 : index + offset];
++      return next ? { type: "select", id: next.id } : { type: "chat" };
++    }
++    default:
++      return undefined;
++  }
++}
 diff --git a/packages/contracts/src/keybindings.ts b/packages/contracts/src/keybindings.ts
 index 1b5636653fc72f34ac0f64f43723e16d25b495a4..18c99a562d01346421dfa944571bfd5eeec48608 100644
 --- a/packages/contracts/src/keybindings.ts

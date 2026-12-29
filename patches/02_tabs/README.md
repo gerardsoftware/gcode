@@ -9,4 +9,6 @@ A link, file, diff, pull request, or browser page opens in the panel where you c
 
 Side chats and subagents follow **Settings → Chat → Open subagents and side chats in**. With **Main view**, they open as a tab in the main panel.
 
+On mobile, open a file or tool in a thread, then use the tab menu to move it between panels. The side panel opens as a sheet on narrow screens. Choose **Chat** to return to the conversation.
+
 [Watch a tab move to a split panel, close, and reopen in the same panel (MP4, 60 fps)](./preview.mp4)

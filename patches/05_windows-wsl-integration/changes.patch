@@ -4756,7 +4756,7 @@ index 972e781ebe50905507b4a893d4d86f0afe4ff3c3..dc2f8988a49f540d087d92a76a127267
          }
          case "copy-branch":
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 6d8722ebc838086093d333174a45d545e05a36f2..aef55cfbd27df06299773114aff599ca15367826 100644
+index 301cf86837e00b8e48f20244be2fb99655cf8d2c..09840356eeaf64406d4999baff030adb462428df 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
 @@ -13339,6 +13339,8 @@
@@ -4769,7 +4769,7 @@ index 6d8722ebc838086093d333174a45d545e05a36f2..aef55cfbd27df06299773114aff599ca
    "e597349188d11104": "Aktualisiere den G Code-Server dieser Umgebung, um Nebenchats zu nutzen.",
    "4c2862432d934382": "Ein Agent untersucht ein Problem mit G Code und hilft beim Erstellen eines Issues",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index d60ba63f150013fa70a9179ab4cdd9f7c60ba797..f0b8101188fde44f08420ccf64bd648604328a39 100644
+index c12afcdc800216a8f1cdf997b51eb03ab501d23e..00b034d4911457196828f353ab4bb5b1590e98d4 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
 @@ -12556,6 +12556,8 @@
@@ -4782,7 +4782,7 @@ index d60ba63f150013fa70a9179ab4cdd9f7c60ba797..f0b8101188fde44f08420ccf64bd6486
    "e597349188d11104": "Update this environment's G Code server to use side chats.",
    "4c2862432d934382": "An agent investigates a G Code problem and helps file an issue",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index c23df07a60678ec2d24833b95f17ae31305159bf..718738d345ad0967b941cf031aa77410f1dd181d 100644
+index d8ff6e3f23a5bee29b1d73e8a49da80b597c2468..5f820fd0756f3854a2717df80b2cbcbac172bb22 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
 @@ -13096,6 +13096,8 @@
@@ -4795,7 +4795,7 @@ index c23df07a60678ec2d24833b95f17ae31305159bf..718738d345ad0967b941cf031aa77410
    "e597349188d11104": "Actualiza el servidor de G Code de este entorno para usar chats laterales.",
    "4c2862432d934382": "Un agente investiga un problema de G Code y te ayuda a abrir una issue",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 8655bd7abff05026f85fcf4eb1c375555404bb7a..d6b6a9320b0dfb35104e6a139df22ae301a8fb42 100644
+index 99f794032b8ca5dd3b0fa8adccc635b7897963ce..999768903483d1c3578bb7e2100d9953d8ac5b3b 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
 @@ -13149,6 +13149,8 @@
@@ -4808,7 +4808,7 @@ index 8655bd7abff05026f85fcf4eb1c375555404bb7a..d6b6a9320b0dfb35104e6a139df22ae3
    "e597349188d11104": "Mettez à jour le serveur G Code de cet environnement pour utiliser les discussions annexes.",
    "4c2862432d934382": "Un agent examine un problème de G Code et vous aide à ouvrir un ticket",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 7199019938752574f1e26a614d92b196ef699349..6197cdeed6ec65d6312d301f68dc8dc758a3c6c6 100644
+index 848a4aea15cab5725a9922939d7783aa7bc21b2e..d3053aa4be799ecebc083c799c2dda7debdb0a20 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
 @@ -13172,6 +13172,8 @@
@@ -4821,7 +4821,7 @@ index 7199019938752574f1e26a614d92b196ef699349..6197cdeed6ec65d6312d301f68dc8dc7
    "e597349188d11104": "サイドチャットを使うには、この環境の G Code サーバーを更新してください。",
    "4c2862432d934382": "エージェントが G Code の問題を調査し、Issue の作成を手伝います",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 7067efa0780413f12c06604be738abedd3d07200..015752b93c98957bfe9089f3c506a69f4e1756fa 100644
+index e92c1eee385442a4260b37cd09bfeac786c1feb6..8d5e26e206eb6be2a5a270e23776cddfff6953c7 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
 @@ -12330,6 +12330,8 @@
@@ -4834,7 +4834,7 @@ index 7067efa0780413f12c06604be738abedd3d07200..015752b93c98957bfe9089f3c506a69f
    "e597349188d11104": "사이드 채팅을 사용하려면 이 환경의 G Code 서버를 업데이트하세요.",
    "4c2862432d934382": "에이전트가 G Code 문제를 조사하고 이슈 작성을 돕습니다",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index d238055191f14d6bda35a002c0c950a5a946b997..9e5ef84ba62eb559184549cde707542b80d76984 100644
+index 5a2d794226fb719d494e555bb9539fa5ff4bd9a5..ab967e0c93d513d873f426f7a108c827b7af954d 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
 @@ -13963,6 +13963,8 @@
@@ -4847,7 +4847,7 @@ index d238055191f14d6bda35a002c0c950a5a946b997..9e5ef84ba62eb559184549cde707542b
    "e597349188d11104": "Zaktualizuj serwer G Code tego środowiska, aby korzystać z czatów bocznych.",
    "4c2862432d934382": "Agent bada problem z G Code i pomaga utworzyć zgłoszenie",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 3126ecdbe93f4e86186ae9beada630491bb2c91a..149cbb73b941d74e100f721bf85e3da0ca91bed0 100644
+index 7fc86c5476aa7c1cc0c6c1d0c8c639c32effe960..760d1a1c1bf0c9d45749a4780508f9b11be2b288 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
 @@ -13050,6 +13050,8 @@
@@ -4860,7 +4860,7 @@ index 3126ecdbe93f4e86186ae9beada630491bb2c91a..149cbb73b941d74e100f721bf85e3da0
    "e597349188d11104": "Atualize o servidor do G Code deste ambiente para usar chats paralelos.",
    "4c2862432d934382": "Um agente investiga um problema do G Code e ajuda a abrir uma issue",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 0ec98e2dcdb5fb5c5fea6b6e53fbf230746eefa4..78b2acb21ef56967d4b821f12bffc6a60e5c583b 100644
+index d155b9d199ead043da9b180227356fd18e20e7c5..5096ba2339c461f8cd173bed585d6eeadc2580ce 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
 @@ -13845,6 +13845,8 @@
@@ -4873,7 +4873,7 @@ index 0ec98e2dcdb5fb5c5fea6b6e53fbf230746eefa4..78b2acb21ef56967d4b821f12bffc6a6
    "e597349188d11104": "Обновите сервер G Code этого окружения, чтобы использовать боковые чаты.",
    "4c2862432d934382": "Агент изучит проблему с G Code и поможет создать issue",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index cd0ddc502b29e13705d78e06b759d2e89a2c5ea4..a3192e62ff97a89f18ddacf97b557c8d172dabe0 100644
+index 04d41a761ce0a2e5892dc20486c418b66e63370c..2c02d63af8d7779b2782816b72f550854a99b5f1 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
 @@ -12830,6 +12830,8 @@
@@ -4886,7 +4886,7 @@ index cd0ddc502b29e13705d78e06b759d2e89a2c5ea4..a3192e62ff97a89f18ddacf97b557c8d
    "e597349188d11104": "Uppdatera den här miljöns G Code-server för att använda sidochattar.",
    "4c2862432d934382": "En agent undersöker ett problem i G Code och hjälper till att skapa ett ärende",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index c59fb0a840d47a9ea8cc1fe3c43ad2662507816e..4e873923460b564cf87e41ba97e2b6dd3424a0a3 100644
+index f65e774b220bcf8ece38076b79204ff4dc806c1d..d8c818a60f8ddd3ca41d57eb1b353ee4d6caabff 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
 @@ -12117,6 +12117,8 @@

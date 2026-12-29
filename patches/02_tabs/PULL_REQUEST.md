@@ -1,4 +1,4 @@
-# feat(web): move workspace tabs between the main, bottom and side panels
+# feat(workspace): move workspace tabs between the main, bottom and side panels
 
 ## Problem
 
@@ -11,9 +11,9 @@ Give each panel its own tabs and selection. Use **Split down** or **Split right*
 ## Surfaces
 
 - Web / desktop — Tab bars, menus, the command palette and keyboard shortcuts use the same panel selection.
-- Mobile (`apps/mobile`) — The mobile client has no split tab bars or panel placement commands.
-- Nitro (`apps/mobile-nitro`) — The Nitro client also lacks split tab bars and panel placement commands.
-- Shared logic in `client-runtime` — Panel placement and restoration live in the web layout store. The shared session model is unchanged.
+- Mobile (`apps/mobile`) — Open a file or tool in a thread. Use the tab menu to move, close or reopen it. The side panel opens as a sheet on compact screens.
+- Nitro (`apps/mobile-nitro`) — Use the panel tabs or the command palette to switch views. Both mobile clients support hardware keyboard shortcuts.
+- Shared logic in `client-runtime` — Both mobile clients share panel selection, tab history and keyboard commands. Moving or deleting a file updates open and recently closed tabs. Web and desktop keep their existing layout store.
 - Agents (MCP tool) — Browser previews opened by an agent reuse their panel. Moving a tab changes the local layout only.
 
 ## Scope
@@ -25,5 +25,7 @@ This changes how the workspace arranges existing views. It leaves the global fon
 In Chromium, I split the workspace below the editor and dragged `colors.ts` into the bottom panel. I closed the tab and pressed Ctrl+Shift+T. It reopened below `README.md`, which stayed visible in the main panel.
 
 Store and shortcut tests covered moves between all three panels, browser visibility, and restoring saved selections. I did not test dragging across displays on macOS.
+
+Mobile tests covered moving and reopening tabs, cycling through chat and open tabs, and updating file paths after a folder move or deletion. I could not verify the native layouts or shortcuts on an iOS or Android device.
 
 Agent: GPT-6.3 Astra in Codex.
