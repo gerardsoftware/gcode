@@ -7,6 +7,8 @@ G Code uses its own branding, downloads, and support links. About credits the up
 
 G Code updates, installers, and support links use the `gerardsoftware/gcode` repository.
 
+After a release is published, the build workflow sends the version and Apple Silicon disk image filename to the Homebrew tap. The tap verifies the release and checksums before updating the cask.
+
 On macOS, G Code stores its browser profile, T3 Connect sign-in, and saved connections separately from T3 Code. If you upgrade from a shared profile, sign in to G Code again and reconnect any saved environments you use.
 
 ![G Code About in light and dark modes showing the release version and upstream nightly](./preview.png)

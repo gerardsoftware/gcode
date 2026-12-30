@@ -1,5 +1,5 @@
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 68322c0899561c8800a8a9e2b4ccc12ae17a5ab3..b5b418ef8f29434e226ffd9dbbb2e1868df3ab3c 100644
+index b49d0d414187c16496c80644575f3c1cd86823e2..6d610fac92619adc7f2d3015e8dee7dacb9fb690 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
 @@ -79,6 +79,8 @@
@@ -1120,7 +1120,7 @@ index 227ec06aaa37e812a80bcabfd24e679fafc7e782..03330b9108e1f0c73e3d221a4d851fc9
                      ? { projectFaviconPath: project.value.faviconPath }
                      : {}),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 300a2bd42e59100540d5e42090ad829e9d1f86ae..ee54102369b5c708fdd642af89f500a24fa0c870 100644
+index 9c05c1d3b10330bd7d0786340396073a41dd085f..1fefc1127bfbff337d745be370628998e0829163 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -65,7 +65,7 @@
@@ -1185,7 +1185,7 @@ index b70465c0ce7bede1d4ecb2baff01dc6ee321f5a2..140241bba05a5e4b512930d623a98073
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 9c9badc4f097f5277072049c14363b5e14d9076b..c4a9d00dbc56e64a0615decdc6e2254ebbb15421 100644
+index 5374344020f783240e7b06d36c89250cd90dc53b..3119a59d57bfbe154981006656bd20fa5c2f6bda 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
 @@ -223,6 +223,7 @@
@@ -1196,7 +1196,7 @@ index 9c9badc4f097f5277072049c14363b5e14d9076b..c4a9d00dbc56e64a0615decdc6e2254e
      "./assistantInsights": "./src/assistantInsights.ts",
      "./hostRequest": "./src/hostRequest.ts",
      "./turnFoldReplies": "./src/turnFoldReplies.ts"
-@@ -238,6 +239,7 @@
+@@ -239,6 +240,7 @@
      "hast-util-sanitize": "^5.0.2",
      "jsonc-parser": "catalog:",
      "jszip": "catalog:",
@@ -1237,7 +1237,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 51045172f28be23bf78640c0e5ec3c65950a0bbf..80ee60bea426447740ff3cd625ed2b3a62c5760c 100644
+index 554eb8beefdc48221b4986d148289e221bb618b2..572010656df704e95751bc46910f49746c6c6b7c 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -273,6 +273,9 @@ catalogs:
@@ -1272,7 +1272,7 @@ index 51045172f28be23bf78640c0e5ec3c65950a0bbf..80ee60bea426447740ff3cd625ed2b3a
          version: 0.564.0(react@19.3.0)
        parse5:
          specifier: 8.0.1
-@@ -2611,6 +2620,9 @@ importers:
+@@ -2617,6 +2626,9 @@ importers:
        jszip:
          specifier: 'catalog:'
          version: 3.10.1

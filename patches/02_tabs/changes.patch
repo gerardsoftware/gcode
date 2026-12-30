@@ -1,8 +1,8 @@
 diff --git a/apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridT3UIKit.kt b/apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridT3UIKit.kt
-index f0fcdc8e67276f539f4bef418299672152b80d81..18b123feb30c74e02dbbf58a3cad3c0bd7dcf17a 100644
+index d6ae0c79a2e6ad9ea762417d51b1691e57b23199..f410a906b4f053675a2008c424ff17f6868e100b 100644
 --- a/apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridT3UIKit.kt
 +++ b/apps/mobile-nitro/Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/HybridT3UIKit.kt
-@@ -1680,12 +1680,14 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
+@@ -1683,12 +1683,14 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
        }
        if ((event.isCtrlPressed || event.isMetaPressed) && event.isAltPressed && !event.isShiftPressed) {
          return when (event.keyCode) {
@@ -17,7 +17,7 @@ index f0fcdc8e67276f539f4bef418299672152b80d81..18b123feb30c74e02dbbf58a3cad3c0b
        if (event.isShiftPressed) {
          return when (event.keyCode) {
            KeyEvent.KEYCODE_F -> "files"
-@@ -1697,6 +1699,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
+@@ -1700,6 +1702,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
          }
        }
        return when (event.keyCode) {
@@ -41,10 +41,10 @@ index 0374c562c591b9044c962033624468996c6dccab..eccb6aa15a00e30355a6ee1dae000aa6
      add("toggleSidebar", "\\", .command, "Toggle Sidebar")
      add("toggleInspector", "i", [.command, .alternate], "Toggle Inspector")
 diff --git a/apps/mobile-nitro/src/features/files/FileScreen.tsx b/apps/mobile-nitro/src/features/files/FileScreen.tsx
-index d8fb5e7b1f3557da82c7eae211667ee3754c2536..7dd92d2d6fe6ffbd4843cf61ef496ffcb37cebdf 100644
+index de55485eb036c03f93bcd1351125502fc7a32b6f..529cd10906453bd4ef9410c74f6a010dfacceb96 100644
 --- a/apps/mobile-nitro/src/features/files/FileScreen.tsx
 +++ b/apps/mobile-nitro/src/features/files/FileScreen.tsx
-@@ -128,9 +128,10 @@ function workspaceAssetResource(
+@@ -129,9 +129,10 @@ function workspaceAssetResource(
   * apps/mobile's ThreadFile: full rich in-app viewer for source, Markdown, CSV/TSV, SVG,
   * pinch-zoomable images, PDF, Video, Audio, EPUB, HTML, and ZIP archives.
   */
@@ -1644,7 +1644,7 @@ index e953b498268a3c963d11a997631ba3f0b08d183f..bca3a7116d05eaee5991006af7fa2764
    @objc private func handleToggleSidebar() { emit("toggleSidebar") }
    @objc private func cycleHost() { emit("cycleHost") }
 diff --git a/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx b/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
-index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511ae153e0c 100644
+index e0ccc1754d824072ee93dc6751540f94c727dd14..38ff945e25096640e6a09f252d04f26a40d56158 100644
 --- a/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
 +++ b/apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx
 @@ -14,7 +14,7 @@ import {
@@ -1656,7 +1656,7 @@ index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511
  import { Platform, View } from "react-native";
  import { useSafeAreaInsets } from "react-native-safe-area-context";
  import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-@@ -64,6 +64,7 @@ import {
+@@ -65,6 +65,7 @@ import {
  } from "../layout/AdaptiveWorkspaceLayout";
  import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
  import { fileReturnToThread } from "../threads/thread-inspector-navigation";
@@ -1664,7 +1664,7 @@ index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511
  import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
  import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
  import { FileMarkdownPreview } from "./FileMarkdownPreview";
-@@ -674,8 +675,24 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
+@@ -677,8 +678,24 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
    );
  }
  
@@ -1689,7 +1689,7 @@ index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511
    const gt = useGT();
    const insets = useSafeAreaInsets();
    const bottomInset = useUnadjustedBottomInset();
-@@ -886,13 +903,6 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+@@ -889,13 +906,6 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
      // One selectable view lays out the whole text; past the 1 MB preview that stalls.
      fileContents.length <= 1024 * 1024;
    const selectingText = canSelectText && textSelectionPath === relativePath;
@@ -1703,7 +1703,7 @@ index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511
    const canQuoteLines =
      threadId !== null &&
      resolvedActiveMode === "source" &&
-@@ -959,6 +969,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+@@ -962,6 +972,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
        );
        return;
      }
@@ -1711,7 +1711,7 @@ index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511
      const destination = {
        environmentId: String(environmentId),
        threadId: String(threadId),
-@@ -989,15 +1000,16 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+@@ -992,15 +1003,16 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
          }}
        />
      ) : undefined;
@@ -1737,7 +1737,7 @@ index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511
    const withInspector = (content: ReactNode) => (
      <>
        {inspector}
-@@ -1137,6 +1149,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+@@ -1140,6 +1152,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
    })();
  
    const handleReturnToThread = () => {
@@ -1745,7 +1745,7 @@ index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511
      if (environmentId !== null && threadId !== null) {
        const { action, revealInspector } = fileReturnToThread(navigation.getState(), {
          environmentId: String(environmentId),
-@@ -1148,6 +1161,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+@@ -1151,6 +1164,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
      }
    };
    const handleBack = () => {
@@ -1753,7 +1753,7 @@ index fc252c0b48a0a5c3bfaa5f24944ce636af19f6e0..6ca7893490c54d9e0e6e05824b8c8511
      if (navigation.canGoBack()) {
        navigation.goBack();
        return;
-@@ -1236,11 +1250,17 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+@@ -1239,11 +1253,17 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
  
    return withInspector(
      <View className="flex-1 bg-sheet">
@@ -2074,15 +2074,16 @@ index 0c09b6a8e7c676dc0cee7739b0b084721c0232df..3d121465cbcef3bbfcaa9b8ee6666f2e
    fileInspector: compactFileInspector,
    primarySidebarSearchQuery: "",
 diff --git a/apps/mobile/src/features/review/ReviewSheet.tsx b/apps/mobile/src/features/review/ReviewSheet.tsx
-index 217ca06ff0f28cf71210b0c27f99eed5d410d0a0..df041fca122d558a6658c688d3ea7b636ed3ac96 100644
+index 7cd5ed41fcfb610b00c1efc5a52fc21b9d391282..bbd76aae7951f6a1be2a7514961a85f83423a4b8 100644
 --- a/apps/mobile/src/features/review/ReviewSheet.tsx
 +++ b/apps/mobile/src/features/review/ReviewSheet.tsx
-@@ -1,3 +1,4 @@
+@@ -1,4 +1,5 @@
+ import { useAtomValue } from "@effect/atom-react";
 +import { WorkspaceTabNavigation } from "../threads/WorkspaceTabNavigation";
  import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
  import * as AsyncResult from "effect/reactivity/AsyncResult";
  import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-@@ -12,6 +13,7 @@ import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
+@@ -13,6 +14,7 @@ import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
  import {
    type Ref,
    type ReactElement,
@@ -2090,7 +2091,7 @@ index 217ca06ff0f28cf71210b0c27f99eed5d410d0a0..df041fca122d558a6658c688d3ea7b63
    useEffect,
    useImperativeHandle,
    useRef,
-@@ -490,6 +492,7 @@ type ReviewSheetProps = StaticScreenProps<{
+@@ -500,6 +502,7 @@ type ReviewSheetProps = StaticScreenProps<{
  }>;
  
  export function ReviewSheet(props: ReviewSheetProps) {
@@ -2098,7 +2099,7 @@ index 217ca06ff0f28cf71210b0c27f99eed5d410d0a0..df041fca122d558a6658c688d3ea7b63
    const gt = useGT();
    const reduceMotion = useReduceMotionEnabled();
    const { nativeReviewDiffStyle } = useAppearanceCodeSurface();
-@@ -736,6 +739,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
+@@ -748,6 +751,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
      void retryEnvironment(environmentId);
    };
    const handleReturnToThread = () => {
@@ -2106,7 +2107,7 @@ index 217ca06ff0f28cf71210b0c27f99eed5d410d0a0..df041fca122d558a6658c688d3ea7b63
      if (navigation.canGoBack()) {
        navigation.goBack();
        return;
-@@ -755,6 +759,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
+@@ -767,6 +771,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
      .join(" · ");
  
    const showChangedFilesPane =
@@ -2262,7 +2263,7 @@ index aacc0eb47a038cfd1a098fc0f79665fc1a9ab7bb..8254c40b4c47f5a431a370d86cc98692
          type: "thread",
          environmentId: child.environmentId,
 diff --git a/apps/mobile/src/features/threads/ThreadFeed.tsx b/apps/mobile/src/features/threads/ThreadFeed.tsx
-index 0a2adfb1fce64d5e1e8d4c85b2066f98bbf58951..0cd80cdb55c252344280e0d2e58283a9d6f608c8 100644
+index 9b506ff6a6707ed06228bfa86241ee2e04ad40d4..d16e576d120c54bec9a860bff2f6120943cd0487 100644
 --- a/apps/mobile/src/features/threads/ThreadFeed.tsx
 +++ b/apps/mobile/src/features/threads/ThreadFeed.tsx
 @@ -1,3 +1,4 @@
@@ -2270,7 +2271,7 @@ index 0a2adfb1fce64d5e1e8d4c85b2066f98bbf58951..0cd80cdb55c252344280e0d2e58283a9
  import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
  import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
  import { useAtomValue } from "@effect/atom-react";
-@@ -3911,8 +3912,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+@@ -3886,8 +3887,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
    );
    const screenColor = theme["--color-screen"];
    const userBubbleColor = theme["--color-user-bubble"];
@@ -2281,7 +2282,7 @@ index 0a2adfb1fce64d5e1e8d4c85b2066f98bbf58951..0cd80cdb55c252344280e0d2e58283a9
      navigation.navigate("ThreadFile", {
        environmentId: String(props.environmentId),
        threadId: String(props.threadId),
-@@ -4177,6 +4180,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+@@ -4152,6 +4155,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
            .then(async (result) => {
              if (request.signal.aborted) return;
              if (result._tag === "Success" && result.value?.kind === "directory") {
@@ -2289,7 +2290,7 @@ index 0a2adfb1fce64d5e1e8d4c85b2066f98bbf58951..0cd80cdb55c252344280e0d2e58283a9
                navigation.navigate("ThreadFile", {
                  environmentId: String(props.environmentId),
                  threadId: String(props.threadId),
-@@ -4220,6 +4224,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+@@ -4195,6 +4199,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
        void findFileLinkTarget(presentation.path, path, request.signal, reply).then((target) => {
          if (request.signal.aborted) return;
          void Haptics.selectionAsync();
@@ -2297,7 +2298,7 @@ index 0a2adfb1fce64d5e1e8d4c85b2066f98bbf58951..0cd80cdb55c252344280e0d2e58283a9
          navigation.navigate("ThreadFile", {
            environmentId: String(props.environmentId),
            threadId: String(props.threadId),
-@@ -4399,6 +4404,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+@@ -4374,6 +4379,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
            markdownLinkRequest.current?.abort();
            void Haptics.selectionAsync();
            setReviewSelectedSectionIdForThread(ref, getReviewSectionIdForCheckpoint(found.summary));
@@ -3248,10 +3249,10 @@ index 79affcfe67d9d3bcf9fff28c283a9e5979e7ca71..ddeae3d6d573d61cb838f55bf353af66
    };
    return (
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index e07a8c404647153b95818c2d896501064665dff8..7fdd3e35869c2e762a177f5e3d0a7fe6a7048a81 100644
+index 46ead8b0cc1cdae29a71eda03c691a531e844161..5dfa6385077359aa9d50a709055d71da97597a2b 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -8515,5 +8515,17 @@
+@@ -8679,5 +8679,17 @@
    "00a02b04650ef833": ["„", ["relativePath"], "“ endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
    "8e999a3e77c6d9cc": "Neue Datei",
    "b746ff89419e03ef": "Neuer Ordner",
@@ -3271,10 +3272,10 @@ index e07a8c404647153b95818c2d896501064665dff8..7fdd3e35869c2e762a177f5e3d0a7fe6
 +  "1764defd1d3b1deb": "Gerät"
  }
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 0ba3946bc48a614809607d72d2f9ee91ad167dbe..f91a0bc744ea682f8aac556e6b6daf1026fc014b 100644
+index a61d878b8c2eee912ba46426a1d46d4d6b6afdf8..5e198015a8efc9e59f898d79fb929decec4dd42c 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -7863,5 +7863,17 @@
+@@ -8027,5 +8027,17 @@
    "00a02b04650ef833": ["Permanently delete “", ["relativePath"], "”? This cannot be undone."],
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
@@ -3294,10 +3295,10 @@ index 0ba3946bc48a614809607d72d2f9ee91ad167dbe..f91a0bc744ea682f8aac556e6b6daf10
 +  "1764defd1d3b1deb": "Device"
  }
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 5e7b94fbd7bb2d777aaedd02fb381efc7b1c3707..bd9569e8e0fa5c59bcb8f1240359ed6d76fc4a97 100644
+index 68027b14628706fe061f53c075e2c651c365d30a..3f24cc4e8b9d23efa8142df94039cf23998a4da8 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -8355,5 +8355,17 @@
+@@ -8519,5 +8519,17 @@
    "00a02b04650ef833": ["¿Eliminar «", ["relativePath"], "» de forma permanente? Esta acción no se puede deshacer."],
    "8e999a3e77c6d9cc": "Nuevo archivo",
    "b746ff89419e03ef": "Nueva carpeta",
@@ -3317,10 +3318,10 @@ index 5e7b94fbd7bb2d777aaedd02fb381efc7b1c3707..bd9569e8e0fa5c59bcb8f1240359ed6d
 +  "1764defd1d3b1deb": "Dispositivo"
  }
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 1ee09cbc16d2624ef78f0f8977ef71c5cf1a2d8a..c177f0c889aad2090cd553d7590cbff48ef6eb25 100644
+index 77a4ae12dd57180e9e6ecddeee360bf13cabe4e0..813234864dc28c6aa314764122cc24d38f37d54e 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -8375,5 +8375,17 @@
+@@ -8539,5 +8539,17 @@
    "00a02b04650ef833": ["Supprimer définitivement « ", ["relativePath"], " » ? Cette action est irréversible."],
    "8e999a3e77c6d9cc": "Nouveau fichier",
    "b746ff89419e03ef": "Nouveau dossier",
@@ -3340,10 +3341,10 @@ index 1ee09cbc16d2624ef78f0f8977ef71c5cf1a2d8a..c177f0c889aad2090cd553d7590cbff4
 +  "1764defd1d3b1deb": "Appareil"
  }
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index 3e583e1a9173fbbfb457f3a1066d0b5efa371d75..62a4b6a11956a1ad8f64e6bf0633545853267128 100644
+index a8ee9c72b48db834eeee8874df3331c8f51ed286..99538167876bbf2a4486385111a0fe6eb4f41ae8 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -8371,5 +8371,17 @@
+@@ -8535,5 +8535,17 @@
    "00a02b04650ef833": ["「", ["relativePath"], "」を完全に削除しますか？この操作は取り消せません。"],
    "8e999a3e77c6d9cc": "新しいファイル",
    "b746ff89419e03ef": "新しいフォルダ",
@@ -3363,10 +3364,10 @@ index 3e583e1a9173fbbfb457f3a1066d0b5efa371d75..62a4b6a11956a1ad8f64e6bf06335458
 +  "1764defd1d3b1deb": "デバイス"
  }
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index c8bcb7381167aba01e7c1e010f5d3dba37b3cf6f..7ee6ef3ccaf1e1c7fe870291c489a9322b4daab2 100644
+index 19af1e78f8812215f743cc67d04436054f58cf50..b9bc78a32fdaa2ca3c737d506c9b335b8c1fa947 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -7635,5 +7635,17 @@
+@@ -7799,5 +7799,17 @@
    "00a02b04650ef833": ["‘", ["relativePath"], "’을(를) 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다."],
    "8e999a3e77c6d9cc": "새 파일",
    "b746ff89419e03ef": "새 폴더",
@@ -3386,10 +3387,10 @@ index c8bcb7381167aba01e7c1e010f5d3dba37b3cf6f..7ee6ef3ccaf1e1c7fe870291c489a932
 +  "1764defd1d3b1deb": "기기"
  }
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index 4cee97ba93e90f1d7119ea374015a7af43c3d901..7ff8f81595e36f803f59e8934fcc788fbf97bb7f 100644
+index a273329890c2fac2778e8a46f8642944835ea277..f5ff1e4a65341e4a424f8e0edf81b7809e56761e 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
-@@ -8995,5 +8995,17 @@
+@@ -9161,5 +9161,17 @@
    "00a02b04650ef833": ["Trwale usunąć „", ["relativePath"], "”? Tej operacji nie można cofnąć."],
    "8e999a3e77c6d9cc": "Nowy plik",
    "b746ff89419e03ef": "Nowy folder",
@@ -3409,10 +3410,10 @@ index 4cee97ba93e90f1d7119ea374015a7af43c3d901..7ff8f81595e36f803f59e8934fcc788f
 +  "1764defd1d3b1deb": "Urządzenie"
  }
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 9371977e2ea50cd33922b8a5f2d11a9e0cc29047..e713c533c4341c180d2ab5ee4e70ed01fc6ba942 100644
+index d0480c8fef6db3a0dcd403b1f84bca0327dfe536..5aaf93c70d56ea70766bccb434db520a91bd9cab 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -8319,5 +8319,17 @@
+@@ -8483,5 +8483,17 @@
    "00a02b04650ef833": ["Excluir “", ["relativePath"], "” permanentemente? Esta ação não pode ser desfeita."],
    "8e999a3e77c6d9cc": "Novo arquivo",
    "b746ff89419e03ef": "Nova pasta",
@@ -3432,10 +3433,10 @@ index 9371977e2ea50cd33922b8a5f2d11a9e0cc29047..e713c533c4341c180d2ab5ee4e70ed01
 +  "1764defd1d3b1deb": "Dispositivo"
  }
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index a8da439ba21493c55066d624780f8554e432674e..e1dcbc6b715f5ddde2e37f823f54eaa115bfe579 100644
+index 116a60b671eb3d35bf4f2565335464ac9f3deec1..48a94611a91ecc6adb6789a32d42cea9791ebdcf 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -8806,5 +8806,17 @@
+@@ -8981,5 +8981,17 @@
    "00a02b04650ef833": ["Удалить «", ["relativePath"], "» навсегда? Это действие нельзя отменить."],
    "8e999a3e77c6d9cc": "Новый файл",
    "b746ff89419e03ef": "Новая папка",
@@ -3455,10 +3456,10 @@ index a8da439ba21493c55066d624780f8554e432674e..e1dcbc6b715f5ddde2e37f823f54eaa1
 +  "1764defd1d3b1deb": "Устройство"
  }
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index e77fdeb0e8424f9ce2b2811d3a052de615e95aa1..3e8411165f7798b85128451bc943b38c0f0ce6d2 100644
+index 9a5035cbaa2b35e01293bafac4d48aecb8c70f55..7eb805af148e3ed8f105bf29e7df4b3ee51d67c4 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -8115,5 +8115,17 @@
+@@ -8279,5 +8279,17 @@
    "00a02b04650ef833": ["Ta bort ”", ["relativePath"], "” permanent? Det går inte att ångra."],
    "8e999a3e77c6d9cc": "Ny fil",
    "b746ff89419e03ef": "Ny mapp",
@@ -3478,10 +3479,10 @@ index e77fdeb0e8424f9ce2b2811d3a052de615e95aa1..3e8411165f7798b85128451bc943b38c
 +  "1764defd1d3b1deb": "Enhet"
  }
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index b7188cb7f992c3a5470709f8a76c069d5715f415..2f87c7a5c82446989294708c1ecf9d487f362046 100644
+index 8dad6b997439742bbd508b4744c645e00dad477a..9f5c6d25c8f77be19914c569b09dffc8d8c9a074 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -7414,5 +7414,17 @@
+@@ -7578,5 +7578,17 @@
    "00a02b04650ef833": ["永久删除“", ["relativePath"], "”？此操作无法撤销。"],
    "8e999a3e77c6d9cc": "新建文件",
    "b746ff89419e03ef": "新建文件夹",
@@ -3852,7 +3853,7 @@ index f284a0dfc96b23ae967e0c9e7066b952857dc9a8..3a08556f0e4797885cb603f6f928782b
                if (targetUrl) openPrLink(event, targetUrl);
              }}
 diff --git a/apps/web/src/components/ChatMarkdown.tsx b/apps/web/src/components/ChatMarkdown.tsx
-index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09789f02b8 100644
+index 62cc7a0e69d536fa150d41efd331206f786114ff..bc6f7668ced7d147b496b10fa34904dbcd6565c7 100644
 --- a/apps/web/src/components/ChatMarkdown.tsx
 +++ b/apps/web/src/components/ChatMarkdown.tsx
 @@ -160,7 +160,13 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -3870,7 +3871,7 @@ index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09
  import { FileLinkOpenerContext } from "./files/fileLinkOpener";
  import { useDiffPanelStore } from "../diffPanelStore";
  import { findLatestTurnChangingFile } from "@t3tools/client-runtime/state/thread-checkpoints";
-@@ -834,6 +840,7 @@ function useChatMarkdownState(
+@@ -840,6 +846,7 @@ function useChatMarkdownState(
    });
    const openFileLink = use(FileLinkOpenerContext);
    const pullRequestLinking = usePullRequestLinking(threadRef?.environmentId);
@@ -3878,7 +3879,7 @@ index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09
    const environmentId = threadRef?.environmentId ?? explicitEnvironmentId ?? null;
    const canOperateHost = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
    const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
-@@ -863,9 +870,14 @@ function useChatMarkdownState(
+@@ -869,9 +876,14 @@ function useChatMarkdownState(
          createAssetUrl,
          onOpenFile: threadRef
            ? (path) =>
@@ -3896,7 +3897,7 @@ index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09
            : undefined,
        });
      void resolvePreview().then(
-@@ -1063,7 +1075,12 @@ function useChatMarkdownState(
+@@ -1070,7 +1082,12 @@ function useChatMarkdownState(
          ),
        );
      }
@@ -3910,7 +3911,7 @@ index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09
        if (result._tag === "Success") recordVisitForThread(threadRef, url);
        else if (!isAtomCommandInterrupted(result)) {
          const error = squashAtomCommandFailure(result);
-@@ -1100,6 +1117,7 @@ function useChatMarkdownState(
+@@ -1107,6 +1124,7 @@ function useChatMarkdownState(
        httpBaseUrl: preparedConnection.httpBaseUrl,
        createAssetUrl,
        openPreview,
@@ -3918,7 +3919,7 @@ index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09
      });
    };
    const findWorkspaceFileMatch = async (fileLinkMeta: MarkdownFileLinkMeta) => {
-@@ -1203,13 +1221,17 @@ function useChatMarkdownState(
+@@ -1210,13 +1228,17 @@ function useChatMarkdownState(
    ) => {
      if (!threadRef) return;
      if (isDirectory) {
@@ -3940,7 +3941,7 @@ index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09
      if (
        fileLinkMeta.workspaceLookupPath === null ||
        !cwd ||
-@@ -2054,6 +2076,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
+@@ -2062,6 +2084,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
        fileLinkChip,
        resolvedTheme,
      } = use(ChatMarkdownRendererContext);
@@ -3948,7 +3949,7 @@ index b8d119e67abc9aa330d06102c8dccb828eeafcad..b71610bc8d32fff08e2cdd13bf917f09
      const insideLink = use(MarkdownLinkContext);
      const imageExpand = insideLink ? undefined : expandMedia;
      const contextReference = typeof src === "string" ? parseComposerContextHref(src) : null;
-@@ -2131,7 +2154,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
+@@ -2139,7 +2162,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
                    threadId: threadRef.threadId,
                    path: filePath,
                  },
@@ -4442,7 +4443,7 @@ index a47d26d6d7a4a94ffa040f45a9937cb7bbd4d84e..697c759f41f44c19f47e786a63e5f59c
    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
  });
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 6c6fba525c9526cd958391cbef978f38a49b9cfb..5fb48cb95b38c6fc00aa73e87f4e27f9ce252ec1 100644
+index 063d107a186a5cc8493fb06140ce3f1522b62c4e..fa5eb127e6b50160c79f631026dbca706898ab23 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -2,6 +2,14 @@ import {
@@ -5250,7 +5251,7 @@ index 6c6fba525c9526cd958391cbef978f38a49b9cfb..5fb48cb95b38c6fc00aa73e87f4e27f9
            rightPanelMaximized ? "w-0 flex-none" : "flex-1",
          )}
          data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
-@@ -4228,810 +4625,907 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4228,811 +4625,908 @@ export default function ChatView(props: ChatViewProps) {
          style={
            {
              "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
@@ -5841,6 +5842,7 @@ index 6c6fba525c9526cd958391cbef978f38a49b9cfb..5fb48cb95b38c6fc00aa73e87f4e27f9
 -                            ) : null}
 -                            {!composerMounted ? null : (
 -                              <ChatComposer
+-                                embedded={embedded}
 -                                onPromptEdit={prepareWorktreeOnEdit}
 -                                canOperateThread={canOperateThread}
 -                                reportedModelSelection={reportedModelSelection}
@@ -6119,6 +6121,7 @@ index 6c6fba525c9526cd958391cbef978f38a49b9cfb..5fb48cb95b38c6fc00aa73e87f4e27f9
 +                              ) : null}
 +                              {!composerMounted ? null : (
 +                                <ChatComposer
++                                  embedded={embedded}
 +                                  onPromptEdit={prepareWorktreeOnEdit}
 +                                  canOperateThread={canOperateThread}
 +                                  reportedModelSelection={reportedModelSelection}
@@ -6928,7 +6931,7 @@ index 6c6fba525c9526cd958391cbef978f38a49b9cfb..5fb48cb95b38c6fc00aa73e87f4e27f9
        ) : null}
  
        <RevertConfirmHost
-@@ -5077,7 +5571,16 @@ export default function ChatView(props: ChatViewProps) {
+@@ -5078,7 +5572,16 @@ export default function ChatView(props: ChatViewProps) {
        checkpoints={serverProjection?.checkpoints}
        checkpointScopes={serverProjection?.checkpointScopes}
      >
@@ -6947,10 +6950,10 @@ index 6c6fba525c9526cd958391cbef978f38a49b9cfb..5fb48cb95b38c6fc00aa73e87f4e27f9
    );
  }
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 20f1eebb50ad4e499412e863a6931bcf279e2ab7..4b22bd113e957c8c5906e8da87c7bba111d7f53a 100644
+index abdd4bc7dcc67ecb443d3b6ecc28dcc0ac4eb1e8..c0e4f9513a13dea97f574b11b1d214b5bda1cd19 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
-@@ -78,6 +78,10 @@ import {
+@@ -82,6 +82,10 @@ import {
    LinkIcon,
    MessageSquareIcon,
    PaletteIcon,
@@ -7116,7 +7119,7 @@ index 20f1eebb50ad4e499412e863a6931bcf279e2ab7..4b22bd113e957c8c5906e8da87c7bba1
      const thread = activeThread;
      actionItems.push({
 diff --git a/apps/web/src/components/DiffPanel.tsx b/apps/web/src/components/DiffPanel.tsx
-index 8df21647c2007eff3e280c5f3bb95094d0edc595..c2cf6853613ff391c3105583add6ea09b8e48438 100644
+index 4e0b7de15b7e566384af6cf1f336058c80bf336c..d269d29f69620143173463a72080bbf5d0cc9ae4 100644
 --- a/apps/web/src/components/DiffPanel.tsx
 +++ b/apps/web/src/components/DiffPanel.tsx
 @@ -35,6 +35,7 @@ import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -7127,7 +7130,7 @@ index 8df21647c2007eff3e280c5f3bb95094d0edc595..c2cf6853613ff391c3105583add6ea09
  import {
    joinDiffFilePath,
    openDiffFilePrimaryAction,
-@@ -1225,6 +1226,7 @@ export default function DiffPanel({
+@@ -1263,6 +1264,7 @@ export default function DiffPanel({
        </div>
      ) : null;
    };
@@ -7135,7 +7138,7 @@ index 8df21647c2007eff3e280c5f3bb95094d0edc595..c2cf6853613ff391c3105583add6ea09
    const openDiffFile = (filePath: string) => {
      const repositoryFile = repositoryFileTarget(filePath);
      openDiffFilePrimaryAction({
-@@ -1234,6 +1236,7 @@ export default function DiffPanel({
+@@ -1272,6 +1274,7 @@ export default function DiffPanel({
          repositoryFile === null ? filePath : (repositoryFile.threadPath ?? repositoryFile.path),
        activeCwd: repositoryFile?.threadPath === null ? repositoryFile.cwd : activeCwd,
        repositoryRoot: repositoryFile ? undefined : diffPathRepositoryRoot,
@@ -7286,7 +7289,7 @@ index 61c9d97b9be7347b03854e71370a362fd32fd4cf..689860b02197400f46ff897bc1e2ae2a
    return null;
  }
 diff --git a/apps/web/src/components/RightPanelTabs.browser.test.tsx b/apps/web/src/components/RightPanelTabs.browser.test.tsx
-index 2e813fe74eda71d0406de1e54e4f02ff9aaee60a..a9c9c9e4cc034bfc3cd4cb8b67b88a54e32fa7ae 100644
+index 17e919f7a4b452c548bcc23e160b29fe3c117a5e..ff247638beb487ba9b5acd5cf6c9bc7654cd4d5e 100644
 --- a/apps/web/src/components/RightPanelTabs.browser.test.tsx
 +++ b/apps/web/src/components/RightPanelTabs.browser.test.tsx
 @@ -1,13 +1,18 @@
@@ -7318,10 +7321,10 @@ index 2e813fe74eda71d0406de1e54e4f02ff9aaee60a..a9c9c9e4cc034bfc3cd4cb8b67b88a54
        isWeb: true,
        isDesktop: false,
      }),
-@@ -157,6 +163,126 @@ async function pressModT() {
- }
+@@ -181,6 +187,126 @@ describe("add surface launcher", () => {
+     expect(onAddFiles).toHaveBeenCalledTimes(1);
+   });
  
- describe("add surface launcher", () => {
 +  it("opens the full-width launcher by default and respects a shortcut for a closed sidebar", async () => {
 +    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
 +    const props = panel(DIFF_SURFACE).props as RightPanelTabsProps;
@@ -7445,7 +7448,7 @@ index 2e813fe74eda71d0406de1e54e4f02ff9aaee60a..a9c9c9e4cc034bfc3cd4cb8b67b88a54
    it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {
      using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
      const onAddFiles = vi.fn();
-@@ -192,6 +318,57 @@ describe("add surface launcher", () => {
+@@ -216,6 +342,57 @@ describe("add surface launcher", () => {
      });
      await expect.element(menu).not.toBeInTheDocument();
    });
@@ -7504,7 +7507,7 @@ index 2e813fe74eda71d0406de1e54e4f02ff9aaee60a..a9c9c9e4cc034bfc3cd4cb8b67b88a54
  
  describe("preview file tab context menu", () => {
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf29a926f7 100644
+index 73e97249d9b54a840be972154152adc22e6f5556..a198de375fc4bf9fe4b02aa0794b082402520484 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
 @@ -1,4 +1,5 @@
@@ -7647,7 +7650,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    browserAvailable: boolean;
    terminalAvailable: boolean;
    diffAvailable: boolean;
-@@ -382,10 +414,27 @@ function RightPanelEmptyState(props: {
+@@ -382,11 +414,28 @@ function RightPanelEmptyState(props: {
    subagentsAvailable: boolean;
    sideChatAvailable: boolean;
    sideChatDisabledReason: string | null;
@@ -7667,7 +7670,8 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
 +) {
    const gt = useGT();
    const messages = useMessages();
-   const [highlight, setHighlight] = useState(-1);
+   const [highlight, setHighlight] = useState<string | null>(null);
+   const rows = useRef(new Map<string, HTMLElement>());
 +  const inPopover = props.variant === "popover";
 +  const opened = (open: () => void) => () => {
 +    open();
@@ -7676,7 +7680,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
  
    const actions = [
      {
-@@ -394,7 +443,7 @@ function RightPanelEmptyState(props: {
+@@ -395,7 +444,7 @@ function RightPanelEmptyState(props: {
        shortcut: "B",
        available: props.browserAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.browser),
@@ -7685,7 +7689,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      },
      {
        label: msg("Terminal"),
-@@ -402,7 +451,7 @@ function RightPanelEmptyState(props: {
+@@ -403,7 +452,7 @@ function RightPanelEmptyState(props: {
        shortcut: "T",
        available: props.terminalAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.terminal),
@@ -7694,7 +7698,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      },
      {
        label: msg("Files"),
-@@ -410,7 +459,7 @@ function RightPanelEmptyState(props: {
+@@ -411,7 +460,7 @@ function RightPanelEmptyState(props: {
        shortcut: "F",
        available: props.filesAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
@@ -7703,7 +7707,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      },
      {
        label: msg("Diff"),
-@@ -418,7 +467,7 @@ function RightPanelEmptyState(props: {
+@@ -419,7 +468,7 @@ function RightPanelEmptyState(props: {
        shortcut: "D",
        available: props.diffAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.diff),
@@ -7712,7 +7716,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      },
      {
        label: msg("Pull request"),
-@@ -427,7 +476,7 @@ function RightPanelEmptyState(props: {
+@@ -428,7 +477,7 @@ function RightPanelEmptyState(props: {
        available: props.pullRequestAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequest),
        onPreload: preloadPullRequestDetailPanel,
@@ -7721,7 +7725,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      },
      {
        label: msg("Linked items"),
-@@ -436,7 +485,7 @@ function RightPanelEmptyState(props: {
+@@ -437,7 +486,7 @@ function RightPanelEmptyState(props: {
        available: props.pullRequestsAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequests),
        onPreload: preloadThreadPullRequestsPanel,
@@ -7730,7 +7734,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      },
      {
        label: msg("Device"),
-@@ -445,7 +494,7 @@ function RightPanelEmptyState(props: {
+@@ -446,7 +495,7 @@ function RightPanelEmptyState(props: {
        shortcut: "M",
        available: props.deviceAvailable,
        disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
@@ -7739,7 +7743,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      },
      ...(props.onAddSubagents
        ? [
-@@ -456,7 +505,7 @@ function RightPanelEmptyState(props: {
+@@ -457,7 +506,7 @@ function RightPanelEmptyState(props: {
              shortcut: "A",
              available: props.subagentsAvailable,
              disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.subagents),
@@ -7748,7 +7752,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
            },
          ]
        : []),
-@@ -470,7 +519,29 @@ function RightPanelEmptyState(props: {
+@@ -471,7 +520,29 @@ function RightPanelEmptyState(props: {
              available: props.sideChatAvailable && !props.sideChatDisabledReason,
              disabledReason:
                props.sideChatDisabledReason ?? messages(SURFACE_UNAVAILABLE_HINTS.sideChat),
@@ -7779,7 +7783,20 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
            },
          ]
        : []),
-@@ -485,7 +556,7 @@ function RightPanelEmptyState(props: {
+@@ -481,16 +552,16 @@ function RightPanelEmptyState(props: {
+ 
+   const availableActions = actions.filter((action) => action.available);
+   const rowIndex = (target: EventTarget | null) =>
+-    actions.findIndex((action) => rows.current.get(action.shortcut) === target);
+-  const setRow = (shortcut: string, row: HTMLElement | null) => {
+-    if (row) rows.current.set(shortcut, row);
+-    else rows.current.delete(shortcut);
++    actions.findIndex((action) => rows.current.get(action.label) === target);
++  const setRow = (label: string, row: HTMLElement | null) => {
++    if (row) rows.current.set(label, row);
++    else rows.current.delete(label);
+   };
+ 
    // The panel's own window: a thread pop-out's panel must not take the main window's keys.
    const view = useOwnerWindow();
    const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
@@ -7788,7 +7805,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      const action = surfaceShortcutActionForKey(availableActions, event);
      if (!action) return;
      if (view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
-@@ -497,14 +568,24 @@ function RightPanelEmptyState(props: {
+@@ -502,19 +573,29 @@ function RightPanelEmptyState(props: {
    });
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
    useEffect(() => {
@@ -7811,10 +7828,31 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
 +        return;
 +      }
 +    }
-     if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+     const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
+     if (forward || event.key === "ArrowUp" || event.key === "ArrowLeft") {
+       const onLauncher = event.target === event.currentTarget;
+       const current = onLauncher
+-        ? actions.findIndex((action) => action.shortcut === highlight)
++        ? actions.findIndex((action) => action.label === highlight)
+         : rowIndex(event.target);
+       // Leave the profile trigger and its portaled menu in charge of their own keys.
+       if (current === -1 && !onLauncher) return;
+@@ -523,12 +604,12 @@ function RightPanelEmptyState(props: {
+         ? (actions.slice(current + 1).find((action) => action.available) ?? availableActions[0])
+         : (actions.slice(0, Math.max(current, 0)).findLast((action) => action.available) ??
+           availableActions.at(-1));
+-      if (next) rows.current.get(next.shortcut)?.focus();
++      if (next) rows.current.get(next.label)?.focus();
+       return;
+     }
+     if (event.key === "Enter") {
+       if (event.target !== event.currentTarget) return;
+-      const action = availableActions.find((candidate) => candidate.shortcut === highlight);
++      const action = availableActions.find((candidate) => candidate.label === highlight);
+       if (!action) return;
        event.preventDefault();
-       setHighlight((highlightIndex + 1) % availableActions.length);
-@@ -535,31 +616,47 @@ function RightPanelEmptyState(props: {
+       action.onClick();
+@@ -539,57 +620,76 @@ function RightPanelEmptyState(props: {
      const Icon = action.icon;
      return (
        <span className="relative inline-flex shrink-0">
@@ -7835,6 +7873,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
 +      data-workspace-focus-default={inPopover ? undefined : true}
        tabIndex={0}
        onKeyDown={handleKeyDown}
+       onBlur={() => setHighlight(null)}
        role="group"
        aria-label={gt`Open a surface`}
        data-surface-launcher-keys={
@@ -7872,22 +7911,41 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
            {actions.map((action) =>
              action.available ? (
                <div
-@@ -578,9 +675,12 @@ function RightPanelEmptyState(props: {
-                   onFocus={"onPreload" in action ? action.onPreload : undefined}
+                 key={action.label}
+                 className="group relative"
+                 onMouseEnter={() => {
+-                  if (rowIndex(view.document.activeElement) === -1) setHighlight(action.shortcut);
++                  if (rowIndex(view.document.activeElement) === -1) setHighlight(action.label);
+                 }}
+                 onMouseLeave={() => {
+                   if (rowIndex(view.document.activeElement) === -1) setHighlight(null);
+                 }}
+               >
+                 <button
+-                  ref={(row) => setRow(action.shortcut, row)}
++                  ref={(row) => setRow(action.label, row)}
+                   type="button"
+                   onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
+                   onFocus={() => {
+-                    setHighlight(action.shortcut);
++                    setHighlight(action.label);
+                     if ("onPreload" in action) action.onPreload();
+                   }}
                    onClick={action.onClick}
                    className={cn(
 -                    "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
+-                    highlight === action.shortcut &&
+-                      "bg-accent/60 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
 +                    rowClassName,
 +                    "cursor-pointer transition-colors",
 +                    inPopover ? "group-hover:bg-accent" : "group-hover:bg-accent/60",
-+                    isHighlighted(action) && (inPopover ? "bg-accent" : "bg-accent/60"),
-                     isHighlighted(action) &&
--                      "bg-accent/60 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
++                    highlight === action.label && (inPopover ? "bg-accent" : "bg-accent/60"),
++                    highlight === action.label &&
 +                      "forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
                    )}
                  >
                    {actionIcon(action, "size-4")}
-@@ -592,7 +692,7 @@ function RightPanelEmptyState(props: {
+@@ -601,7 +701,7 @@ function RightPanelEmptyState(props: {
                    >
                      {messages(action.label)}
                    </span>
@@ -7896,7 +7954,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
                  </button>
                  {action.label === "Browser" && props.browserProfiles.length > 1 ? (
                    <Menu>
-@@ -612,7 +712,7 @@ function RightPanelEmptyState(props: {
+@@ -621,7 +721,7 @@ function RightPanelEmptyState(props: {
                        {props.browserProfiles.map((profile) => (
                          <MenuItem
                            key={profile.id}
@@ -7905,7 +7963,12 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
                          >
                            <span className="min-w-0 truncate" dir={textDirection(profile.name)}>
                              {profile.name}
-@@ -632,11 +732,15 @@ function RightPanelEmptyState(props: {
+@@ -638,15 +738,19 @@ function RightPanelEmptyState(props: {
+                 reason={action.disabledReason}
+                 trigger={
+                   <div
+-                    ref={(row) => setRow(action.shortcut, row)}
++                    ref={(row) => setRow(action.label, row)}
                      role="button"
                      tabIndex={0}
                      aria-disabled="true"
@@ -7923,7 +7986,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
                    </div>
                  }
                />
-@@ -648,7 +752,56 @@ function RightPanelEmptyState(props: {
+@@ -658,7 +762,56 @@ function RightPanelEmptyState(props: {
    );
  }
  
@@ -7981,7 +8044,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    surface: RightPanelSurface,
    sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
    terminalLabelsById: ReadonlyMap<string, string>,
-@@ -988,21 +1141,12 @@ function tabSortingStrategy(selectionStart: number, selectionLength: number): So
+@@ -998,21 +1151,12 @@ function tabSortingStrategy(selectionStart: number, selectionLength: number): So
    };
  }
  
@@ -8004,7 +8067,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    children: ReactNode;
  }) {
    const sensors = useSensors(useSensor(SidebarPointerSensor, TAB_SENSOR_OPTIONS));
-@@ -1020,6 +1164,13 @@ function SortableTabList(props: {
+@@ -1030,6 +1174,13 @@ function SortableTabList(props: {
      surfaceIds.findIndex((id) => id === selectedIds[0]),
      selectedIds.length,
    );
@@ -8018,7 +8081,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    const handleDragEnd = ({ active, over }: DragEndEvent) => {
      if (!mounted.current || !over) return;
      const activeId = String(active.id);
-@@ -1064,6 +1215,10 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
+@@ -1074,6 +1225,10 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
  function RightPanelTab(
    props: RightPanelTabHandlers & {
      surface: RightPanelSurface;
@@ -8029,7 +8092,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
      dragDisabled: boolean;
      active: boolean;
      selected: boolean;
-@@ -1080,7 +1235,7 @@ function RightPanelTab(
+@@ -1090,7 +1245,7 @@ function RightPanelTab(
      subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
      renaming: boolean;
      canRename: boolean;
@@ -8038,7 +8101,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    },
  ) {
    const gt = useGT();
-@@ -1097,13 +1252,27 @@ function RightPanelTab(
+@@ -1107,13 +1262,27 @@ function RightPanelTab(
      onStartRename,
      onFinishRename,
    } = props;
@@ -8068,7 +8131,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
    useLayoutEffect(() => {
      if (groupTranslation === undefined) return;
-@@ -1116,15 +1285,6 @@ function RightPanelTab(
+@@ -1126,15 +1295,6 @@ function RightPanelTab(
        strip.style.removeProperty("--selected-tab-drag-transform");
      };
    }, [groupTranslation, tabListRef]);
@@ -8084,7 +8147,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    const subagentsTabState =
      surface.kind !== "subagents" ||
      props.subagentsStatus === null ||
-@@ -1218,6 +1378,7 @@ function RightPanelTab(
+@@ -1228,6 +1388,7 @@ function RightPanelTab(
                  }
                }}
                className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
@@ -8092,7 +8155,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
                aria-pressed={props.active || props.selected}
                aria-label={
                  tabActivityState === null
-@@ -1261,6 +1422,7 @@ function RightPanelTab(
+@@ -1271,6 +1432,7 @@ function RightPanelTab(
    );
    return (
      <div
@@ -8100,7 +8163,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
        data-active-tab={props.active}
        data-selected-tab={props.selected || undefined}
        onClick={(event) => {
-@@ -1272,10 +1434,10 @@ function RightPanelTab(
+@@ -1282,10 +1444,10 @@ function RightPanelTab(
        onContextMenu={(event) => onContextMenu(event, surface)}
        {...listeners}
        ref={setNodeRef}
@@ -8113,7 +8176,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
          props.active
            ? "bg-accent text-foreground"
            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-@@ -1286,7 +1448,8 @@ function RightPanelTab(
+@@ -1296,7 +1458,8 @@ function RightPanelTab(
            "in-data-dragging-selection:relative in-data-dragging-selection:z-10 in-data-dragging-selection:transform-(--selected-tab-drag-transform)! in-data-dragging-selection:transition-none!",
          (props.active || props.selected) &&
            "forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
@@ -8123,7 +8186,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
        )}
      >
        {content}
-@@ -1297,8 +1460,71 @@ function RightPanelTab(
+@@ -1307,8 +1470,71 @@ function RightPanelTab(
  export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    const gt = useGT();
    const messages = useMessages();
@@ -8195,7 +8258,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    const browserProfiles = useBrowserDefaults().profiles;
    const { resolvedTheme } = useTheme();
    const tabListRef = useRef<HTMLDivElement>(null);
-@@ -1334,6 +1560,29 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1344,6 +1570,29 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      : [];
    const selectedIds = selectedSurfaces.map((surface) => surface.id);
    const clearSelection = useStableCallback(() => setSelection(null));
@@ -8225,7 +8288,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    useImperativeHandle(ref, () => ({
      closeSelectedTabs: () => {
        if (!hasSelection) return false;
-@@ -1456,7 +1705,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1466,7 +1715,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
          ]
        : []),
    ] as const;
@@ -8237,7 +8300,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
  
    if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
  
-@@ -1470,11 +1722,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1480,11 +1732,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    const addSurfaceMenuBlocked = () =>
      !addSurfaceMenuOpen && view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
    const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -8259,7 +8322,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
        }) !== "rightPanel.new"
      )
        return;
-@@ -1489,7 +1749,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1499,7 +1759,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
    // Forwarded from a focused browser page. Focusing the trigger here would let ChatView's
    // window-focus handler see a plain button and refocus the composer, closing the menu.
    const onMenuAction = useEffectEvent((action: string) => {
@@ -8273,7 +8336,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
    });
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
    useEffect(() => {
-@@ -1524,7 +1789,23 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1534,7 +1799,23 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      if (surfaceIndex < 0) return;
  
      const items: ContextMenuItem<TabContextMenuAction>[] = [];
@@ -8298,7 +8361,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
        items.push({ id: "open-in-main-view", label: gt`Open in main view` });
      }
      if (isPreviewFileSurface(surface) && props.onKeepFile) {
-@@ -1582,6 +1863,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1592,6 +1873,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
        contextMenuSourceOf(event),
      );
      switch (action) {
@@ -8314,7 +8377,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
        case "open-in-main-view":
          if (surface.kind === "thread" || surface.kind === "linked-thread") {
            props.onOpenInMainView?.(surface);
-@@ -1715,57 +2005,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1725,57 +2015,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
      };
    };
  
@@ -8399,18 +8462,21 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
              data-drag-region-clipped-no-drag={
                ownsDesktopTitleBar && tabScrollState.hasOverflow ? "" : undefined
              }
-@@ -1777,13 +2056,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
-               clearSelection();
+@@ -1788,6 +2067,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
              }}
            >
--            <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
-+            <div
+             <div
 +              ref={styledTabs ? tabRow : undefined}
-+              className={cn(
-+                "flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip",
+               className={cn(
+                 "flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip",
+                 // Native horizontal panning cancels a finger drag even when there's nothing to scroll.
+@@ -1795,14 +2075,20 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+                   props.surfaces.length > 1 &&
+                   !tabScrollState.hasOverflow &&
+                   "touch-pan-y touch-pinch-zoom",
 +                styledTabs && "relative isolate gap-1.5 px-2.5 pt-1.5",
-+              )}
-+            >
+               )}
+             >
 +              {styledTabs ? (
 +                <div ref={tabHighlight} aria-hidden="true" data-thread-tab-highlight hidden />
 +              ) : null}
@@ -8425,7 +8491,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
                >
                  {props.surfaces.map((surface) => {
                    const previewTabId = previewTabIdOf(surface, props.previewSessions);
-@@ -1796,6 +2086,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1815,6 +2101,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                      <RightPanelTab
                        key={surface.id}
                        surface={surface}
@@ -8439,7 +8505,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
                        dragDisabled={!props.onMoveSurfaces || renamingDevice === surface.id}
                        active={surface.id === props.activeSurfaceId}
                        selected={selectedIds.includes(surface.id)}
-@@ -1821,7 +2118,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1840,7 +2133,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                        subagentsStatus={props.subagentsStatus}
                        renaming={renamingDevice === surface.id}
                        canRename={props.onRenameDevice !== undefined}
@@ -8448,7 +8514,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
                        onActivate={onActivateTab}
                        onKeepFile={onKeepFileTab}
                        onClose={onCloseTab}
-@@ -1833,7 +2130,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1852,7 +2145,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                    );
                  })}
                </SortableTabList>
@@ -8469,7 +8535,7 @@ index fe3290f4166ff9e321c1d71858daef48463917c1..8483ecb209b4b00efacbcaaca13be3bf
                  <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
                    <SharedTooltipTrigger
                      render={
-@@ -1986,37 +2295,79 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -2005,37 +2310,79 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
            />
          ) : null}
        </div>
@@ -8814,10 +8880,10 @@ index 2ad1a4367f24f5b9e8624c29c2c64623836a1ecc..c23bd7688dd6504637762e20000efa55
      modelPickerOpen: isModelPickerOpen(),
      isWeb: !isElectron,
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index ccef1cbee1e2938b0f0755a64f02d9d9a5223127..e8c8271793109f6087e2b1c273271c3c321fe730 100644
+index 86dbd02daa980631bf02fdc0fd175391e9ec3dfe..bb9cedff38d2e1e39a55f721f489d4b750b4f712 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -1723,10 +1723,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1724,10 +1724,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
  
    const jumpLabelByKey = (() => {
      const mapping = new Map<string, string>();
@@ -8830,7 +8896,7 @@ index ccef1cbee1e2938b0f0755a64f02d9d9a5223127..e8c8271793109f6087e2b1c273271c3c
        if (label) mapping.set(rowKey, label);
      }
      return mapping;
-@@ -3725,7 +3726,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3729,7 +3730,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            capture
              ? threadTraversalDirectionFromCommand(candidate) !== null
              : threadJumpIndexFromCommand(candidate) !== null,
@@ -8869,10 +8935,10 @@ index 4c7cb496fe0ea18c300a0240158534047343bdba..b90717a89a5d4023767b5d175103ad2f
                    event.preventDefault();
                    void navigate({
 diff --git a/apps/web/src/components/ThreadTerminalDrawer.tsx b/apps/web/src/components/ThreadTerminalDrawer.tsx
-index d19da222801a0ed0e68b3408d02f99efb7908fe6..aedec753a8b2cbc40795ce131c3a53cce792a5cf 100644
+index 62544e71730c1e4b5d44df1b55c10ef27681c9d5..2d0ecc1893d9ca68c9679208e3133cd9f4adb321 100644
 --- a/apps/web/src/components/ThreadTerminalDrawer.tsx
 +++ b/apps/web/src/components/ThreadTerminalDrawer.tsx
-@@ -99,6 +99,7 @@ import { previewEnvironment } from "../state/preview";
+@@ -100,6 +100,7 @@ import { previewEnvironment } from "../state/preview";
  import { readEnvironmentScope } from "../state/session";
  import { terminalEnvironment } from "../state/terminal";
  import { useEnvironmentScope } from "../state/session";
@@ -8880,7 +8946,7 @@ index d19da222801a0ed0e68b3408d02f99efb7908fe6..aedec753a8b2cbc40795ce131c3a53cc
  import { openTerminalLinkInPreview } from "./preview/openTerminalLinkInPreview";
  import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
  import { isLegacyPlainWriteAbort, terminalInputWriter } from "./terminal/terminalInputWriter";
-@@ -743,10 +744,18 @@ function TerminalSessionViewport({
+@@ -744,10 +745,18 @@ function TerminalSessionViewport({
      },
    );
    const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
@@ -9167,7 +9233,7 @@ index 0000000000000000000000000000000000000000..d27a91493830ff42c0603dc3138b22db
 +  );
 +}
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 81218d26f8ddee4c2d9fa812b3132bac0afe7ac5..59293a300ff1bdb1cfbadbcd51cef2a963427e98 100644
+index c3ada0d0fbe54a577fe206f89dfe4d002d304582..43c28b6634650e2c04d55a78b1eb499cb03fc75e 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
 @@ -23,7 +23,8 @@ import {
@@ -9180,7 +9246,7 @@ index 81218d26f8ddee4c2d9fa812b3132bac0afe7ac5..59293a300ff1bdb1cfbadbcd51cef2a9
  import {
    importPastedComposerText,
    type PastedComposerClipboard,
-@@ -1019,6 +1020,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1022,6 +1023,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
    const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
    const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
    const openPrLink = useOpenPrLink(routeThreadRef);
@@ -9188,7 +9254,7 @@ index 81218d26f8ddee4c2d9fa812b3132bac0afe7ac5..59293a300ff1bdb1cfbadbcd51cef2a9
    const [previewFileId, setPreviewFileId] = useState<string | null>(null);
    const previewFile = composerFiles.find((file) => file.id === previewFileId);
    const expandComposerImage = (imageId: string) => {
-@@ -1065,7 +1067,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1068,7 +1070,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
            },
          }
        : {}),
@@ -10082,7 +10148,7 @@ index acdac742a2915b4f83909399a40f0273cff0fcc0..887b844ab03122abf273357af80e75f1
  
  it("lays a right-to-left parent thread title out right to left", async () => {
 diff --git a/apps/web/src/components/chat/ThreadRelationshipsControl.tsx b/apps/web/src/components/chat/ThreadRelationshipsControl.tsx
-index af5e74469381929669543056b4f2d6499a7d9b1a..fdba5d9c7a68577ec9c7e74b7fa95edc0866edbd 100644
+index 0215adad094276983be58829a6db339186819c1a..4c23ec21caa58cab3383c14e9fe1ffc02f00c811 100644
 --- a/apps/web/src/components/chat/ThreadRelationshipsControl.tsx
 +++ b/apps/web/src/components/chat/ThreadRelationshipsControl.tsx
 @@ -860,7 +860,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
@@ -10195,7 +10261,7 @@ index 465d0c407108a89b0591810d74b887c3542d870b..cd9621c31776cdfec28a278d8eff3bbf
    );
  }
 diff --git a/apps/web/src/components/chat/useChatShortcuts.ts b/apps/web/src/components/chat/useChatShortcuts.ts
-index 79e8658c6d7ed07d812615411cfc3d2058ad84b1..d8ebaac8039146bcdb64cad09e8214b58a6816be 100644
+index 933af5fbe587aed94d4f80bce499e519d207ce63..e53cb4ad3dcafab6405dfa2f8e439770eefcc41a 100644
 --- a/apps/web/src/components/chat/useChatShortcuts.ts
 +++ b/apps/web/src/components/chat/useChatShortcuts.ts
 @@ -1,4 +1,8 @@
@@ -10208,7 +10274,7 @@ index 79e8658c6d7ed07d812615411cfc3d2058ad84b1..d8ebaac8039146bcdb64cad09e8214b5
  import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
  import { useEffect, useEffectEvent, useRef } from "react";
  import { isCommandPaletteOpen } from "../../commandPaletteBus";
-@@ -41,6 +45,7 @@ export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcu
+@@ -42,6 +46,7 @@ export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcu
  
  /** Window-level commands the main chat still runs while focus is in its side chat pane. */
  const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
@@ -10865,10 +10931,10 @@ index 17c52c36607e21455236ef313de10adb64f31f99..984c819423470d521cf85a25757d10c9
  
  describe("DevicePanel stopping devices", () => {
 diff --git a/apps/web/src/components/device/DevicePanel.tsx b/apps/web/src/components/device/DevicePanel.tsx
-index eb6f0585a9759032c6270d3611ed290883f4bbf6..1c0e73ec2965287b340178ffbd6e0765c5412ac8 100644
+index 92b3a512b553ce933409a460d434b5563a9c9127..fd17500d13793b7564342ceb953e98f26e9e9f3e 100644
 --- a/apps/web/src/components/device/DevicePanel.tsx
 +++ b/apps/web/src/components/device/DevicePanel.tsx
-@@ -13,6 +13,8 @@ import {
+@@ -14,6 +14,8 @@ import {
    startPanelOpen,
    useRightPanelStore,
    type RightPanelSurface,
@@ -10877,7 +10943,7 @@ index eb6f0585a9759032c6270d3611ed290883f4bbf6..1c0e73ec2965287b340178ffbd6e0765
  } from "~/rightPanelStore";
  import { Button } from "~/components/ui/button";
  import { DiscoveryList } from "~/components/ui/discovery-list";
-@@ -50,9 +52,11 @@ export function DevicePanel(props: {
+@@ -51,9 +53,11 @@ export function DevicePanel(props: {
    readonly threadRef: ScopedThreadRef;
    readonly surface: Extract<RightPanelSurface, { kind: "device" }>;
    readonly visible: boolean;
@@ -10889,7 +10955,7 @@ index eb6f0585a9759032c6270d3611ed290883f4bbf6..1c0e73ec2965287b340178ffbd6e0765
    const gt = useGT();
    const m = useMessages();
    const { state, loaded, error: stateError, refresh: refreshState } = useDeviceState(environmentId);
-@@ -159,12 +163,14 @@ export function DevicePanel(props: {
+@@ -160,12 +164,14 @@ export function DevicePanel(props: {
        // The server opened the device for the starting thread, so its tab opens there.
        if (!pickerClosed) {
          openPanel(() =>
@@ -10910,7 +10976,7 @@ index eb6f0585a9759032c6270d3611ed290883f4bbf6..1c0e73ec2965287b340178ffbd6e0765
          );
        }
        settleOperation(null);
-@@ -206,7 +212,7 @@ export function DevicePanel(props: {
+@@ -207,7 +213,7 @@ export function DevicePanel(props: {
        platform: activeDevice.platform,
        name: activeDevice.name,
      });
@@ -10979,10 +11045,10 @@ index ac2e6d67a9ed20c7d49bb8c21770947b7ac6530a..cf3492c413a2ed1989395f8cd9ff441f
  ]);
  
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 095647c7c28d0101e8c7d100397c738db98b7d8b..c322c8e84cc6a923297feb3b75dfbe597d12c867 100644
+index c8387f0d0f4a6a954ef92d054e262d5d42bf5ad2..0b48822f6d87750b9c3ce3337f9f03833747311c 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -1873,8 +1873,9 @@ function FilePreviewPanelContent({
+@@ -1972,8 +1972,9 @@ function FilePreviewPanelContent({
        );
      const path = row?.getAttribute("data-item-path");
      if (!path || path.endsWith("/")) return;
@@ -11057,10 +11123,10 @@ index 5aae07f91cc9af8582c95f62fcdfa8907759c29e..ae798c4164d4eabfed0c9db94c585c8f
        />
      </PreviewPanelShell>
 diff --git a/apps/web/src/components/preview/PreviewPanelShell.tsx b/apps/web/src/components/preview/PreviewPanelShell.tsx
-index cdf1e57ba9b46d8aad7044c6654ceebe7c655325..f10ddaa9c3c51e76cac7eac6a59c07a7643c0b02 100644
+index 9ec950105fa1a0583046794cae00b1db8d8ac98e..e20b894c2f8b1cf5e595058a6fb4a9e303af61c8 100644
 --- a/apps/web/src/components/preview/PreviewPanelShell.tsx
 +++ b/apps/web/src/components/preview/PreviewPanelShell.tsx
-@@ -22,6 +22,7 @@ export type PreviewPanelMode = "inline" | "sheet" | "sidebar" | "embedded";
+@@ -23,6 +23,7 @@ export type PreviewPanelMode = "inline" | "sheet" | "sidebar" | "embedded";
  
  interface PreviewPanelShellProps {
    workspaceArea?: boolean;
@@ -11068,7 +11134,7 @@ index cdf1e57ba9b46d8aad7044c6654ceebe7c655325..f10ddaa9c3c51e76cac7eac6a59c07a7
    workspaceFocusKey?: string;
    workspaceLabel?: string;
    mode: PreviewPanelMode;
-@@ -82,7 +83,11 @@ function PreviewPanelShellFrame(
+@@ -83,7 +84,11 @@ function PreviewPanelShellFrame(
    props: PreviewPanelShellProps & { inlineSize: PreviewPanelInlineSize },
  ) {
    const gt = useGT();
@@ -11128,7 +11194,7 @@ index bb8451b6aa3af64c48b0bcb0c1c2106689cb2ef4..7ccae589b4ea45b62fc6b49d9ed4ab8d
 +  });
  });
 diff --git a/apps/web/src/components/preview/PreviewView.tsx b/apps/web/src/components/preview/PreviewView.tsx
-index a92c301d5a21e30ed1397c133ea9fb024e40dc85..a903f36db521f095f6924e8fa036461cd03d57ce 100644
+index 5db7dce62fb7f73f550066f307321f9d04307acf..7ec92eecd19f0c90d2460784d2ef2fd2fe314edb 100644
 --- a/apps/web/src/components/preview/PreviewView.tsx
 +++ b/apps/web/src/components/preview/PreviewView.tsx
 @@ -72,14 +72,19 @@ import { usePreviewStreamAccess } from "~/state/previewStream";
@@ -11332,7 +11398,7 @@ index a92c301d5a21e30ed1397c133ea9fb024e40dc85..a903f36db521f095f6924e8fa036461c
  
    const desktopSlotShown = Boolean(
      runtimeTabId && snapshot && !isServerTab && !showEmptyState && previewBridge,
-@@ -1050,7 +1047,10 @@ export function PreviewView({
+@@ -1052,7 +1049,10 @@ export function PreviewView({
  
    return (
      <div
@@ -11881,7 +11947,7 @@ index 0dc8e7200108e12cee67ecef367a06f5fbfe6eaf..32ff0114f6a2885eee8fd2ec5914725f
      }
  
 diff --git a/apps/web/src/components/search/ProjectContentSearchDialog.tsx b/apps/web/src/components/search/ProjectContentSearchDialog.tsx
-index 9e9a850804d99a1a51980f732acac85d0b2a6a80..91fc2a4ff0ea654fb91e0753250c96d60781d11f 100644
+index 809c8db34542c14cf6c7717dbf64ed01872efc87..21cafe6760912483948b0842e6bc10d173558c36 100644
 --- a/apps/web/src/components/search/ProjectContentSearchDialog.tsx
 +++ b/apps/web/src/components/search/ProjectContentSearchDialog.tsx
 @@ -10,7 +10,9 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -12234,10 +12300,10 @@ index df2201751430a30485a5c4b938ed1a56004aad59..5adb314933a5c6c0b7b6777ae8d13c1f
  
    return {
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 15aec1bab12ae7ae27254fde69cf43b8c3077cc1..301cf86837e00b8e48f20244be2fb99655cf8d2c 100644
+index 54c64694df8bfe12d4e68c59b0f04f51d5298367..3a97696aba51fed812cc8f12e77b183b217b1548 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -13364,7 +13364,6 @@
+@@ -13443,7 +13443,6 @@
    "4c252d6b04604ac1": ["G Code auf ", ["environment"], " aktualisieren"],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code konnte diesen Arbeitsbereich nicht bestätigen.",
@@ -12245,7 +12311,7 @@ index 15aec1bab12ae7ae27254fde69cf43b8c3077cc1..301cf86837e00b8e48f20244be2fb996
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Datenschutzerklärung von T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Datenschutzerklärung von T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13458,8 +13457,28 @@
+@@ -13537,8 +13536,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12276,10 +12342,10 @@ index 15aec1bab12ae7ae27254fde69cf43b8c3077cc1..301cf86837e00b8e48f20244be2fb996
 +  "fde4e843d123ffe2": "Tab schließen"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index a4f7dea6d957ba0ce6ecee76601cbb6ad8fed194..c12afcdc800216a8f1cdf997b51eb03ab501d23e 100644
+index 947e4d56eebd9f03793cca5a78da58d2508f8f79..c39cd73354dcb87c0c2f33d56e45da5576a045a9 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -12581,7 +12581,6 @@
+@@ -12660,7 +12660,6 @@
    "4c252d6b04604ac1": ["Update G Code on ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code could not confirm this workspace.",
@@ -12287,7 +12353,7 @@ index a4f7dea6d957ba0ce6ecee76601cbb6ad8fed194..c12afcdc800216a8f1cdf997b51eb03a
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code Privacy Policy" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code Privacy Policy" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12675,8 +12674,28 @@
+@@ -12754,8 +12753,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12318,10 +12384,10 @@ index a4f7dea6d957ba0ce6ecee76601cbb6ad8fed194..c12afcdc800216a8f1cdf997b51eb03a
 +  "fde4e843d123ffe2": "Close tab"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index bf7e554425c9ca0da77c94408c48b41aec6d77ea..d8ff6e3f23a5bee29b1d73e8a49da80b597c2468 100644
+index b390f346fe976baa82136616663acdf4f67bd06d..f9d161f1d72ff00db1cddb1c56963a0cf6777339 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -13121,7 +13121,6 @@
+@@ -13200,7 +13200,6 @@
    "4c252d6b04604ac1": ["Actualiza G Code en ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code no pudo confirmar este espacio de trabajo.",
@@ -12329,7 +12395,7 @@ index bf7e554425c9ca0da77c94408c48b41aec6d77ea..d8ff6e3f23a5bee29b1d73e8a49da80b
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Política de privacidad de T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Política de privacidad de T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13215,8 +13214,28 @@
+@@ -13294,8 +13293,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12360,10 +12426,10 @@ index bf7e554425c9ca0da77c94408c48b41aec6d77ea..d8ff6e3f23a5bee29b1d73e8a49da80b
 +  "fde4e843d123ffe2": "Cerrar pestaña"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 13ac32b99a1d652fe3654b7c3dac639844fa8e88..99f794032b8ca5dd3b0fa8adccc635b7897963ce 100644
+index b0c6ac8ff8ef58fae8a83f8b4762e4123f91bcf8..0cd5f522e8f67a7741f206129764ce0fbc9656da 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -13174,7 +13174,6 @@
+@@ -13253,7 +13253,6 @@
    "4c252d6b04604ac1": ["Mettez à jour G Code sur ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code n’a pas pu confirmer cet espace de travail.",
@@ -12371,7 +12437,7 @@ index 13ac32b99a1d652fe3654b7c3dac639844fa8e88..99f794032b8ca5dd3b0fa8adccc635b7
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Politique de confidentialité de T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Politique de confidentialité de T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13268,8 +13267,28 @@
+@@ -13347,8 +13346,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12402,10 +12468,10 @@ index 13ac32b99a1d652fe3654b7c3dac639844fa8e88..99f794032b8ca5dd3b0fa8adccc635b7
 +  "fde4e843d123ffe2": "Fermer l’onglet"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 99d0edae8887119f9d793381f13c8f2c983b30ce..848a4aea15cab5725a9922939d7783aa7bc21b2e 100644
+index 334aaaff8ebc3e71b4c4567433773c51d2b64216..4f7169756d9f1f3bb29596a73370a096270ad062 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -13197,7 +13197,6 @@
+@@ -13276,7 +13276,6 @@
    "4c252d6b04604ac1": [["environment"], " の G Code を更新"],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code はこのワークスペースを確認できませんでした。",
@@ -12413,7 +12479,7 @@ index 99d0edae8887119f9d793381f13c8f2c983b30ce..848a4aea15cab5725a9922939d7783aa
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code プライバシーポリシー" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code プライバシーポリシー" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13291,8 +13290,28 @@
+@@ -13370,8 +13369,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12444,10 +12510,10 @@ index 99d0edae8887119f9d793381f13c8f2c983b30ce..848a4aea15cab5725a9922939d7783aa
 +  "fde4e843d123ffe2": "タブを閉じる"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 3fdfef631a2d77727b0eaad17d52901f3d62da42..e92c1eee385442a4260b37cd09bfeac786c1feb6 100644
+index 95249f9e553355188579265a4fb741c9b9753415..c0c8d9d395032763d96b2fa46d0a5b0164909b64 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -12355,7 +12355,6 @@
+@@ -12434,7 +12434,6 @@
    "4c252d6b04604ac1": [["environment"], "의 G Code를 업데이트하세요"],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code에서 이 작업 영역을 확인할 수 없습니다.",
@@ -12455,7 +12521,7 @@ index 3fdfef631a2d77727b0eaad17d52901f3d62da42..e92c1eee385442a4260b37cd09bfeac7
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code 개인정보 처리방침" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code 개인정보 처리방침" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12449,8 +12448,28 @@
+@@ -12528,8 +12527,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12486,10 +12552,10 @@ index 3fdfef631a2d77727b0eaad17d52901f3d62da42..e92c1eee385442a4260b37cd09bfeac7
 +  "fde4e843d123ffe2": "탭 닫기"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index ad980bf77c565a881b81f5cca77ffbdb1a18df2a..5a2d794226fb719d494e555bb9539fa5ff4bd9a5 100644
+index 2a9f873bde90a907a8134e382ce72b68c88dc319..4853971c7219c990eda913e3d8f26c893a83da49 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -13988,7 +13988,6 @@
+@@ -14067,7 +14067,6 @@
    "4c252d6b04604ac1": ["Zaktualizuj G Code w ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code nie mógł potwierdzić tego obszaru roboczego.",
@@ -12497,7 +12563,7 @@ index ad980bf77c565a881b81f5cca77ffbdb1a18df2a..5a2d794226fb719d494e555bb9539fa5
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Polityka prywatności T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Polityka prywatności T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -14082,8 +14081,28 @@
+@@ -14161,8 +14160,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12528,10 +12594,10 @@ index ad980bf77c565a881b81f5cca77ffbdb1a18df2a..5a2d794226fb719d494e555bb9539fa5
 +  "fde4e843d123ffe2": "Zamknij kartę"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index dc3d2d20cdfe34365d9a26178a0f8a4196e8ba09..7fc86c5476aa7c1cc0c6c1d0c8c639c32effe960 100644
+index 3242c9b969e0b585db0063e2427413d7e587573e..625280bfe16821c2d363552f914bd4eedd1d4cce 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -13075,7 +13075,6 @@
+@@ -13154,7 +13154,6 @@
    "4c252d6b04604ac1": ["Atualize o G Code em ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "O G Code não conseguiu confirmar este workspace.",
@@ -12539,7 +12605,7 @@ index dc3d2d20cdfe34365d9a26178a0f8a4196e8ba09..7fc86c5476aa7c1cc0c6c1d0c8c639c3
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Política de privacidade do T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Política de privacidade do T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13169,8 +13168,28 @@
+@@ -13248,8 +13247,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12570,10 +12636,10 @@ index dc3d2d20cdfe34365d9a26178a0f8a4196e8ba09..7fc86c5476aa7c1cc0c6c1d0c8c639c3
 +  "fde4e843d123ffe2": "Fechar aba"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index c6080516fe89cfd259c615289d5c6f90f53cdba3..d155b9d199ead043da9b180227356fd18e20e7c5 100644
+index 076778291f8ce58f7143372e9d801215964e9621..47e40b77de26f045be5590c095ab38a51a4a57cc 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -13870,7 +13870,6 @@
+@@ -13949,7 +13949,6 @@
    "4c252d6b04604ac1": ["Обновите G Code на ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code не удалось подтвердить эту рабочую область.",
@@ -12581,7 +12647,7 @@ index c6080516fe89cfd259c615289d5c6f90f53cdba3..d155b9d199ead043da9b180227356fd1
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Политика конфиденциальности T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Политика конфиденциальности T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -13964,8 +13963,28 @@
+@@ -14043,8 +14042,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12612,10 +12678,10 @@ index c6080516fe89cfd259c615289d5c6f90f53cdba3..d155b9d199ead043da9b180227356fd1
 +  "fde4e843d123ffe2": "Закрыть вкладку"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index ff9a0ed787b7cc38d9afca9e8672d066c00df42c..04d41a761ce0a2e5892dc20486c418b66e63370c 100644
+index b9fa1f394d268eaa5878a96c1db0d2e01306f9df..0fb158307ca74662bdcc0b7c427ecf1f4695330b 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -12855,7 +12855,6 @@
+@@ -12934,7 +12934,6 @@
    "4c252d6b04604ac1": ["Uppdatera G Code på ", ["environment"]],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code kunde inte bekräfta den här arbetsytan.",
@@ -12623,7 +12689,7 @@ index ff9a0ed787b7cc38d9afca9e8672d066c00df42c..04d41a761ce0a2e5892dc20486c418b6
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "Integritetspolicy för T3 Code" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "Integritetspolicy för T3 Code" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12949,8 +12948,28 @@
+@@ -13028,8 +13027,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12654,10 +12720,10 @@ index ff9a0ed787b7cc38d9afca9e8672d066c00df42c..04d41a761ce0a2e5892dc20486c418b6
 +  "fde4e843d123ffe2": "Stäng flik"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 2ca5f4612cf099cd46f54d4179516a5c2c398189..f65e774b220bcf8ece38076b79204ff4dc806c1d 100644
+index fa468b2d3d23ab203028d014528724188072dbb4..e06a4f443f504c277b260fad5ff6f029639a4c33 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -12142,7 +12142,6 @@
+@@ -12221,7 +12221,6 @@
    "4c252d6b04604ac1": ["更新 ", ["environment"], " 上的 G Code"],
    "6832e1bfd0522fae": ["Restart G Code on ", { "i": 1, "v": "v" }, "."],
    "ab203727862a7f76": "G Code 无法确认此工作区。",
@@ -12665,7 +12731,7 @@ index 2ca5f4612cf099cd46f54d4179516a5c2c398189..f65e774b220bcf8ece38076b79204ff4
    "77f11706c6dbdd6d": ["When usage reporting is enabled, G Code sends pseudonymous usage data to T3 Tools. To learn more or opt out, see the", " ", { "t": "a", "i": 1, "c": "T3 Code 隐私政策" }, "."],
    "bdcdefcb03453ea4": ["See the", " ", { "t": "a", "i": 1, "c": "T3 Code 隐私政策" }, "."],
    "12a8e99b96a1a76a": ["G Code can read your ", { "i": 1, "v": "v" }, " session history to find the folders you worked in, and their git remotes."],
-@@ -12236,8 +12235,28 @@
+@@ -12315,8 +12314,28 @@
    "8e999a3e77c6d9cc": "New file",
    "b746ff89419e03ef": "New folder",
    "dda0b75fc5854fda": "Delete",
@@ -12696,10 +12762,10 @@ index 2ca5f4612cf099cd46f54d4179516a5c2c398189..f65e774b220bcf8ece38076b79204ff4
 +  "fde4e843d123ffe2": "关闭标签页"
  }
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
-index 799ca5857461d2e16b3a788ba24d2bec31e8bd7f..578cb6823dd01c4f4944e314f9749f201652f094 100644
+index 8f53144ae2be93e3767d719df833377c2d334fde..9d9650fae0245f65fca703a417b57a9db036c6f8 100644
 --- a/apps/web/src/index.css
 +++ b/apps/web/src/index.css
-@@ -656,6 +656,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+@@ -658,6 +658,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    }
  }
  
@@ -12710,7 +12776,7 @@ index 799ca5857461d2e16b3a788ba24d2bec31e8bd7f..578cb6823dd01c4f4944e314f9749f20
  @utility topbar-scroll-fade {
    -webkit-mask-image:
      linear-gradient(
-@@ -1681,6 +1685,156 @@ html[data-theme-token-probe] *::after {
+@@ -1683,6 +1687,156 @@ html[data-theme-token-probe] *::after {
    top: calc(100% + 0.35rem);
  }
  
@@ -15344,7 +15410,7 @@ index 79ed0847b2c1a14f2fac9c6d3e8ffe65a6af6d0f..fba7e3dae08e400acf7f723becd995d4
 +  }
 +});
 diff --git a/apps/web/src/shortcuts/chatRouteCommands.ts b/apps/web/src/shortcuts/chatRouteCommands.ts
-index d4cba28db3d76df7a190fe4c205ffa59a80fb16d..0f63de7712d60f995eda495f3d991cbb0b8cb174 100644
+index 5e4621fa72cf0f0c8eca16cd8836acc51fbaad7d..8aad31278af5901f1ce90512c46091dde6fcf2ca 100644
 --- a/apps/web/src/shortcuts/chatRouteCommands.ts
 +++ b/apps/web/src/shortcuts/chatRouteCommands.ts
 @@ -9,6 +9,7 @@ import { isPreviewAvailableFor } from "../browser/previewRuntime";
@@ -15389,9 +15455,9 @@ index d4cba28db3d76df7a190fe4c205ffa59a80fb16d..0f63de7712d60f995eda495f3d991cbb
    const readThreadContext = () => {
      const lastUsedProjectKey = readLastUsedProjectKey();
      const target = readRouteTarget();
-@@ -149,6 +143,12 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): ()
-   return registerCommands(
+@@ -157,6 +151,12 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): ()
      {
+       ...browserCommands,
        "chat.newLocal": startNewLocal,
 +      "pullRequests.open": (event) => {
 +        if (!appAtomRegistry.get(environmentSummaries.pullRequestsSupportedAtom)) return false;
@@ -15543,12 +15609,12 @@ index 1dc6b748c0b492e3a97d2be90ae6ac65c3ed2630..f9606c72ef7cd8efe9543712c44abc35
  - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
  
 diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
-index 33ff234e7dc9039f79ce8e702513a9c25b2f4402..74442ffc110decef42653101fa4c41cd1528aeb4 100644
+index 691c86ad8d324cd387b1a762044a884e5e120832..9093a3c41d0ad1b9e2dc9dc35075e640642d3e6a 100644
 --- a/packages/client-runtime/package.json
 +++ b/packages/client-runtime/package.json
-@@ -32,6 +32,7 @@
-     "./zip/tree": "./src/zip/zipTree.ts",
-     "./project-entry-path": "./src/projectEntryPath.ts",
+@@ -36,6 +36,7 @@
+     "./whitespace-changes": "./src/whitespaceChanges.ts",
+     "./diff-colors": "./src/diffColors.ts",
      "./process-signal": "./src/processSignal.ts",
 +    "./workspace-tabs": "./src/workspaceTabs.ts",
      "./workspace-basename-lookup": "./src/workspaceBasenameLookup.ts",
