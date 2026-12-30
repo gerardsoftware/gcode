@@ -117,18 +117,7 @@ export function flattenFileTree(input: {
   return output;
 }
 
-/** Returns every ancestor directory path leading to `relativePath` (excluding the leaf itself). */
-export function ancestorDirectories(
-  relativePath: string | null | undefined,
-): ReadonlyArray<string> {
-  if (!relativePath) return [];
-  const parts = relativePath.split("/").filter(Boolean);
-  const ancestors: string[] = [];
-  for (let index = 1; index < parts.length; index += 1) {
-    ancestors.push(parts.slice(0, index).join("/"));
-  }
-  return ancestors;
-}
+export { ancestorDirectories } from "@t3tools/client-runtime/project-entry-path";
 
 /**
  * Paths under `directory` whose branch a fresh listing of `directory` no longer shows as a folder.

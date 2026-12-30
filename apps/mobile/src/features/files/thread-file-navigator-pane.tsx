@@ -11,7 +11,8 @@ import { SheetPane } from "../../components/ui/SheetPane";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentConnection } from "../../state/presentation";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { FileTreeBrowser } from "./FileTreeBrowser";
+import type { ProjectEntryChange } from "@t3tools/client-runtime/state/projects";
+import { WorkspaceFileTree } from "./WorkspaceFileTree";
 import { useFileTreeEntries } from "./useFileTreeEntries";
 import { preloadWorkspaceFileContents } from "./preload-workspace-file";
 
@@ -20,6 +21,8 @@ export function ThreadFileNavigatorPane(props: {
   readonly environmentId: EnvironmentId;
   readonly projectName: string;
   readonly selectedPath: string | null;
+  readonly onEntryChange?: (change: ProjectEntryChange) => void;
+  readonly readOnly?: boolean;
   readonly onSelectFile: (path: string) => void;
 }) {
   const gt = useGT();
@@ -58,7 +61,11 @@ export function ThreadFileNavigatorPane(props: {
     });
   };
   const fileTree = (
-    <FileTreeBrowser
+    <WorkspaceFileTree
+      environmentId={props.environmentId}
+      cwd={canReadFiles && !props.readOnly ? props.cwd : null}
+      onEntryChange={props.onEntryChange}
+      clearSearch={() => setSearchQuery("")}
       key={workspaceKey}
       revealSelection={entriesQuery.revealSelection}
       expandedPaths={entriesQuery.expandedPaths}

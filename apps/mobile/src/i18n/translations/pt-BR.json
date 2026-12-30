@@ -8476,5 +8476,14 @@
   "54f10de18c86ea21": ["Restam ", ["free"], " onde o G Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."],
   "41f947ea98940909": "G Code, Threads",
   "cffe61a7519efb22": ["Baseado no T3 Code ", ["version"]],
-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
+  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
+  "dc76c24b8740fb35": ["Ações para ", ["path"]],
+  "fadd26d61e42d7c7": "Novo arquivo ou pasta",
+  "847c5a690474948e": "Digite um caminho relativo ao espaço de trabalho. As pastas ausentes serão criadas.",
+  "50438f6f8c6a1bfd": "Criar",
+  "4f6036e5b926d4db": ["Excluir “", ["relativePath"], "” e todo o conteúdo permanentemente? Esta ação não pode ser desfeita."],
+  "00a02b04650ef833": ["Excluir “", ["relativePath"], "” permanentemente? Esta ação não pode ser desfeita."],
+  "8e999a3e77c6d9cc": "Novo arquivo",
+  "b746ff89419e03ef": "Nova pasta",
+  "62b9f9130781e985": "Renomear ou mover"
 }

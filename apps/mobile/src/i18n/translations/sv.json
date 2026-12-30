@@ -8272,5 +8272,14 @@
   "54f10de18c86ea21": [["free"], " kvar där G Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."],
   "41f947ea98940909": "G Code, Threads",
   "cffe61a7519efb22": ["Baserad på T3 Code ", ["version"]],
-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
+  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
+  "dc76c24b8740fb35": ["Åtgärder för ", ["path"]],
+  "fadd26d61e42d7c7": "Ny fil eller mapp",
+  "847c5a690474948e": "Ange en sökväg relativt arbetsytan. Mappar som saknas skapas.",
+  "50438f6f8c6a1bfd": "Skapa",
+  "4f6036e5b926d4db": ["Ta bort ”", ["relativePath"], "” och allt innehåll permanent? Det går inte att ångra."],
+  "00a02b04650ef833": ["Ta bort ”", ["relativePath"], "” permanent? Det går inte att ångra."],
+  "8e999a3e77c6d9cc": "Ny fil",
+  "b746ff89419e03ef": "Ny mapp",
+  "62b9f9130781e985": "Byt namn eller flytta"
 }
