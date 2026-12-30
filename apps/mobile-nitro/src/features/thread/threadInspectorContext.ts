@@ -2,6 +2,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { createContext, useContext } from "react";
 
 export type ThreadInspectorPreviewTarget =
+  | { readonly type: "file"; readonly path: string; readonly line?: number | undefined }
   | {
       readonly type: "thread";
       readonly environmentId: EnvironmentId;
@@ -25,8 +26,7 @@ export type ThreadInspectorPreviewTarget =
     };
 
 /**
- * Provided by ThreadScreen on expanded split views so subagents, side chats, linked threads, and
- * localhost links open directly in the native 3rd Inspector column instead of pushing full screen.
+ * Provided inside thread workspaces so links open as tabs. Standalone screens push a new route.
  */
 export const ThreadInspectorPreviewContext = createContext<
   ((target: ThreadInspectorPreviewTarget) => void) | null

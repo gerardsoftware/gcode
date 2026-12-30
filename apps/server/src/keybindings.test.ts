@@ -272,8 +272,22 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(
         persisted.filter((rule) => rule.key.endsWith("+tab")),
         [
-          { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
-          { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+          {
+            key: "ctrl+tab",
+            command: "tab.next",
+            when: "surfaceTabNavigation && !modelPickerOpen",
+          },
+          {
+            key: "ctrl+shift+tab",
+            command: "tab.previous",
+            when: "surfaceTabNavigation && !modelPickerOpen",
+          },
+          { key: "ctrl+tab", command: "thread.next", when: "isDesktop && !surfaceTabNavigation" },
+          {
+            key: "ctrl+shift+tab",
+            command: "thread.previous",
+            when: "isDesktop && !surfaceTabNavigation",
+          },
         ],
       );
       assert.deepEqual(
@@ -284,7 +298,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       // A user can opt back into recent threads after upgrading.
       yield* keybindings.upsertKeybindingRule({
         ...recent,
-        replace: { ...recent, command: "thread.next" },
+        replace: { ...recent, command: "thread.next", when: "isDesktop && !surfaceTabNavigation" },
       });
       yield* keybindings.syncDefaultKeybindingsOnStartup;
       assert.deepEqual((yield* readKeybindingsConfig(keybindingsConfigPath)).at(-1), recent);
@@ -304,7 +318,14 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       const tabRulesAfterSync = Effect.gen(function* () {
         yield* keybindings.syncDefaultKeybindingsOnStartup;
         const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
-        return persisted.filter((rule) => rule.key.endsWith("+tab"));
+        const rules = persisted.filter((rule) => rule.key.endsWith("+tab"));
+        assert.deepEqual(
+          rules.filter((rule) => rule.command.startsWith("tab.")),
+          SharedKeybindings.DEFAULT_KEYBINDINGS.filter(
+            (rule) => rule.command.startsWith("tab.") && rule.key.endsWith("+tab"),
+          ),
+        );
+        return rules.filter((rule) => !rule.command.startsWith("tab."));
       });
       const tabRulesAfterUpgrade = Effect.fnUntraced(function* (rules: readonly KeybindingRule[]) {
         yield* writeKeybindingsConfig(keybindingsConfigPath, rules);
@@ -315,8 +336,12 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         return yield* tabRulesAfterSync;
       });
       assert.deepEqual(yield* tabRulesAfterUpgrade(saved), [
-        { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
-        { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+        { key: "ctrl+tab", command: "thread.next", when: "isDesktop && !surfaceTabNavigation" },
+        {
+          key: "ctrl+shift+tab",
+          command: "thread.previous",
+          when: "isDesktop && !surfaceTabNavigation",
+        },
       ]);
 
       // Deleting them afterwards sticks.
@@ -333,7 +358,11 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       // A direction the user moved to another key keeps only that key.
       const remapped: KeybindingRule = { key: "ctrl+alt+y", command: "thread.next" };
       assert.deepEqual(yield* tabRulesAfterUpgrade([...saved, remapped]), [
-        { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+        {
+          key: "ctrl+shift+tab",
+          command: "thread.previous",
+          when: "isDesktop && !surfaceTabNavigation",
+        },
       ]);
     }).pipe(Effect.provide(layerKeybindings())),
   );

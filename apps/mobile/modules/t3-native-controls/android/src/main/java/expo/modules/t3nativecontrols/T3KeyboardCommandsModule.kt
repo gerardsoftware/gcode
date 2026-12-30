@@ -82,6 +82,10 @@ class T3KeyboardCommandsView(
       return null
     }
     return when {
+      event.keyCode == KeyEvent.KEYCODE_TAB && !event.isAltPressed ->
+        if (event.isShiftPressed) "previousTab" else "nextTab"
+      event.keyCode == KeyEvent.KEYCODE_W && !event.isAltPressed && !event.isShiftPressed -> "closeTab"
+      event.keyCode == KeyEvent.KEYCODE_T && event.isAltPressed && !event.isShiftPressed -> "reopenTab"
       event.keyCode == KeyEvent.KEYCODE_C && event.isShiftPressed && !event.isAltPressed ->
         "copyThreadReference"
       event.keyCode == KeyEvent.KEYCODE_H && event.isShiftPressed && !event.isAltPressed ->

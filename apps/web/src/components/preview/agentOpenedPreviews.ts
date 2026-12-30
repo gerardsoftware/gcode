@@ -28,9 +28,12 @@ import {
   type ThreadPreviewState,
 } from "../../previewStateStore";
 import {
+  activeSurfaceIdInPlacement,
+  isSurfaceVisible,
   rightPanelHostRef,
   type RightPanelSurface,
-  selectActiveRightPanelSurface,
+  selectThreadRightPanelState,
+  surfacePlacementOf,
   useRightPanelStore,
 } from "../../rightPanelStore";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
@@ -70,7 +73,7 @@ export function revealServerTabs(
       useRightPanelStore.getState().revealSurface(threadRef, surface.id);
       setActivePreviewTab(threadRef, session.tabId);
       dockFloatingPreviewInPanel(threadRef);
-    } else if (!surface || !panel?.isOpen) {
+    } else if (!surface || !panel || (!panel.isOpen && !isSurfaceVisible(panel, surface.id))) {
       usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(session.tabId));
     }
   }
@@ -114,11 +117,14 @@ export function followPreviewSessions(
     if (closed.openerTabId && !state.sessions[closed.tabId] && state.sessions[closed.openerTabId])
       openerTabIds.set(closed.tabId, closed.openerTabId);
   }
-  const panelSurface = selectActiveRightPanelSurface(
-    useRightPanelStore.getState().byThreadKey,
-    threadRef,
+  const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
+  const closed = panel.surfaces.find(
+    (surface) =>
+      surface.kind === "preview" &&
+      surface.resourceId &&
+      !state.sessions[surface.resourceId] &&
+      isSurfaceVisible(panel, surface.id),
   );
-  const panelTabId = panelSurface?.kind === "preview" ? panelSurface.resourceId : null;
   useRightPanelStore.getState().reconcileBrowserSurfaces(
     threadRef,
     sessions.map((session) => session.tabId),
@@ -129,12 +135,14 @@ export function followPreviewSessions(
     ),
     openerTabIds,
   );
-  if (panelTabId && !state.sessions[panelTabId]) {
+  if (closed) {
     // The preview store picks its own fallback tab, which can differ from the panel's.
-    const next = selectActiveRightPanelSurface(
+    const updated = selectThreadRightPanelState(
       useRightPanelStore.getState().byThreadKey,
       threadRef,
     );
+    const nextId = activeSurfaceIdInPlacement(updated, surfacePlacementOf(panel, closed.id));
+    const next = updated.surfaces.find((surface) => surface.id === nextId);
     if (next?.kind === "preview" && next.resourceId)
       setActivePreviewTab(threadRef, next.resourceId);
   }
@@ -350,12 +358,13 @@ export function dockFloatingPreviewInPanel(threadRef: ScopedThreadRef): void {
   const miniPlayer = usePreviewMiniPlayerStore.getState();
   const floating = miniPlayer.byThreadKey[scopedThreadKey(threadRef)]?.source;
   if (!floating) return;
-  const docked = panelSurfaceMiniPlayerSource(
-    selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef),
-  );
-  if (docked && previewMiniPlayerSourceKey(docked) === previewMiniPlayerSourceKey(floating)) {
-    miniPlayer.close(threadRef);
-  }
+  const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
+  const docked = panel.surfaces.some((surface) => {
+    if (!isSurfaceVisible(panel, surface.id)) return false;
+    const source = panelSurfaceMiniPlayerSource(surface);
+    return source && previewMiniPlayerSourceKey(source) === previewMiniPlayerSourceKey(floating);
+  });
+  if (docked) miniPlayer.close(threadRef);
 }
 
 /** Floats a panel's browser or device as the panel closes, when Auto-show floating preview is on. */

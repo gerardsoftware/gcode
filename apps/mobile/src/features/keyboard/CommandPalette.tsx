@@ -1,3 +1,4 @@
+import { workspaceTabActions } from "@t3tools/client-runtime/workspace-tabs";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
@@ -83,7 +84,11 @@ import {
   type CommandPaletteItem,
   type CommandPaletteResult,
 } from "./commandPaletteItems";
-import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareKeyboardCommands";
+import {
+  getRegisteredHardwareKeyboardCommands,
+  parseActiveThreadPath,
+  type HardwareKeyboardCommand,
+} from "./hardwareKeyboardCommands";
 import { threadJumpIndex } from "./threadKeyboardShortcuts";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { openSettings } from "../settings/settings-navigation";
@@ -251,6 +256,7 @@ export function CommandPalette(props: {
 }) {
   const navigation = useNavigation();
   const gt = useGT();
+  const m = useMessages();
   const selectTab = useSelectWorkspaceTab();
   const { themeVariables } = useAppearancePreferences();
   const selectDetail = useSelectWorkspaceDetail();
@@ -481,7 +487,11 @@ export function CommandPalette(props: {
       });
     }
     if (activeThreadRef) {
+      const registered = getRegisteredHardwareKeyboardCommands();
       const threadActions = [
+        ...workspaceTabActions
+          .filter(({ command }) => registered.has(command))
+          .map(({ command, label }) => [command, m(label), ["tab", "panel"]] as const),
         ["files", gt`Go to file`, ["open", "files", "browse", "search"]],
         ["agents", gt`Agents`, ["subagents", "agents", "workers"]],
         ["terminal", gt`Open terminal`, ["shell", "console"]],
@@ -600,6 +610,7 @@ export function CommandPalette(props: {
     return [...actions, ...projectItems, ...threadItems];
   }, [
     selectTab,
+    m,
     activeThread,
     activeThreadRef,
     boringSidebarEnabled,

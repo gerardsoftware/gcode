@@ -102,10 +102,13 @@ describe("reopenClosedView", () => {
         workspaceAvailable: true,
       });
     await reopen({ kind: "panel-tab", threadRef, surface: { id: "diff", kind: "diff" } });
-    await reopen({ kind: "browser", threadRef, snapshot });
-    expect(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef).surfaces,
-    ).toHaveLength(2);
+    useRightPanelStore.getState().setMaximized(threadRef, true);
+    await reopen({ kind: "browser", threadRef, snapshot, placement: "bottom" });
+    const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
+    expect(panel.surfaces).toHaveLength(2);
+    expect(panel.activeSurfaceId).toBe("diff");
+    expect(panel.bottomActiveSurfaceId).toBe("browser:new-tab");
+    expect(panel.maximized).toBeUndefined();
     expect(shown).toBe(0);
   });
 
@@ -155,10 +158,23 @@ describe("planNextReopen", () => {
     activeSurfaceId: "diff",
     surfaces: [{ kind: "diff", id: "diff" }],
   };
+  const openBottomDiff: ThreadRightPanelState = {
+    isOpen: false,
+    activeSurfaceId: null,
+    bottomSurfaceIds: ["diff"],
+    bottomActiveSurfaceId: "diff",
+    surfaces: [{ kind: "diff", id: "diff" }],
+  };
 
   it.each([
     ["restores the newest entry", [known, known], [], "a"],
     ["drops a tab that is already open", [{ ...known, panel: openDiff }, known], ["a"], "b"],
+    [
+      "drops a tab that is already open in the bottom pane",
+      [{ ...known, panel: openBottomDiff }, known],
+      ["a"],
+      "b",
+    ],
   ] as const)("%s", (_name, owners, dropped, restored) => {
     const plan = planNextReopen(
       entries.slice(0, owners.length),

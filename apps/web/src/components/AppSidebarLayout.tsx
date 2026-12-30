@@ -30,7 +30,7 @@ import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { navigateHistory } from "../navigationHistory";
-import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isPreviewOpen, isRightPanelOpen } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn, isMacPlatform } from "../lib/utils";
 import { readPagePanelRef } from "../state/pagePanel";
@@ -149,9 +149,7 @@ function readRoutePanelsOpen(router: AnyRouter) {
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
       routeThreadRef,
     ).terminalOpen,
-    previewOpen:
-      selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
-      "preview",
+    previewOpen: isPreviewOpen(routeThreadRef),
     rightPanelOpen: isRightPanelOpen(routeThreadRef),
   };
 }

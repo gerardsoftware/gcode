@@ -1,3 +1,4 @@
+import type { WorkspaceTabCommand } from "@t3tools/client-runtime/workspace-tabs";
 import { createThreadJumpHints } from "@t3tools/client-runtime/thread-jump-hints";
 import {
   THREAD_JUMP_KEYBINDING_COMMANDS,
@@ -5,6 +6,7 @@ import {
 } from "@t3tools/contracts/keybindings";
 
 export type HardwareKeyboardCommand =
+  | WorkspaceTabCommand
   | ThreadJumpKeybindingCommand
   | "commandPalette"
   | "paletteNext"

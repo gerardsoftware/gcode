@@ -1683,12 +1683,14 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
       }
       if ((event.isCtrlPressed || event.isMetaPressed) && event.isAltPressed && !event.isShiftPressed) {
         return when (event.keyCode) {
+          KeyEvent.KEYCODE_T -> "reopenTab"
           KeyEvent.KEYCODE_I -> "toggleInspector"
           else -> null
         }
       }
       val primaryMod = (event.isCtrlPressed || event.isMetaPressed) && !event.isAltPressed
       if (!primaryMod) return null
+      if (event.keyCode == KeyEvent.KEYCODE_TAB) return if (event.isShiftPressed) "previousTab" else "nextTab"
       if (event.isShiftPressed) {
         return when (event.keyCode) {
           KeyEvent.KEYCODE_F -> "files"
@@ -1700,6 +1702,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
         }
       }
       return when (event.keyCode) {
+        KeyEvent.KEYCODE_W -> "closeTab"
         KeyEvent.KEYCODE_K -> "commandPalette"
         KeyEvent.KEYCODE_N -> "newTask"
         KeyEvent.KEYCODE_F -> "focusSearch"

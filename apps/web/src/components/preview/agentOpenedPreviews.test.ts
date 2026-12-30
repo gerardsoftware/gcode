@@ -218,6 +218,11 @@ describe("revealServerTabs", () => {
     useRightPanelStore.getState().close(ref);
     revealServerTabs(ref, [tab("tab_a", false)], { autoShowFloatingPreview: true });
     expect(floatingTabId()).toBe("tab_a");
+    useRightPanelStore.getState().moveSurfaceToPane(ref, "browser:tab_a", "bottom");
+    dockFloatingPreviewInPanel(ref);
+    expect(floatingTabId()).toBeNull();
+    revealServerTabs(ref, [tab("tab_a", false)], { autoShowFloatingPreview: true });
+    expect(floatingTabId()).toBeNull();
   });
 
   it("ends the float of a tab a forced reveal docks in the panel", () => {

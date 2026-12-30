@@ -12,6 +12,8 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import {
   hostRightPanel,
   selectActiveRightPanelSurface,
+  selectThreadRightPanelState,
+  surfacePlacementOf,
   useRightPanelStore,
 } from "~/rightPanelStore";
 import {
@@ -149,6 +151,24 @@ describe("openPreviewSession", () => {
 });
 
 describe("openUrlInPreview from a link", () => {
+  it.each(["main", "bottom", "sidebar"] as const)(
+    "opens a link in the requested %s pane",
+    async (pane) => {
+      await openUrlInPreview({
+        openPreview: async () => AsyncResult.success(snapshot),
+        threadRef,
+        url: "https://t3.chat/",
+        placement: pane,
+      });
+      const thread = selectThreadRightPanelState(
+        useRightPanelStore.getState().byThreadKey,
+        threadRef,
+      );
+      expect(thread.surfaces).toHaveLength(1);
+      expect(surfacePlacementOf(thread, `browser:${snapshot.tabId}`)).toBe(pane);
+    },
+  );
+
   it("opens a side chat's link in the parent's browser panel after the pane unmounts", async () => {
     const sideChatRef = { ...threadRef, threadId: "side-chat" as ScopedThreadRef["threadId"] };
     const unhost = hostRightPanel(sideChatRef, threadRef);
@@ -171,6 +191,25 @@ describe("openUrlInPreview from a link", () => {
     expect(
       selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef)?.kind,
     ).toBe("preview");
+  });
+
+  it("opens a foreground browser link in its source pane without changing the sidebar", async () => {
+    useRightPanelStore.getState().open(threadRef, "diff");
+
+    await openUrlInPreview({
+      openPreview: async () => AsyncResult.success(snapshot),
+      threadRef,
+      url: "https://t3.chat/",
+      placement: "main",
+    });
+
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef),
+    ).toMatchObject({
+      activeSurfaceId: "diff",
+      mainActiveSurfaceId: `browser:${snapshot.tabId}`,
+      mainSurfaceIds: [`browser:${snapshot.tabId}`],
+    });
   });
 
   // regression: #16961 a background link open switched the active preview tab

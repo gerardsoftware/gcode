@@ -50,6 +50,10 @@ public final class T3KeyboardCommandsView: ExpoView {
       enabledCommand("files", input: "f", modifiers: [.command, .shift], action: #selector(openFiles), title: "Open Files"),
       enabledCommand("terminal", input: "t", modifiers: [.command, .shift], action: #selector(openTerminal), title: "Open Terminal"),
       enabledCommand("review", input: "r", modifiers: [.command, .shift], action: #selector(openReview), title: "Open Review"),
+      enabledCommand("nextTab", input: "\t", modifiers: .control, action: #selector(nextTab), title: "Next Tab"),
+      enabledCommand("previousTab", input: "\t", modifiers: [.control, .shift], action: #selector(previousTab), title: "Previous Tab"),
+      enabledCommand("closeTab", input: "w", modifiers: .command, action: #selector(closeTab), title: "Close Tab"),
+      enabledCommand("reopenTab", input: "t", modifiers: [.command, .alternate], action: #selector(reopenTab), title: "Reopen Closed Tab"),
       enabledCommand(
         "copyThreadReference",
         input: "c",
@@ -162,6 +166,10 @@ public final class T3KeyboardCommandsView: ExpoView {
   @objc private func openFiles() { emit("files") }
   @objc private func openTerminal() { emit("terminal") }
   @objc private func openReview() { emit("review") }
+  @objc private func nextTab() { emit("nextTab") }
+  @objc private func previousTab() { emit("previousTab") }
+  @objc private func closeTab() { emit("closeTab") }
+  @objc private func reopenTab() { emit("reopenTab") }
   @objc private func copyThreadReference() { emit("copyThreadReference") }
   @objc private func handleToggleSidebar() { emit("toggleSidebar") }
   @objc private func cycleHost() { emit("cycleHost") }

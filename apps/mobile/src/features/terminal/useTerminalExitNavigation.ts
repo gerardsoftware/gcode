@@ -10,12 +10,14 @@ import { useEffect, useEffectEvent, useRef } from "react";
 export function useTerminalExitNavigation(target: {
   readonly environmentId: string;
   readonly threadId: string;
+  readonly onTabExit?: (() => void) | undefined;
   readonly readFallbackTerminalId: () => string | null;
 }) {
   const navigation = useNavigation();
   const pendingRef = useRef(false);
 
   const navigateAway = useEffectEvent(() => {
+    if (target.onTabExit) return target.onTabExit();
     const fallbackTerminalId = target.readFallbackTerminalId();
     if (fallbackTerminalId !== null) {
       navigation.dispatch(
