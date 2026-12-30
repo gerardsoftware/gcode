@@ -9163,5 +9163,17 @@
   "00a02b04650ef833": ["Trwale usunąć „", ["relativePath"], "”? Tej operacji nie można cofnąć."],
   "8e999a3e77c6d9cc": "Nowy plik",
   "b746ff89419e03ef": "Nowy folder",
-  "62b9f9130781e985": "Zmień nazwę lub przenieś"
+  "62b9f9130781e985": "Zmień nazwę lub przenieś",
+  "55dfbfecd6745493": "Panel główny",
+  "1eaa8cb66bacddf7": "Panel dolny",
+  "8467ff4782eb3d00": "Panel boczny",
+  "cd04c4ccb9803931": "Karty",
+  "77e088ca747bb79e": "Następna karta",
+  "75965b85fbf0a894": "Poprzednia karta",
+  "641da20a65c0e777": "Otwórz ponownie zamkniętą kartę",
+  "8e9597fe7a040ae4": "Przenieś do panelu głównego",
+  "1941ca332a4e7ab3": "Przenieś do panelu dolnego",
+  "59bfd3ac51b46785": "Przenieś do panelu bocznego",
+  "c367eebfba5f8a58": "Git",
+  "1764defd1d3b1deb": "Urządzenie"
 }

@@ -84,6 +84,9 @@ class T3KeyboardCommandsView(
     val shift = event.isShiftPressed
     val alt = event.isAltPressed
     return when {
+      event.keyCode == KeyEvent.KEYCODE_TAB && !alt -> if (shift) "previousTab" else "nextTab"
+      event.keyCode == KeyEvent.KEYCODE_W && !alt && !shift -> "closeTab"
+      event.keyCode == KeyEvent.KEYCODE_T && alt && !shift -> "reopenTab"
       shift && !alt -> shiftCommandFor(event.keyCode)
       alt && !shift -> altCommandFor(event.keyCode)
       !shift && !alt -> plainCommandFor(event.keyCode)

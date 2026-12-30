@@ -1,3 +1,4 @@
+import { ThreadTabLinks } from "./WorkspaceTabNavigation";
 import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { useAtomValue } from "@effect/atom-react";
@@ -3879,8 +3880,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const screenColor = theme["--color-screen"];
   const userBubbleColor = theme["--color-user-bubble"];
+  const tabs = useContext(ThreadTabLinks);
   const openSkillInstructions = (path: string) => {
     void Haptics.selectionAsync();
+    if (tabs) return tabs.openFile(path);
     navigation.navigate("ThreadFile", {
       environmentId: String(props.environmentId),
       threadId: String(props.threadId),
@@ -4145,6 +4148,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           .then(async (result) => {
             if (request.signal.aborted) return;
             if (result._tag === "Success" && result.value?.kind === "directory") {
+              if (tabs) return tabs.openFile(mediaPath);
               navigation.navigate("ThreadFile", {
                 environmentId: String(props.environmentId),
                 threadId: String(props.threadId),
@@ -4188,6 +4192,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       void findFileLinkTarget(presentation.path, path, request.signal, reply).then((target) => {
         if (request.signal.aborted) return;
         void Haptics.selectionAsync();
+        if (tabs) return tabs.openFile(projectPanelPath(target), presentation.line ?? undefined);
         navigation.navigate("ThreadFile", {
           environmentId: String(props.environmentId),
           threadId: String(props.threadId),
@@ -4367,6 +4372,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           markdownLinkRequest.current?.abort();
           void Haptics.selectionAsync();
           setReviewSelectedSectionIdForThread(ref, getReviewSectionIdForCheckpoint(found.summary));
+          if (
+            tabs &&
+            ref.environmentId === props.environmentId &&
+            ref.threadId === props.threadId
+          ) {
+            tabs.openReview(found.summary.checkpointTurnCount, found.path);
+            return;
+          }
           navigation.navigate("ThreadReview", {
             ...ref,
             turnCount: found.summary.checkpointTurnCount,

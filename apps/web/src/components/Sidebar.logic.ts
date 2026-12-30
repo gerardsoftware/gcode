@@ -1,3 +1,4 @@
+import { surfaceTabShortcutContext } from "../lib/surfaceTabShortcuts";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   resolveThreadConnectionStatus,
@@ -56,7 +57,12 @@ import { isPreviewFocused } from "../lib/previewFocus";
 import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPickerVisibility";
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
-import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import {
+  isPreviewOpen,
+  isRightPanelOpen,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "../rightPanelStore";
 import {
   isRecentThreadSwitcherOpen,
   subscribeToRecentThreadSwitcherOpen,
@@ -903,8 +909,17 @@ type ThreadStatusInput = Pick<
 };
 
 // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
-export function threadShortcutContext(routeThreadRef: ScopedThreadRef | null) {
+export function threadShortcutContext(
+  routeThreadRef: ScopedThreadRef | null,
+  target: EventTarget | null = document.activeElement,
+) {
   return {
+    ...(routeThreadRef
+      ? surfaceTabShortcutContext(
+          target,
+          selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, routeThreadRef),
+        )
+      : {}),
     terminalFocus: isTerminalFocused(),
     terminalOpen:
       routeThreadRef !== null &&
@@ -913,9 +928,7 @@ export function threadShortcutContext(routeThreadRef: ScopedThreadRef | null) {
         routeThreadRef,
       ).terminalOpen,
     previewFocus: isPreviewFocused(),
-    previewOpen:
-      selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
-      "preview",
+    previewOpen: isPreviewOpen(routeThreadRef),
     rightPanelOpen: isRightPanelOpen(routeThreadRef),
     modelPickerOpen: isModelPickerOpen(),
     isWeb: !isElectron,

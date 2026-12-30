@@ -27,7 +27,13 @@ import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useOpenChangeRequestLink } from "../../lib/openPullRequestLink";
-import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import {
+  selectThreadRightPanelState,
+  surfacePlacementOf,
+  useRightPanelStore,
+  visiblePreviewSurface,
+} from "../../rightPanelStore";
+import { getPreviewActionPlacement } from "../preview/previewActionBus";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { resolveThreadRouteTarget } from "../../threadRoutes";
 import { assetEnvironment } from "../../state/assets";
@@ -73,14 +79,12 @@ function routeThreadRef(routeParams: Record<string, string | undefined>): Scoped
 function threadShowingBrowser(
   threadRef: ScopedThreadRef | null,
   fileEnvironmentId: EnvironmentId | null,
-): ScopedThreadRef | null {
+) {
   if (threadRef === null || !isPreviewAvailableFor(threadRef.environmentId)) return null;
   if (fileEnvironmentId !== null && threadRef.environmentId !== fileEnvironmentId) return null;
-  const surface = selectActiveRightPanelSurface(
-    useRightPanelStore.getState().byThreadKey,
-    threadRef,
-  );
-  return surface?.kind === "preview" ? threadRef : null;
+  const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef);
+  const surface = visiblePreviewSurface(panel, getPreviewActionPlacement());
+  return surface ? { threadRef, placement: surfacePlacementOf(panel, surface.id) } : null;
 }
 
 export function DesktopWebLinkCoordinator() {
@@ -187,26 +191,29 @@ export function DesktopWebLinkCoordinator() {
     }
     const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
     const activeThreadRef = routeThreadRef(routeParams);
+    const existing = threadShowingBrowser(activeThreadRef, isFile ? primaryEnvironmentId : null);
     const threadRef =
-      threadShowingBrowser(activeThreadRef, isFile ? primaryEnvironmentId : null) ??
+      existing?.threadRef ??
       (await startThread(
         url,
         // Files need this machine's environment; a webpage follows the thread on screen.
         isFile ? primaryEnvironmentId : (activeThreadRef?.environmentId ?? null),
       ));
     if (threadRef === null) return;
+    const placement = existing?.placement ?? "sidebar";
     const result = isFile
       ? httpBaseUrl === null
         ? null
         : await openFileInPreview({
             threadRef,
+            placement,
             filePath: decodeURIComponent(new URL(url).pathname),
             workspaceRoot: undefined,
             httpBaseUrl,
             createAssetUrl,
             openPreview,
           })
-      : await openUrlInPreview({ threadRef, url, openPreview });
+      : await openUrlInPreview({ threadRef, url, openPreview, placement });
     if (result === null) {
       reportFailure(url);
       return;

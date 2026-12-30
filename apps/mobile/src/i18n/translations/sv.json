@@ -8281,5 +8281,17 @@
   "00a02b04650ef833": ["Ta bort ”", ["relativePath"], "” permanent? Det går inte att ångra."],
   "8e999a3e77c6d9cc": "Ny fil",
   "b746ff89419e03ef": "Ny mapp",
-  "62b9f9130781e985": "Byt namn eller flytta"
+  "62b9f9130781e985": "Byt namn eller flytta",
+  "55dfbfecd6745493": "Huvudpanel",
+  "1eaa8cb66bacddf7": "Nedre panel",
+  "8467ff4782eb3d00": "Sidopanel",
+  "cd04c4ccb9803931": "Flikar",
+  "77e088ca747bb79e": "Nästa flik",
+  "75965b85fbf0a894": "Föregående flik",
+  "641da20a65c0e777": "Öppna stängd flik igen",
+  "8e9597fe7a040ae4": "Flytta till huvudpanelen",
+  "1941ca332a4e7ab3": "Flytta till nedre panelen",
+  "59bfd3ac51b46785": "Flytta till sidopanelen",
+  "c367eebfba5f8a58": "Git",
+  "1764defd1d3b1deb": "Enhet"
 }

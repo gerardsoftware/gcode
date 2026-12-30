@@ -139,6 +139,24 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
     add: defaultKeybinding("thread.previous", "ctrl+shift+tab"),
   },
   {
+    id: "tabs:thread.next:ctrl+tab",
+    match: {
+      key: "ctrl+tab",
+      command: "thread.recent.next",
+      when: "isDesktop && !surfaceTabNavigation",
+    },
+    replaceWith: defaultKeybinding("thread.next", "ctrl+tab"),
+  },
+  {
+    id: "tabs:thread.previous:ctrl+shift+tab",
+    match: {
+      key: "ctrl+shift+tab",
+      command: "thread.recent.previous",
+      when: "isDesktop && !surfaceTabNavigation",
+    },
+    replaceWith: defaultKeybinding("thread.previous", "ctrl+shift+tab"),
+  },
+  {
     id: "composer.sendBackground:mod+enter",
     match: defaultKeybinding("composer.sendBackground", "mod+alt+enter"),
     add: defaultKeybinding("composer.sendBackground", "mod+enter"),
@@ -593,6 +611,9 @@ const make = Effect.gen(function* () {
       for (const { add } of matchedDefaults) {
         if (
           add &&
+          !matchedDefaults.some(
+            ({ replaceWith }) => replaceWith && isSameKeybindingRule(replaceWith, add),
+          ) &&
           !customConfig.some(
             (entry) =>
               hasSameShortcutContext(entry, add) ||

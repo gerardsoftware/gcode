@@ -28,17 +28,24 @@ import {
   selectThreadRightPanelState,
   type FileTabMode,
   type RightPanelSurface,
+  type SurfacePlacement,
+  type ThreadRightPanelState,
+  visiblePreviewSurface,
+  withSurfacePlacement,
+  surfacePlacementOf,
   useRightPanelStore,
   withPullRequestUrlHost,
 } from "../../rightPanelStore";
 import { closeRightPanel } from "../../lib/closeRightPanel";
+import { usePanePlacement } from "../../lib/panePlacementContext";
+import { focusedSurfacePlacement } from "../../lib/surfaceTabShortcuts";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { readThreadPreviewState, setActivePreviewTab } from "../../previewStateStore";
 import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
 import { addBrowserSurface } from "../preview/addBrowserSurface";
 import { focusActivePanelTerminal, focusTerminal } from "../../lib/terminalFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
-import { subscribePreviewAction } from "../preview/previewActionBus";
+import { getPreviewActionPlacement, subscribePreviewAction } from "../preview/previewActionBus";
 import { dockFloatingPreviewInPanel, panelBrowserTabId } from "../preview/agentOpenedPreviews";
 import type { threadPullRequestPanelTarget } from "../pullRequest/pullRequestDetail.logic";
 import { readLoadedDeviceState } from "../../state/device";
@@ -62,7 +69,7 @@ interface RightPanelActionsInput {
   readonly browserAvailable: boolean;
   readonly canOperatePreview: boolean;
   readonly diffOpen: boolean;
-  readonly previewPanelOpen: boolean;
+  readonly rightPanelState: ThreadRightPanelState;
   readonly rightPanelOpen: boolean;
   readonly canMaximizeRightPanel: boolean;
   readonly rightPanelMaximized: boolean;
@@ -102,7 +109,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     browserAvailable,
     canOperatePreview,
     diffOpen,
-    previewPanelOpen,
+    rightPanelState,
     rightPanelOpen,
     canMaximizeRightPanel,
     rightPanelMaximized,
@@ -117,9 +124,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   // The window that shows this chat, whose panel and focus these actions move.
   const view = useOwnerWindow();
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
+  const panePlacement = usePanePlacement();
   const onToggleDiff = () => {
     if (!activeThreadRef) return false;
-    const { byThreadKey, open, close } = useRightPanelStore.getState();
+    const { byThreadKey, toggleDiff } = useRightPanelStore.getState();
     const { surfaces } = selectThreadRightPanelState(byThreadKey, activeThreadRef);
     // Without a Git diff, only a retained tool-call diff still has something to show.
     const retainsToolCallDiff =
@@ -127,16 +135,25 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       useDiffPanelStore.getState().byThreadKey[scopedThreadKey(activeThreadRef)]?.kind ===
         "tool-call";
     if (!diffAvailable && !diffOpen && !retainsToolCallDiff) return false;
-    if (diffOpen) return close(activeThreadRef);
-    onDiffPanelOpen?.();
-    open(activeThreadRef, "diff");
+    if (!diffOpen) {
+      onDiffPanelOpen?.();
+    }
+    const explicit = focusedSurfacePlacement(view.document.activeElement);
+    const targetPlacement =
+      explicit ?? (diffOpen ? "sidebar" : rightPanelMaximized ? "sidebar" : "main");
+    withSurfacePlacement(targetPlacement, () => toggleDiff(activeThreadRef));
   };
   const onToggleDiffStable = useStableCallback(onToggleDiff);
-  const createBrowserSurface = (profileId?: string, duplicateFrom?: PreviewSessionSnapshot) => {
+  const createBrowserSurface = (
+    profileId?: string,
+    duplicateFrom?: PreviewSessionSnapshot,
+    placement?: SurfacePlacement,
+  ) => {
     if (!activeThreadRef || !canOperatePreview) return;
     void addBrowserSurface({
       threadRef: activeThreadRef,
       openPreview,
+      ...(placement === undefined ? {} : { placement }),
       ...(profileId === undefined ? {} : { profileId }),
       ...(duplicateFrom === undefined ? {} : { duplicateFrom }),
     }).then((result) => {
@@ -153,10 +170,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       }
     });
   };
-  const duplicateBrowserSurface = (surface: RightPanelSurface) => {
+  const duplicateBrowserSurface = (surface: RightPanelSurface, placement?: SurfacePlacement) => {
     if (!activeThreadRef || surface.kind !== "preview" || !surface.resourceId) return;
     const snapshot = readThreadPreviewState(activeThreadRef).sessions[surface.resourceId];
-    if (snapshot) createBrowserSurface(undefined, snapshot);
+    if (snapshot) createBrowserSurface(undefined, snapshot, placement);
   };
   const duplicateBrowserSurfaceStable = useStableCallback(duplicateBrowserSurface);
   const createBrowserSurfaceStable = useStableCallback(createBrowserSurface);
@@ -186,13 +203,15 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "subagents");
   };
   const addSubagentsSurfaceStable = useStableCallback(addSubagentsSurface);
-  const addDeviceSurface = () => {
+  const addDeviceSurface = (placement: SurfacePlacement = "sidebar") => {
     if (!activeThreadRef) return;
     if (needsDeviceSetup(readLoadedDeviceState(activeThreadRef.environmentId), serverSettings)) {
-      openDeviceSetupDialog(scopedThreadKey(activeThreadRef));
+      openDeviceSetupDialog(scopedThreadKey(activeThreadRef), placement);
       return;
     }
-    useRightPanelStore.getState().open(activeThreadRef, "device");
+    withSurfacePlacement(placement, () =>
+      useRightPanelStore.getState().open(activeThreadRef, "device"),
+    );
   };
   const addDeviceSurfaceStable = useStableCallback(addDeviceSurface);
   const openFileSurface = (relativePath: string, tabMode?: FileTabMode) => {
@@ -220,8 +239,19 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const closePreviewPanelStable = useStableCallback(closePreviewPanel);
   const togglePreviewPanel = () => {
     if (!activeThreadRef || !browserAvailable) return;
-    if (previewPanelOpen) {
-      closePreviewPanel();
+    const focused = focusedSurfacePlacement(view.document.activeElement);
+    const preview = visiblePreviewSurface(
+      rightPanelState,
+      focused ?? getPreviewActionPlacement(view),
+    );
+    if (preview) {
+      const placement = surfacePlacementOf(rightPanelState, preview.id);
+      if (preview.resourceId) setActivePreviewTab(activeThreadRef, preview.resourceId);
+      if (placement === "sidebar") closePreviewPanel();
+      else {
+        withSurfacePlacement(placement, () => useRightPanelStore.getState().close(activeThreadRef));
+        requestWorkspaceContentFocus(view.document);
+      }
       return;
     }
     if (!canOperatePreview) return;
@@ -233,11 +263,23 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       readThreadPreviewState(activeThreadRef),
       panelSurface?.kind === "preview" ? panelSurface.resourceId : null,
     );
+    const targetPlacement = rightPanelMaximized ? "sidebar" : (focused ?? "main");
     if (tabId) {
-      useRightPanelStore.getState().openBrowser(activeThreadRef, tabId);
+      const existing = rightPanelState.surfaces.find(
+        (surface) => surface.kind === "preview" && surface.resourceId === tabId,
+      );
+      const panels = useRightPanelStore.getState();
+      if (existing) {
+        if (rightPanelMaximized && surfacePlacementOf(rightPanelState, existing.id) !== "sidebar")
+          panels.setMaximized(activeThreadRef, false);
+        panels.activateSurface(activeThreadRef, existing.id);
+      } else {
+        withSurfacePlacement(targetPlacement, () => panels.openBrowser(activeThreadRef, tabId));
+      }
+      setActivePreviewTab(activeThreadRef, tabId);
       dockFloatingPreviewInPanel(activeThreadRef);
     } else {
-      createBrowserSurface();
+      createBrowserSurface(undefined, undefined, targetPlacement);
     }
   };
   const togglePreviewPanelStable = useStableCallback(togglePreviewPanel);
@@ -255,14 +297,21 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       const kind = sideThreadKindOf(
         readThreadShell(scopeThreadRef(activeThreadRef.environmentId, surface.threadId)),
       );
+      const panelState = selectThreadRightPanelState(
+        useRightPanelStore.getState().byThreadKey,
+        activeThreadRef,
+      );
+      const placement = surfacePlacementOf(panelState, surface.id);
+      const area =
+        placement === "main" ? "surface-tab" : placement === "bottom" ? "bottom-panel" : "panel";
       // A thread with no composer, or one not known yet, takes focus as any other tab does.
       requestWorkspaceFocus(
         kind !== null && sideThreadComposer(kind) === "composer"
           ? {
-              area: "panel",
+              area,
               selector: `[data-side-chat-pane="${CSS.escape(surface.threadId)}"] [data-workspace-area="composer"] [contenteditable="true"]`,
             }
-          : { area: "panel" },
+          : { area },
       );
     }
     if (surface.kind === "diff" && !diffOpen) {
@@ -343,7 +392,9 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const onOpenToolDiffStable = useStableCallback((target: ToolCallDiffTarget) => {
     if (!isServerThread || !activeThreadRef) return;
     useDiffPanelStore.getState().selectToolCall(activeThreadRef, target);
-    useRightPanelStore.getState().open(activeThreadRef, "diff");
+    withSurfacePlacement(panePlacement, () =>
+      useRightPanelStore.getState().open(activeThreadRef, "diff"),
+    );
     onDiffPanelOpen?.();
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the preview action bus to toggle the preview panel
