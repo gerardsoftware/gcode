@@ -718,10 +718,10 @@ index 6e447f3fbe2f99d4e8d66f31533c8856cdc03776..9f1fce140180806339ff30c34d0c3ec2
        revealSelection={entriesQuery.revealSelection}
        expandedPaths={entriesQuery.expandedPaths}
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index 18e0912c2300fbb41987cea6e45236b8ea2b750c..46ead8b0cc1cdae29a71eda03c691a531e844161 100644
+index c4b29679bb3e4460a8f501f84cf7ceabe817cbee..bc1f9ca0044433c866b3e38ef822daab12464aa3 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -8670,5 +8670,14 @@
+@@ -8672,5 +8672,14 @@
    "54f10de18c86ea21": ["Noch ", ["free"], " frei, wo G Code seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Basiert auf T3 Code ", ["version"]],
@@ -738,10 +738,10 @@ index 18e0912c2300fbb41987cea6e45236b8ea2b750c..46ead8b0cc1cdae29a71eda03c691a53
 +  "62b9f9130781e985": "Umbenennen oder verschieben"
  }
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 98e4e39be2ddb22bd766e7db8f8b7544f2bf5362..a61d878b8c2eee912ba46426a1d46d4d6b6afdf8 100644
+index fc893c3cefe7fd8712576452476e9402b831fb45..eb140ed8622541128b0f386277a1c73b909f326e 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -8018,5 +8018,14 @@
+@@ -8020,5 +8020,14 @@
    "54f10de18c86ea21": [["free"], " left where G Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Based on T3 Code ", ["version"]],
@@ -758,10 +758,10 @@ index 98e4e39be2ddb22bd766e7db8f8b7544f2bf5362..a61d878b8c2eee912ba46426a1d46d4d
 +  "62b9f9130781e985": "Rename or move"
  }
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index c78a20e08c5dd6f756690b990822ef841d3f3e90..68027b14628706fe061f53c075e2c651c365d30a 100644
+index 93ae2b22f6784d911e45feee326659fda00b8559..6794b11a25b235f95ee2cd43de4c1942a88d8bc2 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -8510,5 +8510,14 @@
+@@ -8512,5 +8512,14 @@
    "54f10de18c86ea21": ["Quedan ", ["free"], " donde G Code guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Basado en T3 Code ", ["version"]],
@@ -778,10 +778,10 @@ index c78a20e08c5dd6f756690b990822ef841d3f3e90..68027b14628706fe061f53c075e2c651
 +  "62b9f9130781e985": "Renombrar o mover"
  }
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 881e8b7b8613e3ca0f23d8a7b33e102257c35744..77a4ae12dd57180e9e6ecddeee360bf13cabe4e0 100644
+index 8199f2cbd008890d8161c62e031374a771f3eb1b..f666fec31307244ace8f79bbef05a0d6f072c6c0 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -8530,5 +8530,14 @@
+@@ -8532,5 +8532,14 @@
    "54f10de18c86ea21": ["Il reste ", ["free"], " là où G Code conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Basé sur T3 Code ", ["version"]],
@@ -798,10 +798,10 @@ index 881e8b7b8613e3ca0f23d8a7b33e102257c35744..77a4ae12dd57180e9e6ecddeee360bf1
 +  "62b9f9130781e985": "Renommer ou déplacer"
  }
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index b7f6197b904fddae4c6ceb28114c3c8696c8bb63..a8ee9c72b48db834eeee8874df3331c8f51ed286 100644
+index 064da2d6b2735a0413a6dcce5240e6a83e302b0a..1c8e9ee6c559cb335c50b0e98745a4d9a4b3140f 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -8526,5 +8526,14 @@
+@@ -8528,5 +8528,14 @@
    "54f10de18c86ea21": ["G Code がデータとワークツリーを保存している場所の残りは ", ["free"], " です。いっぱいになるとエージェントは失敗します。不要になったワークツリーを削除してください。"],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["T3 Code ", ["version"], " をベースにしています"],
@@ -818,10 +818,10 @@ index b7f6197b904fddae4c6ceb28114c3c8696c8bb63..a8ee9c72b48db834eeee8874df3331c8
 +  "62b9f9130781e985": "名前の変更または移動"
  }
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index 7699c423c697353e4a62b5f2d2f8bf354715e7ce..19af1e78f8812215f743cc67d04436054f58cf50 100644
+index 653c642c4e1a8da85a59b901762f3a2900bb50fa..211856fdec8736505d6dea4d70591b60231cdc22 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -7790,5 +7790,14 @@
+@@ -7792,5 +7792,14 @@
    "54f10de18c86ea21": ["G Code가 데이터와 워크트리를 보관하는 곳에 ", ["free"], " 남았습니다. 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["T3 Code ", ["version"], " 기반"],
@@ -838,10 +838,10 @@ index 7699c423c697353e4a62b5f2d2f8bf354715e7ce..19af1e78f8812215f743cc67d0443605
 +  "62b9f9130781e985": "이름 변경 또는 이동"
  }
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index a9c41dc54a72cbf4b141151e49ca9242218fe422..a273329890c2fac2778e8a46f8642944835ea277 100644
+index bd233078afecdfcd2cccb16432ef1359fc3a3c59..7eb7974a9dac44348dd8cae738ac74e4e59017b5 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
-@@ -9152,5 +9152,14 @@
+@@ -9154,5 +9154,14 @@
    "54f10de18c86ea21": ["Zostało ", ["free"], " tam, gdzie G Code trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Na podstawie T3 Code ", ["version"]],
@@ -858,10 +858,10 @@ index a9c41dc54a72cbf4b141151e49ca9242218fe422..a273329890c2fac2778e8a46f8642944
 +  "62b9f9130781e985": "Zmień nazwę lub przenieś"
  }
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 297ffb53345985b504538eb730715ccdbff542b5..d0480c8fef6db3a0dcd403b1f84bca0327dfe536 100644
+index 4365dd86a27105e0cddd71764716c6ec05372812..f1c967129999eee37ec62114d557bb8fb8ee95ac 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -8474,5 +8474,14 @@
+@@ -8476,5 +8476,14 @@
    "54f10de18c86ea21": ["Restam ", ["free"], " onde o G Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Baseado no T3 Code ", ["version"]],
@@ -878,10 +878,10 @@ index 297ffb53345985b504538eb730715ccdbff542b5..d0480c8fef6db3a0dcd403b1f84bca03
 +  "62b9f9130781e985": "Renomear ou mover"
  }
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index 9a33ee6a9d0e0f4b3d0d3507d14d4e9e0f0e81ad..116a60b671eb3d35bf4f2565335464ac9f3deec1 100644
+index f2e529308329402765410a81b76ae4c027aec428..a82680351f21aa9990c2a627a4e4b38d704658b1 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -8972,5 +8972,14 @@
+@@ -8974,5 +8974,14 @@
    "54f10de18c86ea21": ["Там, где G Code хранит данные и рабочие деревья, осталось ", ["free"], ". Когда место закончится, агенты начнут завершаться с ошибкой. Удалите ненужные рабочие деревья."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["На основе T3 Code ", ["version"]],
@@ -898,10 +898,10 @@ index 9a33ee6a9d0e0f4b3d0d3507d14d4e9e0f0e81ad..116a60b671eb3d35bf4f2565335464ac
 +  "62b9f9130781e985": "Переименовать или переместить"
  }
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 6558d8df89751e2a6045cd6e5d7e4ea344147325..9a5035cbaa2b35e01293bafac4d48aecb8c70f55 100644
+index eda89b0d11bab59aa7e6e81aec924bcee32d64e9..4db6ec3b64875c36168bb636f12047801c99a44c 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -8270,5 +8270,14 @@
+@@ -8272,5 +8272,14 @@
    "54f10de18c86ea21": [["free"], " kvar där G Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Baserad på T3 Code ", ["version"]],
@@ -918,10 +918,10 @@ index 6558d8df89751e2a6045cd6e5d7e4ea344147325..9a5035cbaa2b35e01293bafac4d48aec
 +  "62b9f9130781e985": "Byt namn eller flytta"
  }
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index fc0cc63810fe93bdfe107b0bab30ac9ced6e9d6c..8dad6b997439742bbd508b4744c645e00dad477a 100644
+index 844cfc2ac61ea26022d657c5520fa722bfa35a87..5e98b59397d73f42d57b1f9445522237bcfda435 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -7569,5 +7569,14 @@
+@@ -7571,5 +7571,14 @@
    "54f10de18c86ea21": ["G Code 存放数据和工作树的位置还剩 ", ["free"], "。空间用尽后智能体会失败。请删除不再需要的工作树。"],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["基于 T3 Code ", ["version"]],
@@ -2672,10 +2672,10 @@ index 9a742f426f7d9f10d776bcd71d02aa097df73fe8..5c9c26714951213e604c2b2bc4c2da5a
      if (file?.saved !== false) return false;
      // An edit taken back leaves the text the file already holds.
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 86ee842d09e12e802f9c88ef0bff89c40b2517e8..54c64694df8bfe12d4e68c59b0f04f51d5298367 100644
+index 1eb549e61f7fcf0723ddaad080cc44b5964a05cc..19773f2c0581a7b3799206fbe12c5c85aec84dc9 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -13513,5 +13513,32 @@
+@@ -13507,5 +13507,32 @@
    "76185a608b08fc36": "gcode konnte nicht installiert werden",
    "f3c9d571827c4a3d": "gcode konnte nicht entfernt werden",
    "12c34fefa04d0e49": ["Die CLI von G Code als `gcode` in jedem Terminal in WSL (", ["distro"], ") ausführen."],
@@ -2710,10 +2710,10 @@ index 86ee842d09e12e802f9c88ef0bff89c40b2517e8..54c64694df8bfe12d4e68c59b0f04f51
 +  "62b9f9130781e985": "Umbenennen oder verschieben"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index bc7dd999cb41971642e669c039421ce8983b702a..947e4d56eebd9f03793cca5a78da58d2508f8f79 100644
+index 2afe9d1083f29628a3a945eee288804288bda4ec..142dc4e7f67c22486c4db430cc608c7fc9d552e4 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -12730,5 +12730,32 @@
+@@ -12724,5 +12724,32 @@
    "76185a608b08fc36": "Could not install gcode",
    "f3c9d571827c4a3d": "Could not remove gcode",
    "12c34fefa04d0e49": ["Run G Code's CLI as `gcode` from any terminal in WSL (", ["distro"], ")."],
@@ -2748,10 +2748,10 @@ index bc7dd999cb41971642e669c039421ce8983b702a..947e4d56eebd9f03793cca5a78da58d2
 +  "62b9f9130781e985": "Rename or move"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 6afef1fcca7cd1bdd5c689226b65a09cada65a2e..b390f346fe976baa82136616663acdf4f67bd06d 100644
+index a005c2ea8612413783989072e16ad9d4fca2c7b7..410fb29dc37336ad140386eb52d374adc56a0ffe 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -13270,5 +13270,32 @@
+@@ -13264,5 +13264,32 @@
    "76185a608b08fc36": "No se pudo instalar gcode",
    "f3c9d571827c4a3d": "No se pudo quitar gcode",
    "12c34fefa04d0e49": ["Ejecuta la CLI de G Code como `gcode` desde cualquier terminal en WSL (", ["distro"], ")."],
@@ -2786,10 +2786,10 @@ index 6afef1fcca7cd1bdd5c689226b65a09cada65a2e..b390f346fe976baa82136616663acdf4
 +  "62b9f9130781e985": "Renombrar o mover"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index a85039804f926adbf55da798091d552a676025a2..b0c6ac8ff8ef58fae8a83f8b4762e4123f91bcf8 100644
+index 1418944dcb7ecfd0d72a3da7ac20950e554e58ce..fc907c8562dd5178527deca5bb47e309dd3cf140 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -13323,5 +13323,32 @@
+@@ -13317,5 +13317,32 @@
    "76185a608b08fc36": "Impossible d’installer gcode",
    "f3c9d571827c4a3d": "Impossible de supprimer gcode",
    "12c34fefa04d0e49": ["Exécutez la CLI de G Code sous le nom `gcode` depuis n’importe quel terminal dans WSL (", ["distro"], ")."],
@@ -2824,10 +2824,10 @@ index a85039804f926adbf55da798091d552a676025a2..b0c6ac8ff8ef58fae8a83f8b4762e412
 +  "62b9f9130781e985": "Renommer ou déplacer"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 100897a9c28cb77bc62313a0090b5f4c8905d865..334aaaff8ebc3e71b4c4567433773c51d2b64216 100644
+index c6d87c57ca6337dc39cf9b6e5c0d2c495a5ff47b..c3c48f4b6a3a8d09edb61371325af9ecafe2f264 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -13346,5 +13346,32 @@
+@@ -13340,5 +13340,32 @@
    "76185a608b08fc36": "gcode をインストールできませんでした",
    "f3c9d571827c4a3d": "gcode を削除できませんでした",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ") のどのターミナルからでも、G Code の CLI を `gcode` として実行できるようにします。"],
@@ -2862,10 +2862,10 @@ index 100897a9c28cb77bc62313a0090b5f4c8905d865..334aaaff8ebc3e71b4c4567433773c51
 +  "62b9f9130781e985": "名前の変更または移動"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 3488515b8c5e0e85424eb0a782c3c6548e5f77c5..95249f9e553355188579265a4fb741c9b9753415 100644
+index 8e288ed6450e16035dccc2a7a8568ee00f79a209..bf9c0192d6dd63c9c5fa83c4a6b36f17cf923114 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -12504,5 +12504,32 @@
+@@ -12498,5 +12498,32 @@
    "76185a608b08fc36": "gcode를 설치할 수 없습니다",
    "f3c9d571827c4a3d": "gcode를 제거할 수 없습니다",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ")의 어느 터미널에서나 G Code의 CLI를 `gcode`로 실행합니다."],
@@ -2900,10 +2900,10 @@ index 3488515b8c5e0e85424eb0a782c3c6548e5f77c5..95249f9e553355188579265a4fb741c9
 +  "62b9f9130781e985": "이름 변경 또는 이동"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5660340d534c7bacf0071faae5e9648511b249c5..2a9f873bde90a907a8134e382ce72b68c88dc319 100644
+index 5e7434d8bda7d27dd52e04af9cf34ad35a80643d..208cc9c45a0063931e3cc7eaba17b65a1cb4293e 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -14137,5 +14137,32 @@
+@@ -14131,5 +14131,32 @@
    "76185a608b08fc36": "Nie udało się zainstalować gcode",
    "f3c9d571827c4a3d": "Nie udało się usunąć gcode",
    "12c34fefa04d0e49": ["Uruchamiaj CLI G Code jako `gcode` z dowolnego terminala w WSL (", ["distro"], ")."],
@@ -2938,10 +2938,10 @@ index 5660340d534c7bacf0071faae5e9648511b249c5..2a9f873bde90a907a8134e382ce72b68
 +  "62b9f9130781e985": "Zmień nazwę lub przenieś"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index fd381acdeeb22e4cf8e3abea89c36a5c66843cdb..3242c9b969e0b585db0063e2427413d7e587573e 100644
+index 286430512ed22dc373b982372a4ae54ddb34e150..f0963272f3e3a9d187c693e377399e877c932182 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -13224,5 +13224,32 @@
+@@ -13218,5 +13218,32 @@
    "76185a608b08fc36": "Não foi possível instalar o gcode",
    "f3c9d571827c4a3d": "Não foi possível remover o gcode",
    "12c34fefa04d0e49": ["Execute o CLI do G Code como `gcode` em qualquer terminal no WSL (", ["distro"], ")."],
@@ -2976,10 +2976,10 @@ index fd381acdeeb22e4cf8e3abea89c36a5c66843cdb..3242c9b969e0b585db0063e2427413d7
 +  "62b9f9130781e985": "Renomear ou mover"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 5d10e84a2ea55b71e4993f92ae16cdd9f2238669..076778291f8ce58f7143372e9d801215964e9621 100644
+index 0207fbeed8c2c528bc1e26f79c0c03ba406b9fff..3d67758988b8d882f0c182b4a98a251665b94d3f 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -14019,5 +14019,32 @@
+@@ -14013,5 +14013,32 @@
    "76185a608b08fc36": "Не удалось установить gcode",
    "f3c9d571827c4a3d": "Не удалось удалить gcode",
    "12c34fefa04d0e49": ["Запускайте CLI G Code как `gcode` из любого терминала в WSL (", ["distro"], ")."],
@@ -3014,10 +3014,10 @@ index 5d10e84a2ea55b71e4993f92ae16cdd9f2238669..076778291f8ce58f7143372e9d801215
 +  "62b9f9130781e985": "Переименовать или переместить"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index e9149d5e7883c6da6c6835eea6b11ed8f0aaa24b..b9fa1f394d268eaa5878a96c1db0d2e01306f9df 100644
+index 53a7e343d106672d098b46e345d244bd607154a5..6d4e5ed16fca41610afc6f45953f14355d490342 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -13004,5 +13004,32 @@
+@@ -12998,5 +12998,32 @@
    "76185a608b08fc36": "Kunde inte installera gcode",
    "f3c9d571827c4a3d": "Kunde inte ta bort gcode",
    "12c34fefa04d0e49": ["Kör G Codes CLI som `gcode` från valfri terminal i WSL (", ["distro"], ")."],
@@ -3052,10 +3052,10 @@ index e9149d5e7883c6da6c6835eea6b11ed8f0aaa24b..b9fa1f394d268eaa5878a96c1db0d2e0
 +  "62b9f9130781e985": "Byt namn eller flytta"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 687b250a7f593e598d1d0dfcbadb9b288f135bc3..fa468b2d3d23ab203028d014528724188072dbb4 100644
+index 660d551037795cdfff6a44940b02e188c27f28c3..bcc5400600b151f41bc3f55b6106ddafc6596598 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -12291,5 +12291,32 @@
+@@ -12285,5 +12285,32 @@
    "76185a608b08fc36": "无法安装 gcode",
    "f3c9d571827c4a3d": "无法移除 gcode",
    "12c34fefa04d0e49": ["在 WSL (", ["distro"], ") 的任意终端通过 `gcode` 运行 G Code 的 CLI。"],
