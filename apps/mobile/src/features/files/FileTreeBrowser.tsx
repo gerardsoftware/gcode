@@ -5,7 +5,16 @@ import type { ProjectEntry } from "@t3tools/contracts/project";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { T, useGT } from "gt-react-native";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  type ReactNode,
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Platform, Pressable, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 
@@ -19,6 +28,10 @@ import {
   type FileTreeNode,
   type VisibleFileTreeNode,
 } from "./fileTree";
+
+export const FileTreeActionsContext = createContext<((entry?: ProjectEntry) => ReactNode) | null>(
+  null,
+);
 
 const fileTreeCache = new WeakMap<ReadonlyArray<ProjectEntry>, ReadonlyArray<FileTreeNode>>();
 const OPTIMISTIC_SELECTION_TIMEOUT_MS = 1_000;
@@ -54,58 +67,62 @@ const FileTreeRow = memo(function FileTreeRow(props: {
 }) {
   const { path, name, kind, handlers } = props;
   const gt = useGT();
+  const renderActions = useContext(FileTreeActionsContext);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={path}
-      accessibilityState={{ selected: props.selected }}
-      onPressIn={() => {
-        if (kind === "file") {
-          handlers.onPreviewFile(path);
-        }
-      }}
-      onPress={() => {
-        if (kind === "directory") {
-          handlers.onPressDirectory(path, !props.expanded);
-          return;
-        }
-        handlers.onPressFile(path);
-      }}
-      className={cn(
-        "mx-2 min-h-[46px] flex-row items-center gap-2 rounded-[12px] px-2 active:bg-subtle android:min-h-[48px]",
-        props.selected && "bg-thread-selected",
-      )}
-      style={{ paddingLeft: 8 + props.depth * 18 }}
-    >
-      {kind === "directory" ? (
-        <SymbolView
-          name={props.expanded ? "chevron.down" : "chevron.right"}
-          size={12}
-          tintColorClassName="accent-icon-muted"
-          type="monochrome"
-        />
-      ) : (
-        <View className="w-3" />
-      )}
-      <PierreEntryIcon path={path} kind={kind} size={17} />
-      <Text
+    <View className="flex-row items-center pr-2">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={path}
+        accessibilityState={{ selected: props.selected }}
+        onPressIn={() => {
+          if (kind === "file") {
+            handlers.onPreviewFile(path);
+          }
+        }}
+        onPress={() => {
+          if (kind === "directory") {
+            handlers.onPressDirectory(path, !props.expanded);
+            return;
+          }
+          handlers.onPressFile(path);
+        }}
         className={cn(
-          "min-w-0 flex-1 text-sm leading-normal",
-          props.selected
-            ? "font-t3-bold text-thread-selected-foreground"
-            : props.ignored
-              ? "font-t3-medium text-foreground-tertiary"
-              : "font-t3-medium text-foreground-secondary",
+          "ml-2 min-h-[46px] min-w-0 flex-1 flex-row items-center gap-2 rounded-[12px] px-2 active:bg-subtle android:min-h-[48px]",
+          props.selected && "bg-thread-selected",
         )}
-        numberOfLines={1}
+        style={{ paddingLeft: 8 + props.depth * 18 }}
       >
-        {name}
-      </Text>
-      {kind === "directory" && props.expanded && props.loading ? (
-        <AppActivityIndicator size="small" accessibilityLabel={gt`Loading ${{ name }}`} />
-      ) : null}
-    </Pressable>
+        {kind === "directory" ? (
+          <SymbolView
+            name={props.expanded ? "chevron.down" : "chevron.right"}
+            size={12}
+            tintColorClassName="accent-icon-muted"
+            type="monochrome"
+          />
+        ) : (
+          <View className="w-3" />
+        )}
+        <PierreEntryIcon path={path} kind={kind} size={17} />
+        <Text
+          className={cn(
+            "min-w-0 flex-1 text-sm leading-normal",
+            props.selected
+              ? "font-t3-bold text-thread-selected-foreground"
+              : props.ignored
+                ? "font-t3-medium text-foreground-tertiary"
+                : "font-t3-medium text-foreground-secondary",
+          )}
+          numberOfLines={1}
+        >
+          {name}
+        </Text>
+        {kind === "directory" && props.expanded && props.loading ? (
+          <AppActivityIndicator size="small" accessibilityLabel={gt`Loading ${{ name }}`} />
+        ) : null}
+      </Pressable>
+      {renderActions?.({ path, kind })}
+    </View>
   );
 });
 
@@ -126,12 +143,13 @@ export function FileTreeBrowser(props: {
   readonly loadingDirectories: ReadonlySet<string>;
   readonly onLoadDirectory: (path: string, retry?: boolean) => void;
   readonly onPreviewFile?: (path: string) => void;
-  readonly onRefresh: () => void;
+  readonly onRefresh: () => void | Promise<unknown>;
   readonly onSelectFile: (path: string) => void;
   readonly bottomPadding?: number;
 }) {
   const { expandedPaths, setExpandedPaths } = props;
   const gt = useGT();
+  const renderActions = useContext(FileTreeActionsContext);
   const [pendingSelection, setPendingSelection] = useState<{
     readonly path: string;
     readonly selectedPathAtPress: string | null;
@@ -269,11 +287,17 @@ export function FileTreeBrowser(props: {
       extraData={extraData}
       contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 + (props.bottomPadding ?? 0) }}
       refreshControl={
-        <RefreshControl refreshing={props.isRefreshing} onRefresh={props.onRefresh} />
+        <RefreshControl
+          refreshing={props.isRefreshing}
+          onRefresh={async () => {
+            await props.onRefresh();
+          }}
+        />
       }
       renderItem={renderItem}
       ListHeaderComponent={
         <>
+          {renderActions?.()}
           {props.error && props.entries.length > 0 ? (
             <Text accessibilityRole="alert" className="mx-4 my-2 text-xs text-foreground-muted">
               {props.error}
