@@ -1185,7 +1185,7 @@ index b70465c0ce7bede1d4ecb2baff01dc6ee321f5a2..140241bba05a5e4b512930d623a98073
    kind: Schema.Literal("emoji"),
    emoji: ProjectEmoji,
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 5374344020f783240e7b06d36c89250cd90dc53b..3119a59d57bfbe154981006656bd20fa5c2f6bda 100644
+index d010edda0e7421335c966967f3d2c7ed838906b8..8e2eb1736ce54de753702e647204420b97f7f0b4 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
 @@ -223,6 +223,7 @@
@@ -1196,9 +1196,9 @@ index 5374344020f783240e7b06d36c89250cd90dc53b..3119a59d57bfbe154981006656bd20fa
      "./assistantInsights": "./src/assistantInsights.ts",
      "./hostRequest": "./src/hostRequest.ts",
      "./turnFoldReplies": "./src/turnFoldReplies.ts"
-@@ -239,6 +240,7 @@
+@@ -238,6 +239,7 @@
+     "gt-i18n": "12.0.0",
      "hast-util-sanitize": "^5.0.2",
-     "jsonc-parser": "catalog:",
      "jszip": "catalog:",
 +    "lucide-react": "catalog:",
      "mdast-util-directive": "catalog:",
@@ -1237,7 +1237,7 @@ index 0000000000000000000000000000000000000000..b616df8e803f7bf172c547a7449fcd45
 +  return iconComponents.has(icon) ? (icon as LucideIcon) : undefined;
 +}
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index e811ca7733d76b9d80b4e02d501c6495268d21b7..336339eb0ca87e55225bc7ffbe37f044f967cb71 100644
+index a1f46cfbb85ac9e1a9dd1b554b4f275060fcb9ec..ee3b555fb0a7221d836064e390afe06b1609fe10 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -273,6 +273,9 @@ catalogs:
@@ -1250,7 +1250,7 @@ index e811ca7733d76b9d80b4e02d501c6495268d21b7..336339eb0ca87e55225bc7ffbe37f044
      mdast-util-directive:
        specifier: 3.1.0
        version: 3.1.0
-@@ -1290,6 +1293,12 @@ importers:
+@@ -1293,6 +1296,12 @@ importers:
        proper-lockfile:
          specifier: 4.1.2
          version: 4.1.2
@@ -1263,7 +1263,7 @@ index e811ca7733d76b9d80b4e02d501c6495268d21b7..336339eb0ca87e55225bc7ffbe37f044
        smol-toml:
          specifier: 1.9.1
          version: 1.9.1
-@@ -1550,7 +1559,7 @@ importers:
+@@ -1553,7 +1562,7 @@ importers:
          specifier: ^0.18.2
          version: 0.18.10
        lucide-react:
@@ -1283,7 +1283,7 @@ index e811ca7733d76b9d80b4e02d501c6495268d21b7..336339eb0ca87e55225bc7ffbe37f044
          specifier: 'catalog:'
          version: 3.1.0(supports-color@8.1.1)
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 44fe219329b34a47adb6e80a6b2be32c6d3d66d5..25f4b35f1fcb631bd6f06233f6ca80f20f397b2b 100644
+index 1f2e0a7ce389f441334940f27c2b040beecafe99..67864e74c84f07ab629cb482b46b28fc3309618f 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
 @@ -89,6 +89,7 @@ catalog:
