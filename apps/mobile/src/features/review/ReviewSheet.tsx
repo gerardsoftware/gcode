@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { WorkspaceTabNavigation } from "../threads/WorkspaceTabNavigation";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -13,6 +14,7 @@ import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
 import {
   type Ref,
   type ReactElement,
+  use,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -517,6 +519,7 @@ type ReviewSheetProps = StaticScreenProps<{
 }>;
 
 export function ReviewSheet(props: ReviewSheetProps) {
+  const tab = use(WorkspaceTabNavigation);
   const gt = useGT();
   const reduceMotion = useReduceMotionEnabled();
   const { nativeReviewDiffStyle } = useAppearanceCodeSurface();
@@ -774,6 +777,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
     void retryEnvironment(environmentId);
   };
   const handleReturnToThread = () => {
+    if (tab) return tab.chat();
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
@@ -793,6 +797,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
     .join(" · ");
 
   const showChangedFilesPane =
+    !tab &&
     !showConnectionNotice &&
     selectedSection !== null &&
     parsedDiff.kind === "files" &&

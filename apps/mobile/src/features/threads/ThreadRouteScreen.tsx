@@ -1,5 +1,31 @@
 import * as Dialog from "../../components/ui/Dialog";
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import {
+  activeWorkspaceTab,
+  createThreadTabFamily,
+  visibleWorkspaceTabs,
+  workspaceTabCommandAction,
+  workspaceTabCommands,
+  workspaceTabsReducer,
+  type WorkspacePane,
+  type WorkspaceTab,
+  type WorkspaceTabAction,
+} from "@t3tools/client-runtime/workspace-tabs";
+import {
+  basename,
+  fileRoutePathSegments,
+  resolveWorkspaceRelativeFilePath,
+} from "../files/filePath";
+import { ReviewSheet } from "../review/ReviewSheet";
+import { ThreadFileScreen } from "../files/ThreadFilesRouteScreen";
+import { ThreadTerminalRouteScreen } from "../terminal/ThreadTerminalRouteScreen";
+import {
+  ThreadWorkspacePane,
+  ThreadWorkspaceTabs,
+  ThreadWorkspaceSidebar,
+} from "../layout/ThreadWorkspaceTabs";
+import { WorkspaceTabNavigation, ThreadTabLinks } from "./WorkspaceTabNavigation";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -143,12 +169,9 @@ import {
   THREAD_CONTENT_READY,
   threadSyncStatusLabel,
 } from "./threadContentPresentation";
-import {
-  Inspector,
-  useAdaptiveWorkspaceLayout,
-  useWorkspacePaneState,
-} from "../layout/AdaptiveWorkspaceLayout";
+import { Inspector, useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { ThreadFileNavigatorPane } from "../files/thread-file-navigator-pane";
+import { useWorkspacePaneState } from "../layout/adaptive-workspace-context";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import type { InspectorContent } from "../layout/inspector-panes";
 import {
@@ -170,7 +193,7 @@ import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./threa
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
 import { useStartSideChat } from "./useStartSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
-import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
+import type { ThreadInspectorTarget } from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
   forgetWorkspaceThread,
@@ -206,7 +229,22 @@ function useRouteConnectionState(
   return runtimeConnectionState ?? fallbackConnectionState;
 }
 const EMPTY_THREAD_KEYBOARD_COMMANDS: ReadonlyArray<never> = [];
-const AGENTS_THREAD_KEYBOARD_COMMANDS = ["agents"] as const;
+type TabTarget =
+  | { readonly kind: "files" | "git" | "agents" }
+  | {
+      readonly kind: "review";
+      readonly turnCount?: number | undefined;
+      readonly path?: string | undefined;
+    }
+  | { readonly kind: "file"; readonly path: string; readonly line?: number | undefined }
+  | { readonly kind: "terminal"; readonly terminalId?: string | undefined }
+  | { readonly kind: "preview"; readonly target: ThreadInspectorTarget };
+
+const threadTabs = createThreadTabFamily<TabTarget>();
+
+function fileTab(path: string, line?: number) {
+  return { id: `file:${path}`, target: { kind: "file", path, line } as const };
+}
 const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
 
 // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
@@ -745,6 +783,7 @@ function ThreadRouteContent(
   const gt = useGT();
   const m = useMessages();
   const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
+  const { panes, inspectorSheetOpen } = useWorkspacePaneState();
   const onReconnectEnvironment = useRetryEnvironment();
   const {
     selectedThread,
@@ -774,7 +813,93 @@ function ThreadRouteContent(
   );
   const detailHistory = useSelectedThreadDetailHistory();
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
-  const startSideChat = useStartSideChat();
+  const params = props.route.params ?? {};
+  const environmentIdRaw = firstRouteParam(params.environmentId);
+  const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
+  const threadId = firstRouteParam(params.threadId);
+  const routeThreadIdentity =
+    environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
+  const tabsEnabled = !props.inspectorPresentation && routeThreadIdentity !== null;
+  const tabsFocused = useIsFocused() && tabsEnabled;
+  const tabScope = tabsEnabled ? JSON.stringify([environmentId, threadId, selectedThreadCwd]) : "";
+  const tabAtom = threadTabs(tabScope);
+  const tabs = visibleWorkspaceTabs(
+    useAtomValue(tabAtom),
+    panes.auxiliaryPaneVisible || inspectorSheetOpen,
+  );
+  const dispatchTab = (action: WorkspaceTabAction<TabTarget>) => {
+    if (!tabsEnabled) return;
+    const current = appAtomRegistry.get(tabAtom);
+    const next = workspaceTabsReducer(
+      action.type === "entryChange"
+        ? current
+        : visibleWorkspaceTabs(current, panes.auxiliaryPaneVisible || inspectorSheetOpen),
+      action,
+    );
+    appAtomRegistry.set(tabAtom, next);
+    if (next.focused === "sidebar" && action.type !== "entryChange" && action.type !== "focus")
+      showInspector();
+  };
+  const focusPane = (pane: WorkspacePane) => {
+    if (tabs.focused !== pane) dispatchTab({ type: "focus", pane });
+  };
+  const openTool = (kind: "git" | "files" | "agents") =>
+    dispatchTab({
+      type: "open",
+      id: kind,
+      target: { kind },
+      ...(tabs.tabs.some((tab) => tab.id === kind) ? {} : { pane: "sidebar" }),
+    });
+  const openPreview = (target: ThreadInspectorTarget) => {
+    const id = JSON.stringify([
+      target.type,
+      target.environmentId,
+      target.threadId,
+      target.linked?.viaEnvironmentId,
+      target.url,
+      target.deviceKey,
+    ]);
+    dispatchTab({ type: "open", id, target: { kind: "preview", target }, pane: "sidebar" });
+  };
+  const openTabPreview = useStableCallback(openPreview);
+  const openFileInPane = (path: string, line?: number, pane: WorkspacePane = "main") => {
+    const relative = resolveWorkspaceRelativeFilePath(selectedThreadCwd, path);
+    const file = fileTab(relative ? projectPanelPath(relative) : path, line);
+    dispatchTab({
+      type: "open",
+      ...file,
+      ...(tabs.tabs.some((tab) => tab.id === file.id) ? {} : { pane }),
+    });
+  };
+  const openTabFile = useStableCallback((path: string, line?: number) =>
+    openFileInPane(path, line),
+  );
+  const openReview = useStableCallback((turnCount?: number, path?: string) => {
+    const id = JSON.stringify(["review", turnCount, path]);
+    dispatchTab({
+      type: "open",
+      id,
+      target: { kind: "review", turnCount, path },
+      ...(tabs.tabs.some((tab) => tab.id === id) ? {} : { pane: "main" }),
+    });
+  });
+  const [links] = useState(() => ({
+    openFile: openTabFile,
+    openPreview: openTabPreview,
+    openReview,
+  }));
+  const sideTab = activeWorkspaceTab(tabs, "sidebar");
+  const inspectorMode = sideTab?.target.kind ?? (props.renderInspector ? "route" : null);
+  const startSideChat = useStartSideChat(
+    props.inspectorPresentation
+      ? undefined
+      : (target) =>
+          openPreview({
+            type: "thread",
+            environmentId: target.environmentId,
+            threadId: target.threadId,
+          }),
+  );
   const missingWorkspace = useMissingWorkspace(selectedThread);
   const composer = useThreadComposerState({
     startSideChat,
@@ -900,33 +1025,15 @@ function ThreadRouteContent(
       params: { environmentId: selectedThread.environmentId, threadId: mergeBackTargetThreadId },
     });
   };
-  const params = props.route.params ?? {};
-  const environmentIdRaw = firstRouteParam(params.environmentId);
-  const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
-  const threadId = firstRouteParam(params.threadId);
-  const routeThreadIdentity =
-    environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
-  // The chosen mode survives thread switches; "route" only applies while the route
-  // supplies an inspector, which is also the default whenever it does.
-  const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
   const previewTarget = props.inspectorPresentation ? undefined : params.inspector;
-  const inspectorMode = (() => {
-    if (previewTarget) return "preview";
-    const mode =
-      props.renderInspector === undefined
-        ? chosenInspectorMode === "route"
-          ? null
-          : chosenInspectorMode
-        : chosenInspectorMode === null || chosenInspectorMode === "route"
-          ? "route"
-          : chosenInspectorMode;
-    return mode === "files" && selectedThreadCwd === null ? null : mode;
-  })();
-  const revealPreview = useEffectEvent(() => showInspector());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the workspace navigator's inspector pane when route params bring a preview target
+  const revealPreview = useEffectEvent((target: ThreadInspectorTarget) => {
+    openPreview(target);
+    navigation.setParams({ inspector: undefined });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consumes a preview request delivered by the native navigation stack
   useEffect(() => {
-    if (previewTarget) revealPreview();
-  }, [previewTarget]);
+    if (previewTarget && tabsEnabled) revealPreview(previewTarget);
+  }, [previewTarget, tabsEnabled]);
   const routeEnvironmentRuntime = useRemoteEnvironmentRuntime(environmentId);
   const routeConnectionState = useRouteConnectionState(
     environmentId,
@@ -996,127 +1103,239 @@ function ThreadRouteContent(
       : { environmentId: selectedThread.environmentId, threadId: selectedThread.id };
   const gitActionProgress = useGitActionProgress(gitActionProgressTarget, gitActionThreadRef);
 
-  const handleOpenGitInspector = () => {
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("git");
-    showInspector();
-  };
+  const handleOpenGitInspector = () => openTool("git");
   const handleOpenFilesInspector = () => {
-    if (selectedThread === null || selectedThreadCwd === null) {
-      return;
-    }
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode(props.renderInspector === undefined ? "files" : "route");
-    showInspector();
+    if (selectedThreadCwd === null) return;
+    openTool("files");
   };
-  const handleOpenAgentsInspector = () => {
-    if (selectedThread === null) {
-      return;
-    }
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("agents");
-    showInspector();
+  const handleOpenAgentsInspector = () => openTool("agents");
+  const openTerminal = (requestedId?: string | null, pane?: WorkspacePane) => {
+    const terminalId = requestedId ?? terminalMenuSessions[0]?.terminalId;
+    const id = `terminal:${terminalId ?? ""}`;
+    dispatchTab({
+      type: "open",
+      id,
+      target: { kind: "terminal", terminalId },
+      ...(pane ? { pane } : tabs.tabs.some((tab) => tab.id === id) ? {} : { pane: "bottom" }),
+    });
   };
-  useHardwareKeyboardCommand(
-    props.inspectorPresentation ? EMPTY_THREAD_KEYBOARD_COMMANDS : AGENTS_THREAD_KEYBOARD_COMMANDS,
-    () => {
-      if (selectedThread === null || !navigation.isFocused()) return false;
-      handleOpenAgentsInspector();
-      return true;
-    },
-  );
-  const handleSelectInspectorFile = (path: string) => {
-    if (selectedThread === null) {
+  const handleOpenTerminal = (nextTerminalId?: string | null) => {
+    if (
+      !selectedThread ||
+      !selectedThreadProject?.workspaceRoot ||
+      (!readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope) &&
+        !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope))
+    ) {
       return;
     }
-    const params = {
+
+    if (tabsEnabled) return openTerminal(nextTerminalId);
+    void navigation.navigate("ThreadTerminal", {
       environmentId: String(selectedThread.environmentId),
       threadId: String(selectedThread.id),
-      path: projectPanelPath(path)
-        .split("/")
-        .filter((segment) => segment.length > 0),
-    };
-    navigation.navigate("ThreadFile", params);
+      ...(nextTerminalId ? { terminalId: nextTerminalId } : {}),
+    });
   };
-  const renderGitInspector = () => (
-    <GitOverviewSheet
-      presentation="inspector"
-      route={{ params: { environmentId: environmentId!, threadId: threadId! } }}
-    />
-  );
-  const renderAgentsInspector = () =>
-    environmentId !== null && threadId !== null ? (
-      <ThreadAgentsInspectorWhileVisible
-        key={`${environmentId}:${threadId}`}
-        active={inspectorMode === "agents"}
-        environmentId={environmentId}
-        threadId={ThreadId.make(threadId)}
+
+  const tabLabel = (target: TabTarget) => {
+    switch (target.kind) {
+      case "file":
+        return basename(target.path);
+      case "files":
+        return gt`Files`;
+      case "git":
+        return gt`Git`;
+      case "review":
+        return target.path ? basename(target.path) : gt`Review changes`;
+      case "agents":
+        return gt`Agents`;
+      case "terminal":
+        return (
+          terminalMenuSessions.find((session) => session.terminalId === target.terminalId)
+            ?.displayLabel ?? gt`Terminal`
+        );
+      case "preview":
+        return (
+          target.target.url ??
+          target.target.linked?.title ??
+          (target.target.type === "device" ? gt`Device` : gt`Thread`)
+        );
+    }
+  };
+  const tabBar =
+    tabsEnabled && (tabs.tabs.length > 0 || tabs.closed.length > 0) ? (
+      <ThreadWorkspaceTabs
+        state={tabs}
+        dispatch={dispatchTab}
+        label={tabLabel}
+        files={selectedThreadCwd !== null}
+        terminal={
+          Boolean(selectedThreadProject?.workspaceRoot) && (canReadTerminal || canOperateTerminal)
+        }
+        open={(kind) =>
+          kind === "terminal"
+            ? handleOpenTerminal()
+            : kind === "review"
+              ? openReview()
+              : openTool(kind)
+        }
       />
     ) : null;
-  const renderFilesInspector = () =>
-    selectedThread !== null && selectedThreadCwd !== null ? (
-      <InspectorSheetContext.Consumer>
-        {(closeInspectorSheet) => (
-          <ThreadFileNavigatorPane
-            cwd={selectedThreadCwd}
-            environmentId={selectedThread.environmentId}
-            projectName={selectedThreadProject?.title ?? gt`Files`}
-            selectedPath={null}
-            onSelectFile={(path) =>
-              closeInspectorSheet
-                ? closeInspectorSheet(() => handleSelectInspectorFile(path))
-                : handleSelectInspectorFile(path)
-            }
-          />
-        )}
-      </InspectorSheetContext.Consumer>
-    ) : null;
-  const renderPreviewInspector = () =>
-    previewTarget ? (
-      <ThreadInspectorPreviewWhileVisible
-        target={previewTarget}
-        onBack={previewTarget.fromAgents ? handleOpenAgentsInspector : undefined}
-        renderThread={(screen) => <ThreadRouteScreen {...screen} />}
-        onClose={toggleAuxiliaryPane}
-        onOpen={(inspector) => {
-          if (
-            inspector.type === "thread" &&
-            inspector.environmentId === environmentId &&
-            inspector.threadId === threadId
-          ) {
-            toggleAuxiliaryPane();
-            return;
-          }
-          navigation.setParams({
-            inspector:
-              previewTarget.fromAgents && inspector.fromAgents === undefined
-                ? { ...inspector, fromAgents: true }
-                : inspector,
-          });
-        }}
+  const paneKey = (id: string) => JSON.stringify([tabScope, id]);
+  const tabPane = (tab: WorkspaceTab<TabTarget>) => {
+    const { target, pane, id } = tab;
+    const close = () => dispatchTab({ type: "close", id });
+    const openFile = (path: string) =>
+      openFileInPane(path, undefined, pane === "sidebar" ? "main" : pane);
+    const render = () => {
+      if (!environmentId || !threadId) return null;
+      const ref = { environmentId, threadId: ThreadId.make(threadId) };
+      switch (target.kind) {
+        case "review":
+          return (
+            <ReviewSheet
+              route={{
+                params: {
+                  ...ref,
+                  ...(target.path ? { path: target.path } : {}),
+                  ...(target.turnCount === undefined ? {} : { turnCount: target.turnCount }),
+                },
+              }}
+            />
+          );
+        case "git":
+          return (
+            <ThreadTabLinks value={links}>
+              <GitOverviewSheet presentation="inspector" route={{ params: ref }} />
+            </ThreadTabLinks>
+          );
+        case "agents":
+          return (
+            <ThreadTabLinks value={links}>
+              <ThreadAgentsSheet presentation="inspector" route={{ params: ref }} />
+            </ThreadTabLinks>
+          );
+        case "files":
+          return selectedThreadCwd !== null ? (
+            <InspectorSheetContext.Consumer>
+              {(dismiss) => (
+                <ThreadFileNavigatorPane
+                  cwd={selectedThreadCwd}
+                  environmentId={environmentId}
+                  projectName={selectedThreadProject?.title ?? gt`Files`}
+                  selectedPath={null}
+                  onEntryChange={(change) =>
+                    dispatchTab({
+                      type: "entryChange",
+                      ...change,
+                      filePath: (t) => (t.kind === "file" ? projectEntryPath(t.path) : undefined),
+                      rename: (_, path) => fileTab(projectPanelPath(path)),
+                    })
+                  }
+                  onSelectFile={(path) => {
+                    const select = () => openFile(projectPanelPath(path));
+                    if (dismiss) dismiss(select);
+                    else select();
+                  }}
+                />
+              )}
+            </InspectorSheetContext.Consumer>
+          ) : null;
+        case "file":
+          return (
+            <ThreadFileScreen
+              route={{
+                params: {
+                  ...ref,
+                  path: fileRoutePathSegments(target.path),
+                  ...(target.line ? { line: String(target.line) } : {}),
+                },
+              }}
+            />
+          );
+        case "terminal":
+          return (
+            <ThreadTerminalRouteScreen
+              route={{
+                params: { ...ref, ...(target.terminalId ? { terminalId: target.terminalId } : {}) },
+              }}
+            />
+          );
+        case "preview":
+          return (
+            <ThreadInspectorPreview
+              target={target.target}
+              onBack={target.target.fromAgents ? handleOpenAgentsInspector : undefined}
+              onClose={close}
+              onOpen={(next) =>
+                next.type === "thread" &&
+                next.environmentId === environmentId &&
+                next.threadId === threadId
+                  ? close()
+                  : openPreview(
+                      target.target.fromAgents && next.fromAgents === undefined
+                        ? { ...next, fromAgents: true }
+                        : next,
+                    )
+              }
+              renderThread={(screen) => <ThreadRouteScreen {...screen} />}
+            />
+          );
+      }
+    };
+    return {
+      key: paneKey(id),
+      render: () => {
+        const content = (
+          <InspectorSheetContext.Consumer>
+            {(dismiss) => {
+              const chat = () => dispatchTab({ type: "chat" });
+              return (
+                <WorkspaceTabNavigation
+                  value={{
+                    close,
+                    openFile,
+                    openTerminal: (next) => openTerminal(next, pane),
+                    chat: dismiss ? () => dismiss(chat) : chat,
+                  }}
+                >
+                  <InspectorContentScope>{render()}</InspectorContentScope>
+                </WorkspaceTabNavigation>
+              );
+            }}
+          </InspectorSheetContext.Consumer>
+        );
+        return pane === "sidebar" ? (
+          <ThreadWorkspaceSidebar tabs={tabBar} onFocus={() => focusPane(pane)}>
+            {content}
+          </ThreadWorkspaceSidebar>
+        ) : (
+          content
+        );
+      },
+    };
+  };
+  const embeddedTab = (pane: WorkspacePane) => {
+    const tab = activeWorkspaceTab(tabs, pane);
+    return tab ? (
+      <ThreadWorkspacePane
+        key={paneKey(tab.id)}
+        main={pane === "main"}
+        onFocus={() => focusPane(pane)}
+        pane={tabPane(tab)}
+        close={() => dispatchTab({ type: "close", id: tab.id })}
       />
     ) : null;
-  const inspectorContent: InspectorContent | null =
-    inspectorMode === null
-      ? null
-      : {
-          active: inspectorMode,
-          resetKeys: [routeThreadIdentity, selectedThreadCwd],
-          panes: [
-            ...(inspectorMode === "preview"
-              ? [
-                  {
-                    key: "preview",
-                    render: renderPreviewInspector,
-                  },
-                ]
-              : []),
-            { key: "files", render: renderFilesInspector, prewarm: true },
-            { key: "git", render: renderGitInspector, prewarm: true },
-            { key: "agents", render: renderAgentsInspector },
-            ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
-          ],
-        };
+  };
+  const inspectorContent: InspectorContent | null = sideTab
+    ? {
+        active: paneKey(sideTab.id),
+        resetKeys: [routeThreadIdentity, selectedThreadCwd],
+        panes: [tabPane(sideTab)],
+      }
+    : props.renderInspector
+      ? { active: "route", panes: [{ key: "route", render: props.renderInspector }] }
+      : null;
 
   const handleOpenConnectionEditor = () => {
     void navigation.navigate("Connections");
@@ -1181,23 +1400,6 @@ function ThreadRouteContent(
     });
   };
 
-  const handleOpenTerminal = (nextTerminalId?: string | null) => {
-    if (
-      !selectedThread ||
-      !selectedThreadProject?.workspaceRoot ||
-      (!readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope) &&
-        !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope))
-    ) {
-      return;
-    }
-
-    void navigation.navigate("ThreadTerminal", {
-      environmentId: String(selectedThread.environmentId),
-      threadId: String(selectedThread.id),
-      ...(nextTerminalId ? { terminalId: nextTerminalId } : {}),
-    });
-  };
-
   const handleOpenNewTerminal = () => {
     if (
       !selectedThread ||
@@ -1214,6 +1416,7 @@ function ThreadRouteContent(
         ? { uniqueSuffix: uuidv4() }
         : {}),
     });
+    if (tabsEnabled) return openTerminal(nextId);
     void navigation.navigate("ThreadTerminal", {
       environmentId: String(selectedThread.environmentId),
       threadId: String(selectedThread.id),
@@ -1267,17 +1470,39 @@ function ThreadRouteContent(
       },
     });
 
+    if (tabsEnabled) return openTerminal(targetTerminalId);
     void navigation.navigate("ThreadTerminal", {
       environmentId: String(selectedThread.environmentId),
       threadId: String(selectedThread.id),
       terminalId: targetTerminalId,
     });
   };
+  useHardwareKeyboardCommand(
+    tabsFocused && selectedThread
+      ? ["agents", "files", "terminal", "review", ...workspaceTabCommands(tabs)]
+      : EMPTY_THREAD_KEYBOARD_COMMANDS,
+    (command) => {
+      if (!navigation.isFocused() || !selectedThread) return false;
+      if (command === "agents") handleOpenAgentsInspector();
+      else if (command === "files") handleOpenFilesInspector();
+      else if (command === "terminal") handleOpenTerminal();
+      else if (command === "review") openReview();
+      else {
+        const action = workspaceTabCommandAction(tabs, command);
+        if (!action) return false;
+        if (inspectorSheetOpen && workspaceTabsReducer(tabs, action).focused !== "sidebar")
+          toggleAuxiliaryPane();
+        dispatchTab(action);
+      }
+      return true;
+    },
+  );
   const threadGitControlProps = {
     environmentId: environmentIdRaw ?? "",
     threadId: threadId ?? "",
     onOpenFilesInspector: selectedThreadCwd !== null ? handleOpenFilesInspector : undefined,
     onOpenGitInspector: handleOpenGitInspector,
+    ...(tabsEnabled ? { onOpenReview: openReview } : {}),
     onMergeBack:
       mergeBackTargetThreadId !== null && mergeBackRun !== null
         ? () => void handleMergeBack()
@@ -1665,6 +1890,17 @@ function ThreadRouteContent(
         onOpenPullRequest={openPullRequest}
       />
       <ThreadScreenBinding
+        workspace={
+          tabsEnabled
+            ? {
+                links,
+                focusChat: () => focusPane("main"),
+                main: embeddedTab("main"),
+                bottom: embeddedTab("bottom"),
+                tabs: tabBar,
+              }
+            : undefined
+        }
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
@@ -1679,7 +1915,13 @@ function ThreadRouteContent(
               activityMenu={activityMenu}
               hasThreadCwd={selectedThreadCwd !== null}
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
-              inspectorMode={inspectorMode}
+              inspectorMode={
+                inspectorMode === "terminal" ||
+                inspectorMode === "file" ||
+                inspectorMode === "review"
+                  ? null
+                  : inspectorMode
+              }
               onOpenFilesInspector={handleOpenFilesInspector}
               onReturnToThread={props.onReturnToThread}
             />
@@ -1800,28 +2042,5 @@ export function FullscreenThreadRouteScreen(
         inspectorPresentation={{ onClose: () => navigation.goBack() }}
       />
     </InspectorContentScope>
-  );
-}
-
-/** Reads the pane state itself, so a sidebar toggle doesn't re-render the whole thread screen. */
-function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspectorPreview>[0]) {
-  const { panes } = useWorkspacePaneState();
-  return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
-}
-
-/** Avoids keeping overview derivations and live timers active while the Agents pane is detached or hidden. */
-function ThreadAgentsInspectorWhileVisible(props: {
-  readonly active: boolean;
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-}) {
-  const { panes } = useWorkspacePaneState();
-  const closeInspectorSheet = use(InspectorSheetContext);
-  if (!props.active || (!panes.auxiliaryPaneVisible && closeInspectorSheet === null)) return null;
-  return (
-    <ThreadAgentsSheet
-      presentation="inspector"
-      route={{ params: { environmentId: props.environmentId, threadId: props.threadId } }}
-    />
   );
 }

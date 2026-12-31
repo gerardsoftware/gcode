@@ -490,11 +490,13 @@ function openMessageLink(
       );
       if (paths === null) return;
       const open = (filePath: string) =>
-        navigation.push("ThreadFile", {
-          ...threadRef,
-          path: filePath,
-          ...(target.line === undefined ? {} : { line: target.line }),
-        });
+        openInspectorPreview
+          ? openInspectorPreview({ type: "file", path: filePath, line: target.line })
+          : navigation.push("ThreadFile", {
+              ...threadRef,
+              path: filePath,
+              ...(target.line === undefined ? {} : { line: target.line }),
+            });
       const lookup = startReplyFileLookup(threadRef, reply, path, directory, workspaceRoot);
       if (lookup === null) {
         open(paths.open);

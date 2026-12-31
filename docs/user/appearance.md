@@ -69,3 +69,15 @@ Place a JPEG, PNG, or WebP file (up to 16 MB) next to a published theme file wit
 ```
 
 Delete the image file to remove it.
+
+## Views
+
+On web and desktop, each thread has three tab strips for views such as Files, Diff, Browser, and Terminal:
+
+- **Main panel**: click **+** next to the thread title to open a full-width tab. Click the thread title to return to the conversation; the thread keeps its draft and scroll position.
+- **Bottom panel**: open **+** next to the thread title and select **Split down**, or move a tab to the bottom panel. Closing the last tab in the bottom panel collapses it automatically.
+- **Side panel**: open **+** next to the thread title and select **Split right**, or click the right sidebar button, to open views beside the thread.
+
+Links clicked inside a panel open as tabs in that same panel (moving an existing tab there instead of duplicating it). Drag tabs between visible tab strips, or right-click a tab (or use the command palette) to move it to the main panel, bottom panel, or side panel. To close a view, hover over its tab and click **×**.
+
+On mobile, open a file or tool in a thread, then use its tab menu to move it to the main, bottom, or side panel. On smaller screens the side panel opens as a sheet. Choose **Chat** to return to the conversation or **Reopen closed tab** to restore the last view to its panel.

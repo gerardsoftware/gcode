@@ -129,9 +129,10 @@ function workspaceAssetResource(
  * apps/mobile's ThreadFile: full rich in-app viewer for source, Markdown, CSV/TSV, SVG,
  * pinch-zoomable images, PDF, Video, Audio, EPUB, HTML, and ZIP archives.
  */
-export function ThreadFileScreen() {
+export function ThreadFileScreen(props?: { readonly workspaceFile?: DetailRoutes["ThreadFile"] }) {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes, "ThreadFile">>();
-  const params = useRoute().params as DetailRoutes["ThreadFile"];
+  const routeParams = useRoute().params as DetailRoutes["ThreadFile"];
+  const params = props?.workspaceFile ?? routeParams;
   const [threadRef] = useState<ScopedThreadRef>(() => ({
     environmentId: params.environmentId,
     threadId: params.threadId,

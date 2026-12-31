@@ -8,11 +8,24 @@ import {
 } from "react";
 import { View } from "react-native";
 
+import { ThreadTabLinks, type TabLinks } from "./WorkspaceTabNavigation";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
 
+interface WorkspaceContent {
+  readonly links: TabLinks;
+  readonly focusChat: () => void;
+  readonly main?: ReactNode;
+  readonly bottom?: ReactNode;
+  readonly tabs?: ReactNode;
+}
+
 type ThreadScreenContent =
-  | { readonly props: ThreadDetailScreenProps; readonly header?: ReactNode }
+  | {
+      readonly props: ThreadDetailScreenProps;
+      readonly workspace?: WorkspaceContent | undefined;
+      readonly header?: ReactNode;
+    }
   | { readonly fallback: ReactNode; readonly header?: ReactNode };
 
 type Handler = (...args: never[]) => unknown;
@@ -68,8 +81,9 @@ function createThreadScreenStore() {
         ) as unknown as ThreadDetailScreenProps;
         const sameProps = shown !== null && shallowEqual(shown.props, props);
         // Unchanged props keep their identity, so only the header re-renders when it alone changed.
-        if (sameProps && shown.header === content.header) return;
-        next = { props: sameProps ? shown.props : props, header: content.header };
+        if (sameProps && shown.header === content.header && shown.workspace === content.workspace)
+          return;
+        next = { ...content, props: sameProps ? shown.props : props };
       }
       current = next;
       for (const listener of listeners) listener();
@@ -115,14 +129,26 @@ function ThreadScreenOutlet() {
   const store = useContext(ThreadScreenContext)!;
   const content = useSyncExternalStore(store.subscribe, store.getSnapshot);
   if (content === null) return null;
+  const workspace = "props" in content ? content.workspace : undefined;
   const screenProps = "props" in content ? content.props : null;
   const fallback = "fallback" in content ? content.fallback : null;
   return (
     <>
       {content.header}
-      <ScreenContent surface="canvas">
-        {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
-      </ScreenContent>
+      <View
+        className="flex-1"
+        onTouchStart={workspace?.focusChat}
+        style={workspace?.main ? { display: "none" } : undefined}
+      >
+        <ThreadTabLinks value={workspace?.links ?? null}>
+          <ScreenContent surface="canvas">
+            {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
+          </ScreenContent>
+        </ThreadTabLinks>
+      </View>
+      {workspace?.main}
+      {workspace?.bottom}
+      {workspace?.tabs}
     </>
   );
 }
@@ -144,12 +170,16 @@ export function ThreadScreenHost({ children }: { readonly children: ReactNode })
 /** Handler props reach the screen as stable functions; call them from handlers and effects only. */
 export function ThreadScreenBinding({
   header,
+  workspace,
   ...props
-}: ThreadDetailScreenProps & { readonly header?: ReactNode }) {
+}: ThreadDetailScreenProps & {
+  readonly header?: ReactNode;
+  readonly workspace?: WorkspaceContent | undefined;
+}) {
   const store = useContext(ThreadScreenContext)!;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the route's thread screen props to the external store the outlet reads
   useLayoutEffect(() => {
-    store.publish({ props, header });
+    store.publish({ props, header, workspace });
   });
   return null;
 }

@@ -1,7 +1,8 @@
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
-import { useRightPanelStore } from "../rightPanelStore";
+import { usePanePlacement } from "../lib/panePlacementContext";
+import { useRightPanelStore, withSurfacePlacement } from "../rightPanelStore";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
 import {
@@ -788,6 +789,7 @@ export function BranchToolbarBranchSelector({
     }
   };
 
+  const panePlacement = usePanePlacement();
   useImperativeHandle(
     ref,
     () => ({
@@ -992,7 +994,11 @@ export function BranchToolbarBranchSelector({
             number={prNumber}
             url={prUrl}
             status={prStatus}
-            onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
+            onOpenList={() =>
+              withSurfacePlacement(panePlacement, () =>
+                useRightPanelStore.getState().open(threadRef, "pull-requests"),
+              )
+            }
             onOpenPullRequest={(event, targetUrl = prUrl) => {
               if (targetUrl) openPrLink(event, targetUrl);
             }}
