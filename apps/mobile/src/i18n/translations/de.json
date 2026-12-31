@@ -8738,5 +8738,14 @@
   "54f10de18c86ea21": ["Noch ", ["free"], " frei, wo G Code seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."],
   "41f947ea98940909": "G Code, Threads",
   "cffe61a7519efb22": ["Basiert auf T3 Code ", ["version"]],
-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
+  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
+  "dc76c24b8740fb35": ["Aktionen für ", ["path"]],
+  "fadd26d61e42d7c7": "Neue Datei oder neuer Ordner",
+  "847c5a690474948e": "Gib einen Pfad relativ zum Arbeitsbereich ein. Fehlende Ordner werden erstellt.",
+  "50438f6f8c6a1bfd": "Erstellen",
+  "4f6036e5b926d4db": ["„", ["relativePath"], "“ samt Inhalt endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
+  "00a02b04650ef833": ["„", ["relativePath"], "“ endgültig löschen? Dies kann nicht rückgängig gemacht werden."],
+  "8e999a3e77c6d9cc": "Neue Datei",
+  "b746ff89419e03ef": "Neuer Ordner",
+  "62b9f9130781e985": "Umbenennen oder verschieben"
 }

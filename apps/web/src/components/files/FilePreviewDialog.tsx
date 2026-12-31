@@ -251,6 +251,7 @@ export function FilePreviewDialogHost(props: {
                     settleDialogFileReveal(threadKey, relativePath, revealRequestId)
                   }
                   onOpenFile={(path) => openFileLinkFromChat(threadRef, path, undefined)}
+                  onClearSelection={() => closeThreadOverlay(filePreviewDialogAtom)}
                   onNavigateFolder={(path) => openPanelFile(path || ".")}
                   folderTrail={undefined}
                   onPendingChange={props.onPendingChange}

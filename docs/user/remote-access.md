@@ -93,6 +93,8 @@ For remote-only desktop use, disable **Settings → Environments → Local envir
 
 ## Guest links
 
+Use `filesystem:write` to allow creating, editing, renaming, or deleting workspace files and folders.
+
 Enable **Settings → Labs → Guest links** and T3 Connect on the online host. Choose **Share with guest** in the thread menu. The link works in one browser for 24 hours without sign-in.
 
 **Guests see messages, files, reasoning and command output.** They can't browse the workspace or answer approvals. Review each proposed message and attachment before choosing **Send** (runs with the thread's permissions) or **Dismiss**. Choose **Stop sharing** in the thread or **Settings → Sharing & access → Shared threads** to revoke.
