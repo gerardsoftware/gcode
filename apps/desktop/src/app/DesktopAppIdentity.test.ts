@@ -145,19 +145,19 @@ const withIdentity = <A, E, R>(
 };
 
 describe("DesktopAppIdentity", () => {
-  it.effect("isolates the V2 profile even when the legacy V1 profile exists", () =>
+  it.effect("uses a G Code profile even when T3 Code has a profile", () =>
     withIdentity(
       Effect.gen(function* () {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-v2");
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/gcode-v2");
       }),
       { legacyPathExists: true },
     ),
   );
 
-  it.effect("uses the Beta runtime name and About panel title", () => {
+  it.effect("uses the G Code runtime name and About panel title", () => {
     const calls: ElectronAppCalls = {
       setAboutPanelOptions: [],
       setDockIcon: [],
@@ -169,8 +169,8 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         yield* identity.configure;
 
-        assert.strictEqual(calls.setName[0], "T3 Code Beta");
-        assert.strictEqual(calls.setAboutPanelOptions[0]?.applicationName, "T3 Code (Beta)");
+        assert.strictEqual(calls.setName[0], "G Code");
+        assert.strictEqual(calls.setAboutPanelOptions[0]?.applicationName, "G Code");
       }),
       { calls },
     );
