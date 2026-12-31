@@ -1,3 +1,5 @@
+import { readDesktopWslTarget } from "../connection/desktopWslTarget";
+import { copyWslPath } from "../connection/desktopWslPaths";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -179,9 +181,11 @@ export function useThreadActionMenu(input: {
       (thread.lastVisitedAt === undefined || canOperate);
     // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
     const wasPoppedOut = isThreadPoppedOut(threadRef);
+    const wsl = readDesktopWslTarget(threadRef.environmentId);
     const items = buildThreadActionMenuItems(
       {
         canOperate,
+        wsl: wsl !== null,
         canTriage: threadTriagePermitted(threadRef.environmentId),
         canFind: onFind !== undefined,
         // With Labs off, an open window still offers its way back.
@@ -378,6 +382,7 @@ export function useThreadActionMenu(input: {
           }
           return;
         }
+        case "copy-windows-path":
         case "copy-path": {
           const workspacePath =
             thread.worktreePath ??
@@ -397,7 +402,11 @@ export function useThreadActionMenu(input: {
             );
             return;
           }
-          copyPathToClipboard(workspacePath, { path: workspacePath });
+          if (wsl && action === "copy-windows-path") {
+            await copyWslPath(wsl, workspacePath, true);
+          } else {
+            copyPathToClipboard(workspacePath, { path: workspacePath });
+          }
           return;
         }
         case "copy-branch":

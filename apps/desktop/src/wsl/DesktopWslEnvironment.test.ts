@@ -28,7 +28,7 @@ import {
   buildWslRuntimeProbeScript,
   parseResolvedPath,
   parseWslRuntimeRoot,
-  windowsToWslPathImpl,
+  runWslPath,
   WslServiceRegistry,
   type WslServiceRegistryReader,
 } from "./DesktopWslEnvironment.ts";
@@ -518,7 +518,7 @@ describe("recheckAvailability", () => {
   });
 });
 
-describe("windowsToWslPathImpl", () => {
+describe("runWslPath", () => {
   it.effect("runs wslpath without a shell so folder names stay one literal argument", () =>
     Effect.gen(function* () {
       const spawned: Array<ChildProcess.Command> = [];
@@ -543,7 +543,7 @@ describe("windowsToWslPathImpl", () => {
         );
       });
 
-      const converted = yield* windowsToWslPathImpl("Ubuntu", "C:\\a$b & c;(d)").pipe(
+      const converted = yield* runWslPath("Ubuntu", "C:\\a$b & c;(d)").pipe(
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       );
 

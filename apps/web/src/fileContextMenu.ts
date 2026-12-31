@@ -3,6 +3,8 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { buildRemoteOpenUrl, type EditorId } from "@t3tools/contracts/editor";
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts/ipc";
 
+import { useDesktopWslTarget } from "./connection/desktopWslTarget";
+import { copyWslPath } from "./connection/desktopWslPaths";
 import { contextMenuSourceOf } from "./contextMenuSource";
 import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";
 import {
@@ -29,6 +31,8 @@ import { msg, useMessages } from "gt-react";
 import type { MessageResolver } from "./i18n/messages";
 
 export type FileContextMenuAction =
+  | "copy-linux-path"
+  | "copy-windows-path"
   | "reveal-in-folder"
   | "open"
   /** Submenu parent; never the activated id. */
@@ -61,19 +65,20 @@ function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): stri
 
 export interface FileContextMenuCapabilities {
   readonly revealLabel: string | undefined;
-  readonly canOpenDefault: boolean;
+  readonly canCopyWslPaths: boolean;
   readonly editorIds: ReadonlyArray<EditorId>;
 }
 
 function buildFileContextMenuItems(input: {
   readonly hasAbsolutePath: boolean;
+  readonly canOpenDefault: boolean;
   readonly capabilities: FileContextMenuCapabilities;
   readonly editorIcons: ReadonlyMap<EditorId, string>;
   readonly resolve: MessageResolver;
 }): readonly ContextMenuItem<FileContextMenuAction>[] {
   if (!input.hasAbsolutePath) return [];
   const items: ContextMenuItem<FileContextMenuAction>[] = [];
-  if (input.capabilities.canOpenDefault) {
+  if (input.canOpenDefault) {
     items.push({
       id: "open",
       label: input.resolve(msg({ context: "verb, opens a file" })`Open`),
@@ -102,6 +107,12 @@ function buildFileContextMenuItems(input: {
       }),
     });
   }
+  if (input.capabilities.canCopyWslPaths) {
+    items.push(
+      { id: "copy-linux-path", label: input.resolve(msg("Copy Linux path")) },
+      { id: "copy-windows-path", label: input.resolve(msg("Copy Windows path")) },
+    );
+  }
   return items;
 }
 
@@ -110,6 +121,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
   const configAtom = serverEnvironment.configValueAtom(environmentId);
   const resolve = useMessages();
 
+  const wsl = useDesktopWslTarget(environmentId);
   const remoteOpen = useRemoteOpenResolution(environmentId);
   const remoteCapableEditors = useRemoteCapableEditors();
   const mode = environmentId !== null && remoteOpen.isResolved ? remoteOpen.state.mode : null;
@@ -136,10 +148,23 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
   );
   const capabilities: FileContextMenuCapabilities = {
     revealLabel,
-    canOpenDefault: isLocalExec && availableEditors.includes("file-manager"),
+    canCopyWslPaths: isLocalExec && wsl !== null,
     editorIds: availableEditors,
   };
   const editorIcons = useEditorMenuIcons(availableEditors);
+
+  const canOpenDefault = (target: FileContextMenuTarget) =>
+    isLocalExec &&
+    availableEditors.includes("file-manager") &&
+    (wsl === null || target.isDirectory === true);
+  const buildItems = (target: FileContextMenuTarget) =>
+    buildFileContextMenuItems({
+      hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
+      canOpenDefault: canOpenDefault(target),
+      capabilities,
+      editorIcons,
+      resolve,
+    });
 
   const editorFailureTitle = (editor: EditorId) =>
     resolve(msg`Could not open in ${{ editor: editorDisplayName(editor, resolve) }}`);
@@ -153,12 +178,18 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
     const absolutePath = resolveFileContextMenuAbsolutePath(target);
     if (absolutePath === null || environmentId === null) return;
 
+    if (action === "copy-windows-path" || action === "copy-linux-path") {
+      if (wsl && capabilities.canCopyWslPaths && target.environmentId === environmentId) {
+        await copyWslPath(wsl, absolutePath, action === "copy-windows-path");
+      }
+      return;
+    }
     const reveal = action === "reveal-in-folder";
     const editor =
       action === "open" || reveal
         ? ("file-manager" as const)
         : (action.slice("editor:".length) as EditorId);
-    if (action === "open" && !capabilities.canOpenDefault) return;
+    if (action === "open" && !canOpenDefault(target)) return;
     if (reveal && capabilities.revealLabel === undefined) return;
     if (action !== "open" && !reveal && !capabilities.editorIds.includes(editor)) return;
 
@@ -201,12 +232,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
     source?: ContextMenuSource,
   ): Promise<void> => {
     const api = readLocalApi();
-    const items = buildFileContextMenuItems({
-      hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
-      capabilities,
-      editorIcons,
-      resolve,
-    });
+    const items = buildItems(target);
     const absolutePath = resolveFileContextMenuAbsolutePath(target);
     const canCopy = copyFile !== null && absolutePath !== null && target.isDirectory !== true;
     const menu = [
@@ -224,13 +250,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
   };
 
   return {
-    buildItems: (target: FileContextMenuTarget) =>
-      buildFileContextMenuItems({
-        hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
-        capabilities,
-        editorIcons,
-        resolve,
-      }),
+    buildItems,
     capabilities,
     activate,
     show,
