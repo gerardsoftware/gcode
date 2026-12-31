@@ -55,7 +55,7 @@ export type SideChatMessage = Pick<
  * it like any linked thread. Resolves false when the side chat did not start. `settings` are
  * what the parent's composer would send, which its thread gets only on its next send.
  */
-export function useStartSideChat() {
+export function useStartSideChat(onOpened?: (target: ScopedThreadRef) => void) {
   const m = useMessages();
   const gt = useGT();
   const confirmSideChatTurn = useAtomCommand(threadEnvironment.confirmSideChatTurn, {
@@ -66,6 +66,7 @@ export function useStartSideChat() {
   const setRuntimeMode = useAtomCommand(threadEnvironment.setRuntimeMode, { reportFailure: false });
   const startTurn = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
   const openLinkedThread = useOpenLinkedThread();
+  const openSideChat = onOpened ?? openLinkedThread;
 
   const alertFailure = (
     failure: Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>,
@@ -132,7 +133,7 @@ export function useStartSideChat() {
       const shell = readShell(targetThreadId);
       if (shell && threadRuntimeIsActive(shell.runtime))
         armActivity(message.titleSeed || shell.title);
-      openLinkedThread(targetRef);
+      openSideChat(targetRef);
       return true;
     }
     // Stored before sending so an app restart while the fork is in flight still resends it.
@@ -223,7 +224,7 @@ export function useStartSideChat() {
     }
     unconfirmedForks.clear(source, turnId, turnKey);
     armActivity(titleSeed || sideChat.title);
-    openLinkedThread(targetRef);
+    openSideChat(targetRef);
     return true;
   };
   return (

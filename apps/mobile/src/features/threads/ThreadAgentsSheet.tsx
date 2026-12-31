@@ -59,6 +59,7 @@ import { MetaSeparator, ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 
+import { ThreadTabLinks } from "./WorkspaceTabNavigation";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
@@ -276,6 +277,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const isInspector = props.presentation === "inspector";
   const navigation = useNavigation();
   const openInspector = useOpenThreadInspector();
+  const tabs = use(ThreadTabLinks);
   const openLinkedRead = useOpenLinkedThreadRead();
   const closeInspectorSheet = use(InspectorSheetContext);
   const insets = useSafeAreaInsets();
@@ -324,7 +326,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
     void Haptics.selectionAsync();
     if (child.linked !== undefined) {
-      if (closeInspectorSheet !== null) {
+      if (!tabs && closeInspectorSheet !== null) {
         closeInspectorSheet(() =>
           openLinkedRead(child, child.linked!, title, {
             source: target,
@@ -342,7 +344,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       return;
     }
     if (
-      closeInspectorSheet === null &&
+      (tabs || closeInspectorSheet === null) &&
       openInspector(target, {
         type: "thread",
         environmentId: child.environmentId,

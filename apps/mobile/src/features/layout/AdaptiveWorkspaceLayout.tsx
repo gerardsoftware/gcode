@@ -540,6 +540,7 @@ function AdaptiveWorkspaceLayoutContent(
     setInspectorSheetRoute(top?.key ?? null);
   };
   const handleOpenFilesCommand = () => {
+    if (props.workspaceRouteName === "Thread") return false;
     const activeThread = parseActiveThreadPath(pathname);
     if (!layout.usesSplitView || !fileInspector.supported || activeThread === null) {
       return false;
@@ -990,11 +991,19 @@ function AdaptiveWorkspaceLayoutContent(
     () => ({
       panes,
       fileInspector,
+      inspectorSheetOpen,
       primarySidebarSearchQuery,
       sidebarToggleable,
       sidebarByOrientation,
     }),
-    [panes, fileInspector, primarySidebarSearchQuery, sidebarToggleable, sidebarByOrientation],
+    [
+      panes,
+      fileInspector,
+      inspectorSheetOpen,
+      primarySidebarSearchQuery,
+      sidebarToggleable,
+      sidebarByOrientation,
+    ],
   );
 
   const inspectorSheet = (

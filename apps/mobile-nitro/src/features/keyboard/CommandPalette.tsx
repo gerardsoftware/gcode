@@ -1,3 +1,4 @@
+import { workspaceTabActions } from "@t3tools/client-runtime/workspace-tabs";
 import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
@@ -96,7 +97,11 @@ import {
   filterCommandPaletteItems,
   nextPaletteIndex,
 } from "./commandPaletteItems.ts";
-import { type HardwareKeyboardCommand, threadJumpIndex } from "./hardwareKeyboardCommands.ts";
+import {
+  getRegisteredHardwareKeyboardCommands,
+  type HardwareKeyboardCommand,
+  threadJumpIndex,
+} from "./hardwareKeyboardCommands.ts";
 
 export const PALETTE_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -577,7 +582,11 @@ function OpenCommandPaletteContent() {
     }
 
     if (activeThreadRef) {
+      const registered = getRegisteredHardwareKeyboardCommands();
       const threadActions = [
+        ...workspaceTabActions
+          .filter(({ command }) => registered.has(command))
+          .map(({ command, label }) => [command, m(label), ["tab", "panel"]] as const),
         ["agents", m(msg("Agents")), ["agents", "subagents", "workers"]],
         ["files", m(msg("Go to file")), ["open", "files", "browse", "search"]],
         ["terminal", m(msg("Open terminal")), ["shell", "console"]],

@@ -14,7 +14,7 @@ import {
   type StaticScreenProps,
 } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
-import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type ReactNode, use, useEffect, useId, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -65,6 +65,7 @@ import {
 } from "../layout/AdaptiveWorkspaceLayout";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { fileReturnToThread } from "../threads/thread-inspector-navigation";
+import { WorkspaceTabNavigation } from "../threads/WorkspaceTabNavigation";
 import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
 import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
@@ -677,8 +678,24 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
   );
 }
 
+function FileSelectionGuard(props: {
+  readonly selectingText: boolean;
+  readonly onCancel: () => void;
+}) {
+  const navigation = useNavigation();
+  usePreventRemove(props.selectingText, ({ data }) => {
+    props.onCancel();
+    // The re-dispatched action skips this guard, so "Return to chat" still leaves in one tap.
+    if (data.action.type !== "GO_BACK" && data.action.type !== "POP") {
+      navigation.dispatch(data.action);
+    }
+  });
+  return null;
+}
+
 export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   const navigation = useNavigation();
+  const tab = use(WorkspaceTabNavigation);
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const bottomInset = useUnadjustedBottomInset();
@@ -889,13 +906,6 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     // One selectable view lays out the whole text; past the 1 MB preview that stalls.
     fileContents.length <= 1024 * 1024;
   const selectingText = canSelectText && textSelectionPath === relativePath;
-  usePreventRemove(selectingText, ({ data }) => {
-    setTextSelectionPath(null);
-    // The re-dispatched action skips this guard, so "Return to chat" still leaves in one tap.
-    if (data.action.type !== "GO_BACK" && data.action.type !== "POP") {
-      navigation.dispatch(data.action);
-    }
-  });
   const canQuoteLines =
     threadId !== null &&
     resolvedActiveMode === "source" &&
@@ -962,6 +972,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
       );
       return;
     }
+    if (tab) return tab.openFile(segments.join("/"));
     const destination = {
       environmentId: String(environmentId),
       threadId: String(threadId),
@@ -992,15 +1003,16 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         }}
       />
     ) : undefined;
-  const inspector = fileInspector.supported ? (
-    <Inspector
-      content={{
-        active: "files",
-        resetKeys: [threadId, cwd],
-        panes: [{ key: "files", render: renderInspector }],
-      }}
-    />
-  ) : null;
+  const inspector =
+    !tab && fileInspector.supported ? (
+      <Inspector
+        content={{
+          active: "files",
+          resetKeys: [threadId, cwd],
+          panes: [{ key: "files", render: renderInspector }],
+        }}
+      />
+    ) : null;
   const withInspector = (content: ReactNode) => (
     <>
       {inspector}
@@ -1140,6 +1152,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   })();
 
   const handleReturnToThread = () => {
+    if (tab) return tab.chat();
     if (environmentId !== null && threadId !== null) {
       const { action, revealInspector } = fileReturnToThread(navigation.getState(), {
         environmentId: String(environmentId),
@@ -1151,6 +1164,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     }
   };
   const handleBack = () => {
+    if (tab) return selectingText ? setTextSelectionPath(null) : tab.close();
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
@@ -1239,11 +1253,17 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
 
   return withInspector(
     <View className="flex-1 bg-sheet">
+      {!tab && (
+        <FileSelectionGuard
+          selectingText={selectingText}
+          onCancel={() => setTextSelectionPath(null)}
+        />
+      )}
       <FileHeader
         title={basename(relativePath)}
         subtitle={headerSubtitle}
         activeMode={resolvedActiveMode}
-        fileInspectorSupported={fileInspector.supported}
+        fileInspectorSupported={!tab && fileInspector.supported}
         onBack={handleBack}
         onReturnToThread={handleReturnToThread}
         actions={fileMenuActions}

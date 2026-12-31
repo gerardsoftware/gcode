@@ -22,7 +22,7 @@ import { useContentTopInset, useUnadjustedBottomInset } from "../../components/u
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useAtomMount } from "@effect/atom-react";
 import { type M, msg, T, useGT, useMessages } from "gt-react-native";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { use, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -74,6 +74,7 @@ import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnection
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { TerminalSurface, type TerminalSurfaceHandle } from "./NativeTerminalSurface";
 import { getMobileTerminalTheme } from "./terminalTheme";
+import { WorkspaceTabNavigation } from "../threads/WorkspaceTabNavigation";
 import { useTerminalExitNavigation } from "./useTerminalExitNavigation";
 import {
   useInitialTerminalLaunchLocation,
@@ -431,6 +432,7 @@ function ThreadTerminal(props: {
   const nativeColumnMetrics = useNativeColumnLayoutMetrics();
   const contentTopInset = useContentTopInset();
   const navigation = useNavigation();
+  const tab = use(WorkspaceTabNavigation);
   const writeTerminal = useAtomCommand(terminalEnvironment.write, "terminal write");
   const clearTerminal = useAtomCommand(terminalEnvironment.clear, "terminal clear");
   const closeTerminal = useAtomCommand(terminalEnvironment.close, "terminal close");
@@ -483,6 +485,7 @@ function ThreadTerminal(props: {
   const exitNavigation = useTerminalExitNavigation({
     environmentId: String(selectedThread.environmentId),
     threadId: String(selectedThread.id),
+    onTabExit: tab?.close,
     readFallbackTerminalId: () =>
       previousLiveTerminalId({
         sessions: readLiveTerminalSessions(
@@ -740,6 +743,7 @@ function ThreadTerminal(props: {
       return;
     }
 
+    if (tab) return tab.openTerminal(nextTerminalId);
     navigation.dispatch(
       StackActions.replace("ThreadTerminal", {
         environmentId: String(selectedThread.environmentId),
@@ -750,6 +754,7 @@ function ThreadTerminal(props: {
   };
 
   const handleBack = () => {
+    if (tab) return tab.close();
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
@@ -785,18 +790,14 @@ function ThreadTerminal(props: {
       return;
     }
 
-    navigation.dispatch(
-      StackActions.replace("ThreadTerminal", {
-        environmentId: String(selectedThread.environmentId),
-        threadId: String(selectedThread.id),
-        terminalId: nextOpenTerminalId({
-          listedTerminalIds: terminalMenuSessions.map((session) => session.terminalId),
-          activeRouteTerminalId: terminalId,
-          ...(knownSessions === null ||
-          !readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope)
-            ? { uniqueSuffix: uuidv4() }
-            : {}),
-        }),
+    handleSelectTerminal(
+      nextOpenTerminalId({
+        listedTerminalIds: terminalMenuSessions.map((session) => session.terminalId),
+        activeRouteTerminalId: terminalId,
+        ...(knownSessions === null ||
+        !readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope)
+          ? { uniqueSuffix: uuidv4() }
+          : {}),
       }),
     );
   };
@@ -892,7 +893,8 @@ function ThreadTerminal(props: {
           onClose={() => setCapturedOutput(null)}
           onAttach={() => {
             setCapturedOutput(null);
-            if (navigation.canGoBack()) navigation.goBack();
+            if (tab) tab.chat();
+            else if (navigation.canGoBack()) navigation.goBack();
           }}
         />
       ) : null}

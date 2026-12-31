@@ -8608,5 +8608,17 @@
   "00a02b04650ef833": ["Supprimer définitivement « ", ["relativePath"], " » ? Cette action est irréversible."],
   "8e999a3e77c6d9cc": "Nouveau fichier",
   "b746ff89419e03ef": "Nouveau dossier",
-  "62b9f9130781e985": "Renommer ou déplacer"
+  "62b9f9130781e985": "Renommer ou déplacer",
+  "55dfbfecd6745493": "Panneau principal",
+  "1eaa8cb66bacddf7": "Panneau inférieur",
+  "8467ff4782eb3d00": "Panneau latéral",
+  "cd04c4ccb9803931": "Onglets",
+  "77e088ca747bb79e": "Onglet suivant",
+  "75965b85fbf0a894": "Onglet précédent",
+  "641da20a65c0e777": "Rouvrir l’onglet fermé",
+  "8e9597fe7a040ae4": "Déplacer vers le panneau principal",
+  "1941ca332a4e7ab3": "Déplacer vers le panneau inférieur",
+  "59bfd3ac51b46785": "Déplacer vers le panneau latéral",
+  "c367eebfba5f8a58": "Git",
+  "1764defd1d3b1deb": "Appareil"
 }

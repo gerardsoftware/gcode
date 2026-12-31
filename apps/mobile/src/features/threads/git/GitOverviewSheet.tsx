@@ -1,3 +1,4 @@
+import { ThreadTabLinks } from "../WorkspaceTabNavigation";
 import * as Dialog from "../../../components/ui/Dialog";
 import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
 import {
@@ -86,6 +87,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const presentation = props.presentation ?? "sheet";
   const isInspector = presentation === "inspector";
   const closeInspectorSheet = use(InspectorSheetContext);
+  const tabs = use(ThreadTabLinks);
   const presentRoute = (present: () => void) =>
     closeInspectorSheet ? closeInspectorSheet(present) : present();
   const environmentId = EnvironmentId.make(props.route.params.environmentId);
@@ -376,6 +378,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const behindCount = gitStatus.data?.behindCount ?? 0;
 
   const openReview = () => {
+    if (tabs) return presentRoute(() => tabs.openReview());
     const repositoryPath = repository?.key;
     if (repositoryPath) {
       setReviewSelectedSectionIdForThread(

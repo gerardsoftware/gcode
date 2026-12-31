@@ -3,6 +3,7 @@ import { createContext, use } from "react";
 
 import { resolveMobileSideThreadPresentation } from "@t3tools/client-runtime/side-thread";
 
+import { ThreadTabLinks } from "./WorkspaceTabNavigation";
 import { useWorkspacePaneState } from "../layout/AdaptiveWorkspaceLayout";
 
 export type ThreadInspectorMode = "route" | "git" | "files" | "agents" | "preview";
@@ -32,10 +33,15 @@ export function useOpenThreadInspector() {
   const navigation = useNavigation();
   const { fileInspector } = useWorkspacePaneState();
   const openInInspector = use(ThreadInspectorNavigationContext);
+  const tabs = use(ThreadTabLinks);
   return (
     source: { readonly environmentId: string; readonly threadId: string },
     target: ThreadInspectorTarget,
   ) => {
+    if (tabs && isNearestThreadRoute(navigation.getState(), source)) {
+      tabs.openPreview(target);
+      return true;
+    }
     const presentation = resolveMobileSideThreadPresentation({
       inspectorAvailable: fileInspector.supported,
     });
