@@ -20,7 +20,7 @@ export interface CdpRelayTarget {
   readonly url: () => string;
   readonly title: () => string;
   readonly userAgent: () => string;
-  /** The desktop and its server share a disk; download paths need no translation. */
+  /** The host converts the server's directory into a path Electron can write. */
   readonly setDownloadDirectory: (directory: string | null) => void;
 }
 

@@ -13,7 +13,10 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
-import { rendersServerTabNatively } from "../../browser/previewRuntime";
+import {
+  desktopBrowserEnvironmentIdsAtom,
+  rendersServerTabNatively,
+} from "../../browser/previewRuntime";
 import { getClientSettings } from "../../hooks/useSettings";
 import {
   browserMiniPlayerSource,
@@ -43,7 +46,6 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deviceEnvironment } from "../../state/device";
 import { readEnvironmentSupportsServerBrowser } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
-import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { environmentSummaries } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
 
@@ -210,7 +212,7 @@ function followThread(
           next.desktopByTabId[session.tabId]?.pictureInPicture ||
           !rendersServerTabNatively(
             threadRef.environmentId,
-            appAtomRegistry.get(primaryEnvironmentIdAtom),
+            appAtomRegistry.get(desktopBrowserEnvironmentIdsAtom),
             session,
           ) ||
           !isOffscreen?.(rightPanelHostRef(threadRef))

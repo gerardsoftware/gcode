@@ -1,5 +1,7 @@
 import { isEditableFocused } from "../lib/editableFocus";
 import { isScopedSelectAllEvent } from "../lib/selectAll";
+import { readDesktopWslTarget } from "../connection/desktopWslTarget";
+import { copyWslPath } from "../connection/desktopWslPaths";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -1462,11 +1464,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const api = readLocalApi();
       if (!api) return;
       void (async () => {
+        const wsl = readDesktopWslTarget(group.environmentId);
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
               { id: "new-thread", label: gt`New thread` },
-              { id: "copy-path", label: gt`Copy path` },
+              { id: "copy-path", label: wsl ? gt`Copy Linux path` : gt`Copy path` },
+              ...(wsl ? [{ id: "copy-windows-path", label: gt`Copy Windows path` }] : []),
               ...(canPinProject(group)
                 ? [
                     group.pinned
@@ -1484,6 +1488,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         switch (clicked.value) {
           case "new-thread":
             startThreadInProjectFolder(group);
+            return;
+          case "copy-windows-path":
+            if (wsl) await copyWslPath(wsl, group.workspaceRoot, true);
             return;
           case "copy-path":
             copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
@@ -3423,10 +3430,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const workspacePath =
           session.worktreePath ??
           projectByKey.get(`${session.environmentId}:${session.projectId}`)?.workspaceRoot;
+        const wsl = readDesktopWslTarget(session.environmentId);
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildDraftActionMenuItems(
               {
+                wsl: wsl !== null,
                 hasPath: Boolean(workspacePath),
                 hasBranch: Boolean(session.branch),
                 hasProject: projectGroup != null,
@@ -3445,6 +3454,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 environmentId: session.environmentId,
                 projectId: session.projectId,
               });
+            return;
+          case "copy-windows-path":
+            if (wsl && workspacePath) await copyWslPath(wsl, workspacePath, true);
             return;
           case "copy-path":
             if (workspacePath) copyPathToClipboard(workspacePath, { path: workspacePath });
@@ -3517,11 +3529,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           (thread.lastVisitedAt === undefined || canOperate);
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
+        const wsl = readDesktopWslTarget(thread.environmentId);
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildSidebarThreadMenuItems(
               {
                 canOperate,
+                wsl: wsl !== null,
                 canTriage: threadTriagePermitted(threadRef.environmentId),
                 ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
                   ? { grouped: !!thread.group }
@@ -3664,6 +3678,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "mark-unread":
             markThreadUnread(threadRef);
             return;
+          case "copy-windows-path":
           case "copy-path":
             if (!threadWorkspacePath) {
               toastManager.add(
@@ -3675,7 +3690,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               );
               return;
             }
-            copyPathToClipboard(threadWorkspacePath, { path: threadWorkspacePath });
+            if (wsl && clicked.value === "copy-windows-path") {
+              await copyWslPath(wsl, threadWorkspacePath, true);
+            } else {
+              copyPathToClipboard(threadWorkspacePath, { path: threadWorkspacePath });
+            }
             return;
           case "copy-branch":
             if (thread.branch) {
