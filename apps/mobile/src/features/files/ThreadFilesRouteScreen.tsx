@@ -1,5 +1,9 @@
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
-import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import {
+  changedProjectEntryPath,
+  projectEntryPath,
+  projectPanelPath,
+} from "@t3tools/client-runtime/project-entry-path";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
 import { environmentSession } from "../../state/session";
@@ -65,6 +69,7 @@ import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
 import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
 import { FileTreeBrowser } from "./FileTreeBrowser";
+import { WorkspaceFileTree } from "./WorkspaceFileTree";
 import { useFileTreeEntries } from "./useFileTreeEntries";
 import { preloadWorkspaceFileContents } from "./preload-workspace-file";
 import { buildNativeSourceCommentData } from "./nativeSourceFileAdapter";
@@ -640,7 +645,10 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
         onBack={handleReturnToThread}
       />
       <ScreenContent avoidsKeyboard>
-        <FileTreeBrowser
+        <WorkspaceFileTree
+          cwd={cwd}
+          environmentId={environmentId}
+          clearSearch={() => setSearchQuery("")}
           key={JSON.stringify([environmentId, cwd])}
           revealSelection={entriesQuery.revealSelection}
           expandedPaths={entriesQuery.expandedPaths}
@@ -966,6 +974,13 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     fileInspector.supported && environmentId !== null && cwd !== null ? (
       <ThreadFileNavigatorPane
         cwd={directoryPath ?? cwd}
+        readOnly={directoryPath !== null}
+        onEntryChange={(change) => {
+          if (!relativePath) return;
+          const next = changedProjectEntryPath(relativePath, change);
+          if (next === null) handleBack();
+          else if (next !== projectEntryPath(relativePath)) handleSelectFile(next);
+        }}
         environmentId={environmentId}
         projectName={directoryPath ?? projectName}
         selectedPath={

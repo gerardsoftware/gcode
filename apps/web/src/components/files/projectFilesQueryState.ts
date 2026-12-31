@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { projectEntryContains } from "@t3tools/client-runtime/project-entry-path";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useMessages, msg } from "gt-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -38,13 +39,41 @@ export function optimisticFileAtom(
   return projectEnvironment.optimisticFile({ environmentId, cwd, relativePath });
 }
 
+interface ProjectFilePath {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
+  readonly relativePath: string;
+}
+
 // Dirty contents must survive a closed preview, including failed or unauthorized saves.
-const unsavedFileMounts = new Map<ReturnType<typeof optimisticFileAtom>, () => void>();
+const unsavedFileMounts = Atom.make<
+  ReadonlyMap<ReturnType<typeof optimisticFileAtom>, ProjectFilePath & { unmount: () => void }>
+>(new Map()).pipe(Atom.keepAlive, Atom.withLabel("project-file-query:unsaved"));
+
+export const pendingProjectEntryAtom = Atom.family(
+  ({ environmentId, cwd, relativePath }: ProjectFilePath) =>
+    Atom.make((get) => {
+      for (const file of get(unsavedFileMounts).values()) {
+        if (
+          file.environmentId === environmentId &&
+          file.cwd === cwd &&
+          projectEntryContains(relativePath, file.relativePath)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }),
+);
 
 function releaseUnsavedFile(atom: ReturnType<typeof optimisticFileAtom>): void {
-  const unmount = unsavedFileMounts.get(atom);
-  unsavedFileMounts.delete(atom);
-  unmount?.();
+  const mounts = appAtomRegistry.get(unsavedFileMounts);
+  const file = mounts.get(atom);
+  if (!file) return;
+  const next = new Map(mounts);
+  next.delete(atom);
+  appAtomRegistry.set(unsavedFileMounts, next);
+  file.unmount();
 }
 
 interface ProjectQueryState<A> {
@@ -100,8 +129,13 @@ export function setProjectFileQueryData(
 ): void {
   const atom = optimisticFileAtom(environmentId, cwd, relativePath);
   const previous = appAtomRegistry.get(atom);
-  if (!unsavedFileMounts.has(atom)) {
-    unsavedFileMounts.set(atom, appAtomRegistry.mount(atom));
+  const mounts = appAtomRegistry.get(unsavedFileMounts);
+  if (!mounts.has(atom)) {
+    const unmount = appAtomRegistry.mount(atom);
+    appAtomRegistry.set(
+      unsavedFileMounts,
+      new Map(mounts).set(atom, { environmentId, cwd, relativePath, unmount }),
+    );
   }
   appAtomRegistry.set(atom, {
     ...(previous?.saved === false
@@ -163,7 +197,7 @@ export function updateUnsavedProjectFile(
 
 /** Whether a file has typed text that is not on disk, going by the finished saves. */
 export const hasUnsavedProjectFile = (): boolean =>
-  [...unsavedFileMounts.keys()].some((atom) => {
+  [...appAtomRegistry.get(unsavedFileMounts).keys()].some((atom) => {
     const file = appAtomRegistry.get(atom);
     if (file?.saved !== false) return false;
     // An edit taken back leaves the text the file already holds.

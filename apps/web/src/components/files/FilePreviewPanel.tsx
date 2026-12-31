@@ -216,6 +216,7 @@ interface FilePreviewPanelProps {
   revealRequestId: number;
   onSettleReveal?: ((relativePath: string, revealRequestId: number) => void) | undefined;
   onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
+  onClearSelection?: () => void;
   onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
   /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
   folderTrail: string | undefined;
@@ -1784,6 +1785,7 @@ function FilePreviewPanelContent({
   revealRequestId,
   onSettleReveal,
   onOpenFile,
+  onClearSelection,
   onNavigateFolder,
   folderTrail,
   onPendingChange,
@@ -2682,6 +2684,8 @@ function FilePreviewPanelContent({
                   onOpenFile(path);
                 }}
                 onSelectedFilesChange={setSelectedFiles}
+                onClearSelection={onClearSelection}
+                onRenameSelection={(path) => onNavigateFolder(path, path, false)}
                 answersPanelFind={!previewPath}
                 workspaceMutationId={workspaceMutationId}
                 {...(previewPath

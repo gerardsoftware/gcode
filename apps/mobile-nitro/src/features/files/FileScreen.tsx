@@ -1,5 +1,9 @@
 import type { VideoPlayerView as NativeVideoPlayerView } from "app-t3uikit";
-import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
+import {
+  changedProjectEntryPath,
+  projectEntryPath,
+  projectPanelPath,
+} from "@t3tools/client-runtime/project-entry-path";
 import { useAtomValue } from "@effect/atom-react";
 import type { AssetResource } from "@t3tools/contracts/assets";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -162,6 +166,13 @@ export function ThreadFileScreen() {
                     threadId={threadRef.threadId}
                     initialDirectory={isAbsolutePath(params.path) ? "" : parent}
                     selectedPath={params.path}
+                    onEntryChange={(change) => {
+                      const path = changedProjectEntryPath(params.path, change);
+                      if (path === null) navigation.goBack();
+                      else if (path !== projectEntryPath(params.path)) {
+                        navigation.setParams({ path: projectPanelPath(path), line: undefined });
+                      }
+                    }}
                     onSelectFile={(nextPath) =>
                       navigation.setParams({ path: nextPath, line: undefined })
                     }
