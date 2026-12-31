@@ -28,7 +28,7 @@ index c5a2dfc8eec96fbb983be635194f2b698d69b6d4..de55485eb036c03f93bcd1351125502f
                        navigation.setParams({ path: nextPath, line: undefined })
                      }
 diff --git a/apps/mobile-nitro/src/features/files/FilesScreen.tsx b/apps/mobile-nitro/src/features/files/FilesScreen.tsx
-index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f5b4789d7 100644
+index 49654598cfb94dc2e3e3254bb54c1bfdb4e63073..aac4b1f15b1316700fc0354297d793e15cb75521 100644
 --- a/apps/mobile-nitro/src/features/files/FilesScreen.tsx
 +++ b/apps/mobile-nitro/src/features/files/FilesScreen.tsx
 @@ -1,3 +1,8 @@
@@ -40,7 +40,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
  import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
  import { msg } from "gt-i18n";
  import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-@@ -28,7 +33,7 @@ import { projectEnvironment } from "../../state/projects.ts";
+@@ -29,7 +34,7 @@ import { projectEnvironment } from "../../state/projects.ts";
  import { appAtomRegistry } from "../../state/registry.ts";
  import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
  import { fileIconName, Icon } from "../../ui/Icon.tsx";
@@ -49,7 +49,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
  import { Pressable } from "../../ui/Pressable.tsx";
  import { useListBottomPadding } from "../../ui/bottomInsets.ts";
  import { useSafeArea } from "../../ui/safeArea.ts";
-@@ -57,6 +62,8 @@ type Rows = {
+@@ -58,6 +63,8 @@ type Rows = {
    message: { readonly icon: string; readonly title: string; readonly detail: string };
  };
  
@@ -58,7 +58,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
  interface FileTreeHandlers {
    readonly onToggleDirectory: (path: string, expand: boolean) => void;
    readonly onOpenFile: (path: string) => void;
-@@ -71,9 +78,12 @@ function EntryRow(props: Rows["entry"]) {
+@@ -72,9 +79,12 @@ function EntryRow(props: Rows["entry"]) {
    const theme = useTheme();
    const handlers = useContext(FileTreeHandlersContext);
    const { node, depth, expanded, loading, selected } = props;
@@ -72,7 +72,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
        <Pressable
          onPress={() => {
            if (directory) {
-@@ -83,6 +93,7 @@ function EntryRow(props: Rows["entry"]) {
+@@ -84,6 +94,7 @@ function EntryRow(props: Rows["entry"]) {
            }
          }}
          layout={{
@@ -80,7 +80,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
            flexDirection: "row",
            alignItems: "center",
            gap: 8,
-@@ -124,6 +135,23 @@ function EntryRow(props: Rows["entry"]) {
+@@ -125,6 +136,23 @@ function EntryRow(props: Rows["entry"]) {
            <ActivityIndicator layout={{ width: 16, height: 16 }} />
          ) : null}
        </Pressable>
@@ -104,7 +104,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
      </View>
    );
  }
-@@ -180,6 +208,7 @@ export function ThreadFilesInspectorPane(props: {
+@@ -181,6 +209,7 @@ export function ThreadFilesInspectorPane(props: {
    readonly threadId: ThreadId;
    readonly initialDirectory?: string;
    readonly selectedPath?: string | null;
@@ -112,7 +112,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
    readonly onSelectFile: (path: string) => void;
  }) {
    const inspectorPane = useInspectorPane();
-@@ -188,6 +217,7 @@ export function ThreadFilesInspectorPane(props: {
+@@ -189,6 +218,7 @@ export function ThreadFilesInspectorPane(props: {
        environmentId={props.environmentId}
        threadId={props.threadId}
        initialDirectory={props.initialDirectory ?? ""}
@@ -120,7 +120,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
        selectedPath={props.selectedPath ? projectEntryPath(props.selectedPath) : null}
        onOpenFile={(path) => {
          if (inspectorPane?.presentedInSheet) {
-@@ -217,6 +247,7 @@ function ThreadFilesBrowser(props: {
+@@ -218,6 +248,7 @@ function ThreadFilesBrowser(props: {
    readonly threadId: ThreadId;
    readonly initialDirectory: string;
    readonly selectedPath?: string | null;
@@ -128,7 +128,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
    readonly onOpenFile: (path: string) => void;
  }) {
    const theme = useTheme();
-@@ -231,6 +262,7 @@ function ThreadFilesBrowser(props: {
+@@ -232,6 +263,7 @@ function ThreadFilesBrowser(props: {
    const m = useMessages();
    const access = useFilesystemReadAccess(props.environmentId);
    const [query, setQuery] = useState("");
@@ -136,7 +136,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
    const search = query.trim().slice(0, 256);
    const readable = access.canReadFiles ? cwd : null;
    const workspaceKey = `${props.environmentId}:${readable ?? ""}`;
-@@ -316,6 +348,7 @@ function ThreadFilesBrowser(props: {
+@@ -317,6 +349,7 @@ function ThreadFilesBrowser(props: {
      const loaded = loadedDirsRef.current;
      const pending = pendingDirsRef.current;
      return () => {
@@ -144,7 +144,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
        for (const controller of pending.values()) controller.abort();
        pending.clear();
        loaded.clear();
-@@ -325,7 +358,9 @@ function ThreadFilesBrowser(props: {
+@@ -326,7 +359,9 @@ function ThreadFilesBrowser(props: {
    const loadDirectory = (directoryPath: string, force = false) => {
      if (readable === null || directoryPath === "") return;
      if (!force && directoryEntries.has(directoryPath)) return;
@@ -155,7 +155,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
  
      const controller = new AbortController();
      pendingDirsRef.current.set(directoryPath, controller);
-@@ -416,8 +451,15 @@ function ThreadFilesBrowser(props: {
+@@ -417,8 +452,15 @@ function ThreadFilesBrowser(props: {
        }),
    );
  
@@ -173,7 +173,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
        // Results always show folders open, so a toggle would only show after the search.
        if (search !== "") return;
        if (expand) loadDirectory(path);
-@@ -428,7 +470,7 @@ function ThreadFilesBrowser(props: {
+@@ -429,7 +471,7 @@ function ThreadFilesBrowser(props: {
          return { ...current, expandedPaths: next };
        });
      },
@@ -182,16 +182,10 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
    };
    const handlersRef = useRef(handlers);
    useLayoutEffect(() => {
-@@ -556,12 +598,51 @@ function ThreadFilesBrowser(props: {
-     props.selectedPath,
-   ]);
+@@ -566,6 +608,51 @@ function ThreadFilesBrowser(props: {
+     ]);
+   });
  
--  const refresh = () => {
--    if (rootAtom !== null) appAtomRegistry.refresh(rootAtom);
--    if (searchAtom !== null) appAtomRegistry.refresh(searchAtom);
--    for (const dir of expandedPaths) loadDirectory(dir, true);
--  };
--
 +  const [actions] = useState(() => ({
 +    refresh: () => handlersRef.current.refresh(),
 +    isCurrent: (key: string) => activeWorkspaceRef.current === key,
@@ -240,7 +234,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
    const title =
      props.initialDirectory !== "" && inspectorPane === null
        ? fileBasename(props.initialDirectory)
-@@ -572,35 +653,41 @@ function ThreadFilesBrowser(props: {
+@@ -576,35 +663,41 @@ function ThreadFilesBrowser(props: {
        : projectName;
  
    return (
@@ -269,7 +263,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
 -            // Android screens draw under the navigation bar; iOS lists inset themselves.
 -            bottom: listBottomPadding,
 -          }}
--          refreshControl={{ refreshing: false, onRefresh: refresh }}
+-          refreshControl={pull}
 +    <EntryMenuContext.Provider value={menu}>
 +      <FileTreeHandlersContext.Provider value={rowHandlers}>
 +        <View
@@ -303,7 +297,7 @@ index 28dbcbe4e803315e3b2eefc96a712d72dc3c04c9..44bed5182734a25f7f4277b0818b5b3f
 +              // Android screens draw under the navigation bar; iOS lists inset themselves.
 +              bottom: listBottomPadding,
 +            }}
-+            refreshControl={{ refreshing: false, onRefresh: refresh }}
++            refreshControl={pull}
 +            layout={{ flex: 1 }}
 +          />
 +        </View>
@@ -718,10 +712,10 @@ index 6e447f3fbe2f99d4e8d66f31533c8856cdc03776..9f1fce140180806339ff30c34d0c3ec2
        revealSelection={entriesQuery.revealSelection}
        expandedPaths={entriesQuery.expandedPaths}
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index c4b29679bb3e4460a8f501f84cf7ceabe817cbee..bc1f9ca0044433c866b3e38ef822daab12464aa3 100644
+index 650da49023952a85df4c1f252122ca469d775c51..2902441d3773e1e04efbb2185b46482605563d19 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -8672,5 +8672,14 @@
+@@ -8738,5 +8738,14 @@
    "54f10de18c86ea21": ["Noch ", ["free"], " frei, wo G Code seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Basiert auf T3 Code ", ["version"]],
@@ -738,10 +732,10 @@ index c4b29679bb3e4460a8f501f84cf7ceabe817cbee..bc1f9ca0044433c866b3e38ef822daab
 +  "62b9f9130781e985": "Umbenennen oder verschieben"
  }
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index fc893c3cefe7fd8712576452476e9402b831fb45..eb140ed8622541128b0f386277a1c73b909f326e 100644
+index 7ebb38c65b3117d4f8a8cb7e4fe70cf89a0d4a86..7f48fc4b2d988c164c7b5261ad07ecc34e834ea8 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -8020,5 +8020,14 @@
+@@ -8092,5 +8092,14 @@
    "54f10de18c86ea21": [["free"], " left where G Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Based on T3 Code ", ["version"]],
@@ -758,10 +752,10 @@ index fc893c3cefe7fd8712576452476e9402b831fb45..eb140ed8622541128b0f386277a1c73b
 +  "62b9f9130781e985": "Rename or move"
  }
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 93ae2b22f6784d911e45feee326659fda00b8559..6794b11a25b235f95ee2cd43de4c1942a88d8bc2 100644
+index 26b94974d108f0d1b68813db50365894ddee190b..dde3e9b7676002efa7f6095ec8316a005b5d2f6f 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -8512,5 +8512,14 @@
+@@ -8578,5 +8578,14 @@
    "54f10de18c86ea21": ["Quedan ", ["free"], " donde G Code guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Basado en T3 Code ", ["version"]],
@@ -778,10 +772,10 @@ index 93ae2b22f6784d911e45feee326659fda00b8559..6794b11a25b235f95ee2cd43de4c1942
 +  "62b9f9130781e985": "Renombrar o mover"
  }
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 8199f2cbd008890d8161c62e031374a771f3eb1b..f666fec31307244ace8f79bbef05a0d6f072c6c0 100644
+index 614248927dbd4414b6a37a5b22fdec4345baaf53..22b1824d31cc5ea83153b5f4f6fee9bccfc0a405 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -8532,5 +8532,14 @@
+@@ -8598,5 +8598,14 @@
    "54f10de18c86ea21": ["Il reste ", ["free"], " là où G Code conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Basé sur T3 Code ", ["version"]],
@@ -798,10 +792,10 @@ index 8199f2cbd008890d8161c62e031374a771f3eb1b..f666fec31307244ace8f79bbef05a0d6
 +  "62b9f9130781e985": "Renommer ou déplacer"
  }
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index 064da2d6b2735a0413a6dcce5240e6a83e302b0a..1c8e9ee6c559cb335c50b0e98745a4d9a4b3140f 100644
+index 066fb4242ffcd2693b815473cd787630b505a5d9..aeb4ca6985c16b6db62e83604b7fa1119fa54d7a 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -8528,5 +8528,14 @@
+@@ -8594,5 +8594,14 @@
    "54f10de18c86ea21": ["G Code がデータとワークツリーを保存している場所の残りは ", ["free"], " です。いっぱいになるとエージェントは失敗します。不要になったワークツリーを削除してください。"],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["T3 Code ", ["version"], " をベースにしています"],
@@ -818,10 +812,10 @@ index 064da2d6b2735a0413a6dcce5240e6a83e302b0a..1c8e9ee6c559cb335c50b0e98745a4d9
 +  "62b9f9130781e985": "名前の変更または移動"
  }
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index 653c642c4e1a8da85a59b901762f3a2900bb50fa..211856fdec8736505d6dea4d70591b60231cdc22 100644
+index 5ec50933521e30e29455ab6a8f1dd81496c50efb..8d31fad69a548d491dea3f849bfb348fbf4b7f2e 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -7792,5 +7792,14 @@
+@@ -7864,5 +7864,14 @@
    "54f10de18c86ea21": ["G Code가 데이터와 워크트리를 보관하는 곳에 ", ["free"], " 남았습니다. 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["T3 Code ", ["version"], " 기반"],
@@ -838,10 +832,10 @@ index 653c642c4e1a8da85a59b901762f3a2900bb50fa..211856fdec8736505d6dea4d70591b60
 +  "62b9f9130781e985": "이름 변경 또는 이동"
  }
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index bd233078afecdfcd2cccb16432ef1359fc3a3c59..7eb7974a9dac44348dd8cae738ac74e4e59017b5 100644
+index 6a0817f22ba3b46cf389144662ad29f12786691d..a76604422d07432d5194a625b612ec4267cf910c 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
-@@ -9154,5 +9154,14 @@
+@@ -9220,5 +9220,14 @@
    "54f10de18c86ea21": ["Zostało ", ["free"], " tam, gdzie G Code trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Na podstawie T3 Code ", ["version"]],
@@ -858,10 +852,10 @@ index bd233078afecdfcd2cccb16432ef1359fc3a3c59..7eb7974a9dac44348dd8cae738ac74e4
 +  "62b9f9130781e985": "Zmień nazwę lub przenieś"
  }
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 4365dd86a27105e0cddd71764716c6ec05372812..f1c967129999eee37ec62114d557bb8fb8ee95ac 100644
+index 630f2d7ca59e3ba0e10c16c1bfd96a515cefa805..0c7ddf4309771942fddc21196807d0b213a75bc2 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -8476,5 +8476,14 @@
+@@ -8542,5 +8542,14 @@
    "54f10de18c86ea21": ["Restam ", ["free"], " onde o G Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Baseado no T3 Code ", ["version"]],
@@ -878,10 +872,10 @@ index 4365dd86a27105e0cddd71764716c6ec05372812..f1c967129999eee37ec62114d557bb8f
 +  "62b9f9130781e985": "Renomear ou mover"
  }
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index f2e529308329402765410a81b76ae4c027aec428..a82680351f21aa9990c2a627a4e4b38d704658b1 100644
+index 3efc3565422361fa9a87be6ef588f877cab59620..6e7399f97d4d942ef6f937a3589d6eb28cb0164f 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -8974,5 +8974,14 @@
+@@ -9040,5 +9040,14 @@
    "54f10de18c86ea21": ["Там, где G Code хранит данные и рабочие деревья, осталось ", ["free"], ". Когда место закончится, агенты начнут завершаться с ошибкой. Удалите ненужные рабочие деревья."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["На основе T3 Code ", ["version"]],
@@ -898,10 +892,10 @@ index f2e529308329402765410a81b76ae4c027aec428..a82680351f21aa9990c2a627a4e4b38d
 +  "62b9f9130781e985": "Переименовать или переместить"
  }
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index eda89b0d11bab59aa7e6e81aec924bcee32d64e9..4db6ec3b64875c36168bb636f12047801c99a44c 100644
+index 505d00a39efdd1d145aa012dc0632f15dd4643de..0d45c7f079943e1c5601d6952839070167dae60c 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -8272,5 +8272,14 @@
+@@ -8344,5 +8344,14 @@
    "54f10de18c86ea21": [["free"], " kvar där G Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["Baserad på T3 Code ", ["version"]],
@@ -918,10 +912,10 @@ index eda89b0d11bab59aa7e6e81aec924bcee32d64e9..4db6ec3b64875c36168bb636f1204780
 +  "62b9f9130781e985": "Byt namn eller flytta"
  }
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 844cfc2ac61ea26022d657c5520fa722bfa35a87..5e98b59397d73f42d57b1f9445522237bcfda435 100644
+index 330aeb1f3737f7c403382cadb7254df5026d4c3c..cb0b9067905758e1f15b5a9ff173ff0a69ac8386 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -7571,5 +7571,14 @@
+@@ -7643,5 +7643,14 @@
    "54f10de18c86ea21": ["G Code 存放数据和工作树的位置还剩 ", ["free"], "。空间用尽后智能体会失败。请删除不再需要的工作树。"],
    "41f947ea98940909": "G Code, Threads",
    "cffe61a7519efb22": ["基于 T3 Code ", ["version"]],
@@ -2493,10 +2487,10 @@ index 1c46b6c7064692109bc19d53a6498f71cf3d370f..74f6a6131829782ea8f77e1b52643c39
              if (
                event.defaultPrevented ||
 diff --git a/apps/web/src/components/files/FilePreviewDialog.tsx b/apps/web/src/components/files/FilePreviewDialog.tsx
-index dfe9b4dc39fba67382d09f255a8105b5fb39ba92..06f6478d2fb40eb8bc0b3a7bb19c8c97497ffb49 100644
+index 116828b5b1141a769e1485b7fde747bb3e2f5f3c..af7385f2df27b2845adfbae786f6ec994c24800a 100644
 --- a/apps/web/src/components/files/FilePreviewDialog.tsx
 +++ b/apps/web/src/components/files/FilePreviewDialog.tsx
-@@ -248,6 +248,7 @@ export function FilePreviewDialogHost(props: {
+@@ -251,6 +251,7 @@ export function FilePreviewDialogHost(props: {
                      settleDialogFileReveal(threadKey, relativePath, revealRequestId)
                    }
                    onOpenFile={(path) => openFileLinkFromChat(threadRef, path, undefined)}
@@ -2505,10 +2499,10 @@ index dfe9b4dc39fba67382d09f255a8105b5fb39ba92..06f6478d2fb40eb8bc0b3a7bb19c8c97
                    folderTrail={undefined}
                    onPendingChange={props.onPendingChange}
 diff --git a/apps/web/src/components/files/FilePreviewPanel.tsx b/apps/web/src/components/files/FilePreviewPanel.tsx
-index 42fa93ac1fb6ca593d18afaa94e05624fa4e0892..c8387f0d0f4a6a954ef92d054e262d5d42bf5ad2 100644
+index d5b1a74cc13218eb52777373945bb4acdf865792..e267b2dea2567c0c58ccec2db3ba92e2e4bde4ca 100644
 --- a/apps/web/src/components/files/FilePreviewPanel.tsx
 +++ b/apps/web/src/components/files/FilePreviewPanel.tsx
-@@ -215,6 +215,7 @@ interface FilePreviewPanelProps {
+@@ -216,6 +216,7 @@ interface FilePreviewPanelProps {
    revealRequestId: number;
    onSettleReveal?: ((relativePath: string, revealRequestId: number) => void) | undefined;
    onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -2516,7 +2510,7 @@ index 42fa93ac1fb6ca593d18afaa94e05624fa4e0892..c8387f0d0f4a6a954ef92d054e262d5d
    onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
    /** Retained descendant breadcrumb path after navigating up; see navigateFolder. */
    folderTrail: string | undefined;
-@@ -1717,6 +1718,7 @@ function FilePreviewPanelContent({
+@@ -1750,6 +1751,7 @@ function FilePreviewPanelContent({
    revealRequestId,
    onSettleReveal,
    onOpenFile,
@@ -2524,7 +2518,7 @@ index 42fa93ac1fb6ca593d18afaa94e05624fa4e0892..c8387f0d0f4a6a954ef92d054e262d5d
    onNavigateFolder,
    folderTrail,
    onPendingChange,
-@@ -2607,6 +2609,8 @@ function FilePreviewPanelContent({
+@@ -2646,6 +2648,8 @@ function FilePreviewPanelContent({
                    onOpenFile(path);
                  }}
                  onSelectedFilesChange={setSelectedFiles}
@@ -2672,10 +2666,10 @@ index 9a742f426f7d9f10d776bcd71d02aa097df73fe8..5c9c26714951213e604c2b2bc4c2da5a
      if (file?.saved !== false) return false;
      // An edit taken back leaves the text the file already holds.
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 1eb549e61f7fcf0723ddaad080cc44b5964a05cc..19773f2c0581a7b3799206fbe12c5c85aec84dc9 100644
+index 244ccd43837b52c101676bb2d896af3b31e15022..6473a673fa170e395d20eaf8bf958119d9f5733a 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -13507,5 +13507,32 @@
+@@ -13532,5 +13532,32 @@
    "76185a608b08fc36": "gcode konnte nicht installiert werden",
    "f3c9d571827c4a3d": "gcode konnte nicht entfernt werden",
    "12c34fefa04d0e49": ["Die CLI von G Code als `gcode` in jedem Terminal in WSL (", ["distro"], ") ausführen."],
@@ -2710,10 +2704,10 @@ index 1eb549e61f7fcf0723ddaad080cc44b5964a05cc..19773f2c0581a7b3799206fbe12c5c85
 +  "62b9f9130781e985": "Umbenennen oder verschieben"
  }
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 2afe9d1083f29628a3a945eee288804288bda4ec..142dc4e7f67c22486c4db430cc608c7fc9d552e4 100644
+index 4c62f043264341efaf52ca320f3181a5cebeb129..9c95e5f530ce726e27c79735ddfeb7d9db4ac006 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -12724,5 +12724,32 @@
+@@ -12755,5 +12755,32 @@
    "76185a608b08fc36": "Could not install gcode",
    "f3c9d571827c4a3d": "Could not remove gcode",
    "12c34fefa04d0e49": ["Run G Code's CLI as `gcode` from any terminal in WSL (", ["distro"], ")."],
@@ -2748,10 +2742,10 @@ index 2afe9d1083f29628a3a945eee288804288bda4ec..142dc4e7f67c22486c4db430cc608c7f
 +  "62b9f9130781e985": "Rename or move"
  }
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index a005c2ea8612413783989072e16ad9d4fca2c7b7..410fb29dc37336ad140386eb52d374adc56a0ffe 100644
+index 7650ddb1bb49b70c1fc2cb1dd31f8760f17b6d17..f5c76e359a2bbbb10bc9993ba2a2ce490596dd5e 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -13264,5 +13264,32 @@
+@@ -13289,5 +13289,32 @@
    "76185a608b08fc36": "No se pudo instalar gcode",
    "f3c9d571827c4a3d": "No se pudo quitar gcode",
    "12c34fefa04d0e49": ["Ejecuta la CLI de G Code como `gcode` desde cualquier terminal en WSL (", ["distro"], ")."],
@@ -2786,10 +2780,10 @@ index a005c2ea8612413783989072e16ad9d4fca2c7b7..410fb29dc37336ad140386eb52d374ad
 +  "62b9f9130781e985": "Renombrar o mover"
  }
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 1418944dcb7ecfd0d72a3da7ac20950e554e58ce..fc907c8562dd5178527deca5bb47e309dd3cf140 100644
+index 56af585c508821f7d6670ccb7f0b48f794ad5927..486dbb1bbe19cefa80c6f4db0fa3c6634336d100 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -13317,5 +13317,32 @@
+@@ -13342,5 +13342,32 @@
    "76185a608b08fc36": "Impossible d’installer gcode",
    "f3c9d571827c4a3d": "Impossible de supprimer gcode",
    "12c34fefa04d0e49": ["Exécutez la CLI de G Code sous le nom `gcode` depuis n’importe quel terminal dans WSL (", ["distro"], ")."],
@@ -2824,10 +2818,10 @@ index 1418944dcb7ecfd0d72a3da7ac20950e554e58ce..fc907c8562dd5178527deca5bb47e309
 +  "62b9f9130781e985": "Renommer ou déplacer"
  }
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index c6d87c57ca6337dc39cf9b6e5c0d2c495a5ff47b..c3c48f4b6a3a8d09edb61371325af9ecafe2f264 100644
+index 26c2fef78212bee1cdad94cf65cb53f9f1502e5b..443d2efd80a97f2b6cccc8ffa8aa5840c90adf9b 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -13340,5 +13340,32 @@
+@@ -13365,5 +13365,32 @@
    "76185a608b08fc36": "gcode をインストールできませんでした",
    "f3c9d571827c4a3d": "gcode を削除できませんでした",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ") のどのターミナルからでも、G Code の CLI を `gcode` として実行できるようにします。"],
@@ -2862,10 +2856,10 @@ index c6d87c57ca6337dc39cf9b6e5c0d2c495a5ff47b..c3c48f4b6a3a8d09edb61371325af9ec
 +  "62b9f9130781e985": "名前の変更または移動"
  }
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 8e288ed6450e16035dccc2a7a8568ee00f79a209..bf9c0192d6dd63c9c5fa83c4a6b36f17cf923114 100644
+index 4fdc552ae236c0508732f22dbcbfe54df7570cbe..fcebdc2053d98e7d65a8f10b6c903bd2c0b168b9 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -12498,5 +12498,32 @@
+@@ -12529,5 +12529,32 @@
    "76185a608b08fc36": "gcode를 설치할 수 없습니다",
    "f3c9d571827c4a3d": "gcode를 제거할 수 없습니다",
    "12c34fefa04d0e49": ["WSL (", ["distro"], ")의 어느 터미널에서나 G Code의 CLI를 `gcode`로 실행합니다."],
@@ -2900,10 +2894,10 @@ index 8e288ed6450e16035dccc2a7a8568ee00f79a209..bf9c0192d6dd63c9c5fa83c4a6b36f17
 +  "62b9f9130781e985": "이름 변경 또는 이동"
  }
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5e7434d8bda7d27dd52e04af9cf34ad35a80643d..208cc9c45a0063931e3cc7eaba17b65a1cb4293e 100644
+index bede4bc2b24320e4eb5e5403e3ee49d7bbc64636..b75c325b76d3849da56d1409e7b8e869d1504e84 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -14131,5 +14131,32 @@
+@@ -14156,5 +14156,32 @@
    "76185a608b08fc36": "Nie udało się zainstalować gcode",
    "f3c9d571827c4a3d": "Nie udało się usunąć gcode",
    "12c34fefa04d0e49": ["Uruchamiaj CLI G Code jako `gcode` z dowolnego terminala w WSL (", ["distro"], ")."],
@@ -2938,10 +2932,10 @@ index 5e7434d8bda7d27dd52e04af9cf34ad35a80643d..208cc9c45a0063931e3cc7eaba17b65a
 +  "62b9f9130781e985": "Zmień nazwę lub przenieś"
  }
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 286430512ed22dc373b982372a4ae54ddb34e150..f0963272f3e3a9d187c693e377399e877c932182 100644
+index c8bd56927c7fa19ee486e6fce1e2ddd75afcb8af..098538047d7849ecab37a9c6c8690a94a210b513 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -13218,5 +13218,32 @@
+@@ -13243,5 +13243,32 @@
    "76185a608b08fc36": "Não foi possível instalar o gcode",
    "f3c9d571827c4a3d": "Não foi possível remover o gcode",
    "12c34fefa04d0e49": ["Execute o CLI do G Code como `gcode` em qualquer terminal no WSL (", ["distro"], ")."],
@@ -2976,10 +2970,10 @@ index 286430512ed22dc373b982372a4ae54ddb34e150..f0963272f3e3a9d187c693e377399e87
 +  "62b9f9130781e985": "Renomear ou mover"
  }
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 0207fbeed8c2c528bc1e26f79c0c03ba406b9fff..3d67758988b8d882f0c182b4a98a251665b94d3f 100644
+index 572dd2e41b61f2615e01de0a29d62f3c6857a5a9..c498de282d45f828e49ed52dafb4e261d225ce2f 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -14013,5 +14013,32 @@
+@@ -14038,5 +14038,32 @@
    "76185a608b08fc36": "Не удалось установить gcode",
    "f3c9d571827c4a3d": "Не удалось удалить gcode",
    "12c34fefa04d0e49": ["Запускайте CLI G Code как `gcode` из любого терминала в WSL (", ["distro"], ")."],
@@ -3014,10 +3008,10 @@ index 0207fbeed8c2c528bc1e26f79c0c03ba406b9fff..3d67758988b8d882f0c182b4a98a2516
 +  "62b9f9130781e985": "Переименовать или переместить"
  }
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 53a7e343d106672d098b46e345d244bd607154a5..6d4e5ed16fca41610afc6f45953f14355d490342 100644
+index fec3e717f91c70f615c720102da2777b6980d29c..d428319516d4d210c2d5670877c50dabea904ebb 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -12998,5 +12998,32 @@
+@@ -13029,5 +13029,32 @@
    "76185a608b08fc36": "Kunde inte installera gcode",
    "f3c9d571827c4a3d": "Kunde inte ta bort gcode",
    "12c34fefa04d0e49": ["Kör G Codes CLI som `gcode` från valfri terminal i WSL (", ["distro"], ")."],
@@ -3052,10 +3046,10 @@ index 53a7e343d106672d098b46e345d244bd607154a5..6d4e5ed16fca41610afc6f45953f1435
 +  "62b9f9130781e985": "Byt namn eller flytta"
  }
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 660d551037795cdfff6a44940b02e188c27f28c3..bcc5400600b151f41bc3f55b6106ddafc6596598 100644
+index 73ebf66b62733a920f3f85e0f2466846007d0bd1..cadc8732e44ea99b5411ac2fa9288c9c4e1becd2 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -12285,5 +12285,32 @@
+@@ -12316,5 +12316,32 @@
    "76185a608b08fc36": "无法安装 gcode",
    "f3c9d571827c4a3d": "无法移除 gcode",
    "12c34fefa04d0e49": ["在 WSL (", ["distro"], ") 的任意终端通过 `gcode` 运行 G Code 的 CLI。"],
@@ -3090,13 +3084,14 @@ index 660d551037795cdfff6a44940b02e188c27f28c3..bcc5400600b151f41bc3f55b6106ddaf
 +  "62b9f9130781e985": "重命名或移动"
  }
 diff --git a/docs/user/composer.md b/docs/user/composer.md
-index 4a13790c0f562f27b3d10bb5170a7139fcc5c8e7..3c9eb4a25eb0adfbcba7a6d71e2e0a9f4692d7da 100644
+index 36d78cd92599ea1780fae55c52f47cfbc6528509..9c807a0c414298fbf2a893e75f8760dbb630cb19 100644
 --- a/docs/user/composer.md
 +++ b/docs/user/composer.md
-@@ -216,6 +216,21 @@ Select an image or video attachment or link to preview it.
+@@ -69,3 +69,18 @@ On web and desktop, **Settings → Chat → Screen reader announcements** reads
+ ## Read replies aloud
  
- File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
- 
+ In **Settings → Voice → Read aloud**, choose a device voice, download a model on the environment or select a paid provider. Cloud voices send reply text through your environment to that provider. Check local model licenses before commercial use. Choose **Read aloud** beside a reply to start or stop, or select text → **Read from here**. For dictation see [Voice input](./voice-input.md).
++
 +## Create, rename, and delete workspace files
 +
 +On web and desktop, right-click empty space in **Files** and select **New file** or **New folder**.
@@ -3111,23 +3106,19 @@ index 4a13790c0f562f27b3d10bb5170a7139fcc5c8e7..3c9eb4a25eb0adfbcba7a6d71e2e0a9f
 +Right-click a file or folder in **Files** to rename or permanently delete it. Rename accepts a workspace-relative path and creates missing destination folders. It never replaces an existing entry. Deleting a folder also deletes its contents. Save pending edits before changing the open file or its folder. These actions require filesystem write permission and a server that supports them.
 +
 +On mobile, open **Files** and choose **New file or folder**. Use the menu beside a file or folder to rename, move, or delete it. To move an entry, choose **Rename or move** and enter its new path from the workspace root.
-+
- ## Files outside the workspace
- 
- Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
 diff --git a/docs/user/remote-access.md b/docs/user/remote-access.md
-index f9fe717753bf991ee90d26bded5c966fdd17dd7c..bdbb52e59dc68a7b15e78c37e84211dbbb93144d 100644
+index c818d605f24b3522f5ace96a1e85f2e3ab6bb298..9165f003519f3f28d7e5bb545c840327f2b0f142 100644
 --- a/docs/user/remote-access.md
 +++ b/docs/user/remote-access.md
-@@ -161,6 +161,8 @@ Open a device to revoke it on every environment shown that lists it and that you
+@@ -93,6 +93,8 @@ For remote-only desktop use, disable **Settings → Environments → Local envir
  
- Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
+ ## Guest links
  
 +Use `filesystem:write` to allow creating, editing, renaming, or deleting workspace files and folders.
 +
- ## Troubleshooting
+ Enable **Settings → Labs → Guest links** and T3 Connect on the online host. Choose **Share with guest** in the thread menu. The link works in one browser for 24 hours without sign-in.
  
- See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) for step-by-step connection diagnostics, and [Outside agents](./outside-agents.md) for MCP connections.
+ **Guests see messages, files, reasoning and command output.** They can't browse the workspace or answer approvals. Review each proposed message and attachment before choosing **Send** (runs with the thread's permissions) or **Dismiss**. Choose **Stop sharing** in the thread or **Settings → Sharing & access → Shared threads** to revoke.
 diff --git a/packages/client-runtime/src/projectEntryPath.ts b/packages/client-runtime/src/projectEntryPath.ts
 index ca625ff41b94482c3e9a24d3246b08ecf5b40832..e0dd60ab26bcff51c4b8a563ed3624eaa2e5d7f8 100644
 --- a/packages/client-runtime/src/projectEntryPath.ts
@@ -3566,10 +3557,10 @@ index 0000000000000000000000000000000000000000..1558f7d1c1d6de7058684c79a085b876
 +  };
 +}
 diff --git a/packages/client-runtime/src/state/projects.ts b/packages/client-runtime/src/state/projects.ts
-index 66ee9a6dbc2f566f7d1bf673f94166ce4b5686e9..4b16534305fcbfd5fd02c3b149afe03a22233df8 100644
+index 9dc3caaa200eabf9571072642139f93e0a933927..087a22adf1cff61646971617596566d196c8b791 100644
 --- a/packages/client-runtime/src/state/projects.ts
 +++ b/packages/client-runtime/src/state/projects.ts
-@@ -257,6 +257,7 @@ export function canNavigateUp(currentPath: string): boolean {
+@@ -273,6 +273,7 @@ export function canNavigateUp(currentPath: string): boolean {
  }
  
  export * from "./projectCommands.ts";
@@ -3687,7 +3678,7 @@ index fa14067090dd146cbb271ba1dce15c49268c7b5e..b70465c0ce7bede1d4ecb2baff01dc6e
    projectId: ProjectId,
  });
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index c162212aebf32dc0d0001a4ab923d4de76404835..b111362e3237792f29fe4b4d9425615531aa4540 100644
+index 0273fb5e6be528412917d75107d550cb2b355b79..5fb11e9cc5af86220c97b0cc091185e2490ee2ac 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
 @@ -343,6 +343,12 @@ import {
@@ -3703,7 +3694,7 @@ index c162212aebf32dc0d0001a4ab923d4de76404835..b111362e3237792f29fe4b4d94256155
    ProjectWriteFileInput,
    ProjectWriteFileResult,
  } from "./project.ts";
-@@ -551,6 +557,10 @@ export const WS_METHODS = {
+@@ -552,6 +558,10 @@ export const WS_METHODS = {
    projectsSearchContents: "projects.searchContents",
    projectsSearchEntries: "projects.searchEntries",
    projectsWriteFile: "projects.writeFile",
@@ -3714,7 +3705,7 @@ index c162212aebf32dc0d0001a4ab923d4de76404835..b111362e3237792f29fe4b4d94256155
    projectsMutate: "projects.mutate",
    projectsEnsureScratch: "projects.ensureScratch",
    projectsCreateNew: "projects.createNew",
-@@ -1878,6 +1888,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
+@@ -1879,6 +1889,29 @@ const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
    error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
  });
  
@@ -3744,7 +3735,7 @@ index c162212aebf32dc0d0001a4ab923d4de76404835..b111362e3237792f29fe4b4d94256155
  const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
    payload: ProjectMutation,
    success: Project,
-@@ -2992,6 +3025,10 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2993,6 +3026,10 @@ export const WsRpcGroup = RpcGroup.make(
    WsProjectsCreateFromThreadRpc,
    WsThreadsMoveWorkspaceRpc,
    WsProjectsWriteFileRpc,
@@ -3756,10 +3747,10 @@ index c162212aebf32dc0d0001a4ab923d4de76404835..b111362e3237792f29fe4b4d94256155
    WsShellOpenInEditorRpc,
    WsFilesystemBrowseRpc,
 diff --git a/packages/contracts/src/server.ts b/packages/contracts/src/server.ts
-index fdefdbdcb4f6f5bbf19e9d05aa8bbed5375cc3ef..82da2cf3922ac60fe4b20346a7a7bcf17e1fcd38 100644
+index dc50693c815248b9740eff3ee945129d9de552bb..38bd0e3dfcf737da99885372ef91952c2acca277 100644
 --- a/packages/contracts/src/server.ts
 +++ b/packages/contracts/src/server.ts
-@@ -1247,6 +1247,9 @@ export const ServerConfig = Schema.Struct({
+@@ -1257,6 +1257,9 @@ export const ServerConfig = Schema.Struct({
     * `getOlderSettledThreads` serves them. Only servers that also advertise `shellThreadFamilies`.
     */
    shellOlderSettled: Schema.optionalKey(Schema.Boolean),
