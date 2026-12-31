@@ -3,6 +3,7 @@ import { releaseChannelOf } from "@t3tools/shared/releaseResource";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState } from "react";
+import { T3_CODE_REPOSITORY, T3_CODE_UPSTREAM_TAG } from "@t3tools/shared/buildProvenance";
 
 import { RELEASE_CHANNEL } from "../../branding";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -12,7 +13,11 @@ import { Button, InlineButton } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-export function AboutVersionTitle() {
+export function AboutVersionTitle({
+  upstreamTag = T3_CODE_UPSTREAM_TAG,
+}: {
+  readonly upstreamTag?: string;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const version = useRunningAppVersion();
@@ -46,7 +51,7 @@ export function AboutVersionTitle() {
   const isCopied = hasCopied && copiedVersion === version;
 
   return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+    <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1">
       <span>
         <T>Version</T>
       </span>
@@ -99,6 +104,16 @@ export function AboutVersionTitle() {
           />
         )}
       </code>
+      {upstreamTag ? (
+        <a
+          className="text-xs font-normal text-muted-foreground underline underline-offset-2"
+          href={`${T3_CODE_REPOSITORY}/releases/tag/${encodeURIComponent(upstreamTag)}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {gt`Based on T3 Code ${{ version: upstreamTag }}`}
+        </a>
+      ) : null}
     </span>
   );
 }

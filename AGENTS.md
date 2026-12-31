@@ -1,4 +1,16 @@
-# T3 Code
+# G Code
+
+G Code is an unofficial fork of T3 Code. Release automation generates this `main` branch by applying G Code's patch stack to a pinned T3 Code nightly. The next release replaces any commit made directly to `main`.
+
+- Keep the root checkout on `main`. Put application checkouts in `.worktrees/` and preserve existing worktree changes.
+- To change G Code, edit a patch on the `dev` branch. Before you edit patches, the upstream pin, or release tooling, read [CONTRIBUTING.md](CONTRIBUTING.md).
+- Before you rebase the patch branches, run `node release/scripts/assemble.mjs <empty-dir> <repo-url>` from a `dev` checkout and compare the result's tree with the top patch branch. Re-exporting patches from the branches drops any fix that was committed only to a patch file on `dev`, without a conflict. Apply any difference to the branches first.
+- For scheduled nightly maintenance, compare the latest official T3 Code nightly with the approved source in `release/source.json` on `dev`. Report a newer nightly or any patch conflicts for review.
+- When adding a new fork-only setting in a feature patch, declare it with a normal upstream name in the feature patch (so the branch stays standalone against T3 Code) and also add its key to `GCODE_DESKTOP_SETTING_KEYS`, `GCODE_CLIENT_SETTING_KEYS`, or `GCODE_SERVER_SETTING_KEYS` in `00_gcode` (`packages/shared/src/gcodeSettings.ts`) so it persists under `~/.t3/gcode/`.
+- The rest of this file is T3 Code's guidance. Follow its engineering rules. In it, "we" and "maintainers" mean the T3 Code team.
+- For pull requests, branding, and releases, [CONTRIBUTING.md](CONTRIBUTING.md) takes precedence over this file.
+
+## About T3 Code
 
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server connects web, desktop, and mobile clients to provider CLIs and SDKs.
 
@@ -98,9 +110,8 @@ Consult the [internal docs](docs/README.md#internals) for unfamiliar constraints
 
 ## Pull requests
 
-- Only open a PR when asked. "Revert it", "ship it" and "get this in" count as asking. One request, one PR unless asked to split. Check `git remote get-url origin` before forge commands and use the matching tools. See [contribution policy](CONTRIBUTING.md#one-problem).
-- Use a plain conventional title and the [PR template](.github/pull_request_template.md), including **Surfaces**, verification and model/harness credit. Capture before/after images for UI changes, except reverts, and a short video for motion or timing. Upload PR evidence to GitHub. Never commit PR-only assets.
-- End commit messages with all `Co-authored-by` lines together: no blank line between them, nothing after them. GitHub drops the credit of any line outside the last paragraph.
+- Only open a PR on explicit request. One request, one PR unless asked to split.
+- Open G Code PRs against `dev`, never `main`. An application change is a numbered patch in `patches/`. Follow [CONTRIBUTING.md](CONTRIBUTING.md#patch-pull-requests).
 - When babysitting, call `watch_pull_request` and end the turn. Never poll. Verify findings against source, fix real ones and explain dismissals. Stay quiet until something changes. Stop when bots are green on the latest commit.
 
 ## Documentation
