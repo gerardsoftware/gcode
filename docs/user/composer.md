@@ -69,3 +69,18 @@ On web and desktop, **Settings → Chat → Screen reader announcements** reads 
 ## Read replies aloud
 
 In **Settings → Voice → Read aloud**, choose a device voice, download a model on the environment or select a paid provider. Cloud voices send reply text through your environment to that provider. Check local model licenses before commercial use. Choose **Read aloud** beside a reply to start or stop, or select text → **Read from here**. For dictation see [Voice input](./voice-input.md).
+
+## Create, rename, and delete workspace files
+
+On web and desktop, right-click empty space in **Files** and select **New file** or **New folder**.
+To start inside an existing folder, right-click that folder.
+Enter a workspace-relative path, such as `src/example.ts` or `src/examples`.
+T3 Code creates missing parent folders and opens new files in the editor.
+Existing files remain unchanged.
+
+Creating files or folders requires filesystem write permission and a server that supports the action.
+Files outside the workspace remain read-only.
+
+Right-click a file or folder in **Files** to rename or permanently delete it. Rename accepts a workspace-relative path and creates missing destination folders. It never replaces an existing entry. Deleting a folder also deletes its contents. Save pending edits before changing the open file or its folder. These actions require filesystem write permission and a server that supports them.
+
+On mobile, open **Files** and choose **New file or folder**. Use the menu beside a file or folder to rename, move, or delete it. To move an entry, choose **Rename or move** and enter its new path from the workspace root.

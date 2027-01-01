@@ -8093,5 +8093,14 @@
   "54f10de18c86ea21": [["free"], " left where G Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."],
   "41f947ea98940909": "G Code, Threads",
   "cffe61a7519efb22": ["Based on T3 Code ", ["version"]],
-  "2b6d55a3c7a4bd5d": "T3 Code legal documents"
+  "2b6d55a3c7a4bd5d": "T3 Code legal documents",
+  "dc76c24b8740fb35": ["Actions for ", ["path"]],
+  "fadd26d61e42d7c7": "New file or folder",
+  "847c5a690474948e": "Enter a workspace-relative path. Missing folders will be created.",
+  "50438f6f8c6a1bfd": "Create",
+  "4f6036e5b926d4db": ["Permanently delete “", ["relativePath"], "” and all its contents? This cannot be undone."],
+  "00a02b04650ef833": ["Permanently delete “", ["relativePath"], "”? This cannot be undone."],
+  "8e999a3e77c6d9cc": "New file",
+  "b746ff89419e03ef": "New folder",
+  "62b9f9130781e985": "Rename or move"
 }

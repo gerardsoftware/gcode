@@ -3,6 +3,8 @@ import type { ProjectReadFileResult } from "@t3tools/contracts/project";
 import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+
 const registryTasks = vi.hoisted(() => new Set<() => void>());
 
 vi.mock("~/rpc/atomRegistry", async () => {
@@ -23,6 +25,7 @@ import {
   confirmProjectFileQueryData,
   getOptimisticProjectFileQueryData,
   getUnsavedProjectFile,
+  pendingProjectEntryAtom,
   resolveProjectFileQueryData,
   setProjectFileQueryData,
 } from "./projectFilesQueryState";
@@ -40,9 +43,33 @@ function drainRegistryTasks(): void {
 describe("project files queries", () => {
   afterEach(() => {
     clearProjectFileQueryData(environmentId, "/repo", "convex.json");
+    clearProjectFileQueryData(environmentId, "/repo", "./~/src/draft.ts");
     drainRegistryTasks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("protects an unsaved file and its parent folders after its tab closes", () => {
+    vi.stubGlobal("window", {});
+    const file = "./~/src/draft.ts";
+    const pending = (relativePath: string, cwd = "/repo", environment = environmentId) =>
+      appAtomRegistry.get(
+        pendingProjectEntryAtom({ environmentId: environment, cwd, relativePath }),
+      );
+    const parent = pendingProjectEntryAtom({ environmentId, cwd: "/repo", relativePath: "~/src" });
+    expect(appAtomRegistry.get(parent)).toBe(false);
+    setProjectFileQueryData(environmentId, "/repo", file, "draft", "original");
+    drainRegistryTasks();
+    expect(appAtomRegistry.get(parent)).toBe(true);
+    expect(pending("~/src/draft.ts")).toBe(true);
+    expect(pending("~/sr")).toBe(false);
+    expect(pending("~/src/sibling.ts")).toBe(false);
+    expect(pending("~/src", "/other")).toBe(false);
+    expect(pending("~/src", "/repo", EnvironmentId.make("other"))).toBe(false);
+    confirmProjectFileQueryData(environmentId, "/repo", file, "older");
+    expect(appAtomRegistry.get(parent)).toBe(true);
+    confirmProjectFileQueryData(environmentId, "/repo", file, "draft");
+    expect(appAtomRegistry.get(parent)).toBe(false);
   });
 
   it("keeps the latest optimistic draft when an older write finishes", () => {

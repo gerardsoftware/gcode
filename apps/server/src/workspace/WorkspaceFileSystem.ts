@@ -1,6 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- contained reads and writes open with O_NOFOLLOW and O_NONBLOCK, which Effect's FileSystem cannot pass
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeModule from "node:module";
+import * as NodeUtil from "node:util";
 
 import type {
   FilesystemEntryMetadata,
@@ -12,6 +14,10 @@ import type {
   ProjectReadFileResult,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
+  ProjectRenameEntryInput,
+  ProjectDeleteEntryInput,
+  ProjectCreateDirectoryInput,
+  ProjectCreateFileInput,
 } from "@t3tools/contracts/project";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
@@ -66,6 +72,89 @@ export const Realpath = Context.Reference<(target: string) => Promise<string>>(
   "t3/workspace/WorkspaceFileSystem/Realpath",
   {
     defaultValue: () => realpathWithFallback,
+  },
+);
+
+// Node's rename replaces a destination created between a stat and the move. The OS must
+// check and move in one operation, including for directories and symlinks.
+function makeExclusiveRename() {
+  const platform = HostProcess.Platform.defaultValue();
+  const library = "t3-workspace-rename";
+  let binding: typeof import("ffi-rs") | undefined;
+  return async (source: string, destination: string) => {
+    if (platform !== "linux" && platform !== "darwin" && platform !== "win32") {
+      throw new Error("Exclusive rename is unavailable on this platform.");
+    }
+    if (source.includes("\0") || destination.includes("\0")) {
+      throw new Error("Invalid file path.");
+    }
+    if (!binding) {
+      const ffi = NodeModule.createRequire(import.meta.url)("ffi-rs") as typeof import("ffi-rs");
+      const path =
+        platform === "win32"
+          ? "kernel32.dll"
+          : platform === "darwin"
+            ? "/usr/lib/libSystem.B.dylib"
+            : "";
+      ffi.open({ library, path });
+      binding = ffi;
+    }
+    const { DataType, load } = binding;
+    const { I32, String: str, WString } = DataType;
+    const call =
+      platform === "linux"
+        ? {
+            funcName: "renameat2",
+            paramsType: [I32, str, I32, str, I32],
+            // AT_FDCWD, RENAME_NOREPLACE
+            paramsValue: [-100, source, -100, destination, 1],
+          }
+        : platform === "darwin"
+          ? {
+              funcName: "renamex_np",
+              paramsType: [str, str, I32],
+              paramsValue: [source, destination, 0x00000004], // RENAME_EXCL
+            }
+          : {
+              funcName: "MoveFileExW",
+              paramsType: [WString, WString, I32],
+              paramsValue: [source, destination, 0],
+            };
+    const result = await load({
+      library,
+      ...call,
+      retType: DataType.I32,
+      errno: true,
+      runInNewThread: true,
+    });
+    if (typeof result === "number") throw new Error("Missing rename status.");
+    if (platform === "win32" ? result.value !== 0 : result.value === 0) return;
+    const errno = result.errnoCode;
+    const code =
+      platform !== "win32"
+        ? NodeUtil.getSystemErrorName(-errno)
+        : errno === 80 || errno === 183
+          ? "EEXIST"
+          : errno === 2 || errno === 3
+            ? "ENOENT"
+            : errno === 5
+              ? "EACCES"
+              : "UNKNOWN";
+    throw Object.assign(new Error(result.errnoMessage), { code, errno });
+  };
+}
+
+type EntryMutations = Pick<typeof NodeFSP, "writeFile" | "rm"> & {
+  readonly rename: ReturnType<typeof makeExclusiveRename>;
+};
+export const EntryMutations = Context.Reference<EntryMutations>(
+  "t3/workspace/WorkspaceFileSystem/EntryMutations",
+  {
+    defaultValue: () => ({
+      writeFile: NodeFSP.writeFile,
+      rm: NodeFSP.rm,
+      rename: makeExclusiveRename(),
+    }),
   },
 );
 
@@ -155,6 +244,51 @@ export const WorkspaceFileSystemError = Schema.Union([
 ]);
 export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
 
+export class WorkspaceFileCreationError extends Schema.TaggedError<WorkspaceFileCreationError>()(
+  "WorkspaceFileCreationError",
+  {
+    workspaceRoot: Schema.String,
+    relativePath: Schema.String,
+    reason: Schema.Literals(["already_exists", "permission_denied", "operation_failed"]),
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "already_exists":
+        return `A file or folder already exists at '${this.relativePath}'. Choose another path.`;
+      case "permission_denied":
+        return `Permission denied creating '${this.relativePath}'.`;
+      case "operation_failed":
+        return `Could not create '${this.relativePath}'. Check the path and folder permissions.`;
+    }
+  }
+}
+
+export class WorkspaceEntryMutationError extends Schema.TaggedError<WorkspaceEntryMutationError>()(
+  "WorkspaceEntryMutationError",
+  {
+    relativePath: Schema.String,
+    reason: Schema.Literals([
+      "not_found",
+      "already_exists",
+      "permission_denied",
+      "invalid_path",
+      "operation_failed",
+    ]),
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
+
+type WorkspaceCreationResult = Effect.Effect<
+  ProjectWriteFileResult,
+  | WorkspaceFileSystemError
+  | WorkspaceFileCreationError
+  | WorkspacePaths.WorkspacePathOutsideRootError
+  | KnownWorkspaces.UnknownWorkspaceError
+>;
+
 export class WorkspaceFileSystem extends Context.Service<
   WorkspaceFileSystem,
   {
@@ -178,6 +312,26 @@ export class WorkspaceFileSystem extends Context.Service<
       | WorkspacePaths.WorkspacePathOutsideRootError
       | KnownWorkspaces.UnknownWorkspaceError
     >;
+    readonly deleteEntry: (
+      input: ProjectDeleteEntryInput,
+    ) => Effect.Effect<
+      ProjectWriteFileResult,
+      | WorkspaceFileSystemError
+      | WorkspaceEntryMutationError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+      | KnownWorkspaces.UnknownWorkspaceError
+    >;
+    readonly renameEntry: (
+      input: ProjectRenameEntryInput,
+    ) => Effect.Effect<
+      ProjectWriteFileResult,
+      | WorkspaceFileSystemError
+      | WorkspaceEntryMutationError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+      | KnownWorkspaces.UnknownWorkspaceError
+    >;
+    readonly createFile: (input: ProjectCreateFileInput) => WorkspaceCreationResult;
+    readonly createDirectory: (input: ProjectCreateDirectoryInput) => WorkspaceCreationResult;
   }
 >()("t3/workspace/WorkspaceFileSystem") {}
 
@@ -666,9 +820,10 @@ export const make = Effect.gen(function* () {
   });
 
   // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
-  const resolveWriteTarget = Effect.fn("WorkspaceFileSystem.resolveWriteTarget")(function* (
-    input: ProjectWriteFileInput,
-  ) {
+  const resolveWriteTarget = Effect.fn("WorkspaceFileSystem.resolveWriteTarget")(function* (input: {
+    readonly cwd: string;
+    readonly relativePath: string;
+  }) {
     const target = yield* workspacePaths.resolveRelativePathWithinRoot({
       workspaceRoot: input.cwd,
       relativePath: input.relativePath,
@@ -859,7 +1014,187 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });
+  const createEntry = (
+    name: string,
+    create: (targetPath: string, mutations: EntryMutations) => Promise<void>,
+  ) =>
+    Effect.fn(name)(function* (input: ProjectCreateFileInput) {
+      yield* knownWorkspaces.assertContains(input.cwd);
+      const target = yield* resolveWriteTarget(input);
+      yield* fileSystem
+        .makeDirectory(path.dirname(target.realTargetPath), { recursive: true })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new WorkspaceFileCreationError({
+                workspaceRoot: input.cwd,
+                relativePath: input.relativePath,
+                reason:
+                  cause.reason._tag === "PermissionDenied"
+                    ? "permission_denied"
+                    : "operation_failed",
+                cause,
+              }),
+          ),
+        );
+      const mutations = yield* EntryMutations;
+      yield* Effect.tryPromise({
+        try: () => create(target.realTargetPath, mutations),
+        catch: (cause) => {
+          const code = (cause as NodeJS.ErrnoException).code;
+          return new WorkspaceFileCreationError({
+            workspaceRoot: input.cwd,
+            relativePath: input.relativePath,
+            reason:
+              code === "EEXIST"
+                ? "already_exists"
+                : code === "EACCES" || code === "EPERM"
+                  ? "permission_denied"
+                  : "operation_failed",
+            cause,
+          });
+        },
+      });
+      yield* workspaceEntries.refresh(input.cwd);
+      return { relativePath: target.relativePath };
+    });
+
+  // Both operations fail if the target already exists, including when another writer wins the race.
+  const createFile = createEntry("WorkspaceFileSystem.createFile", (targetPath, mutations) =>
+    mutations.writeFile(targetPath, "", { flag: "wx" }),
+  );
+  const createDirectory = createEntry("WorkspaceFileSystem.createDirectory", (targetPath) =>
+    NodeFSP.mkdir(targetPath),
+  );
+
+  const entryIO = <A>(
+    relativePath: string,
+    operation: () => Promise<A>,
+    destination = relativePath,
+  ) =>
+    Effect.tryPromise({
+      try: operation,
+      catch: (cause) => {
+        const code = (cause as NodeJS.ErrnoException).code;
+        const reason =
+          code === "EINVAL"
+            ? "invalid_path"
+            : code === "ENOENT"
+              ? "not_found"
+              : code === "EEXIST"
+                ? "already_exists"
+                : code === "EACCES" || code === "EPERM"
+                  ? "permission_denied"
+                  : "operation_failed";
+        return new WorkspaceEntryMutationError({
+          relativePath: reason === "already_exists" ? destination : relativePath,
+          reason,
+          cause,
+          message:
+            reason === "invalid_path"
+              ? "A folder cannot be moved into itself."
+              : reason === "not_found"
+                ? `No file or folder exists at '${relativePath}'.`
+                : reason === "already_exists"
+                  ? `A file or folder already exists at '${destination}'. Choose another path.`
+                  : reason === "permission_denied"
+                    ? `Permission denied changing '${relativePath}'.`
+                    : `Could not change '${relativePath}'. Check the path and folder permissions.`,
+        });
+      },
+    });
+
+  const resolveEntry = Effect.fn("WorkspaceFileSystem.resolveEntry")(function* (
+    input: ProjectDeleteEntryInput,
+  ) {
+    const named = yield* workspacePaths.resolveRelativePathWithinRoot({
+      workspaceRoot: input.cwd,
+      relativePath: input.relativePath,
+    });
+    const parent = path.dirname(named.absolutePath);
+    // Resolve only the parent: the final component may be a symlink to any target.
+    const realParent =
+      parent === path.resolve(input.cwd)
+        ? yield* entryIO(input.relativePath, () => NodeFSP.realpath(parent))
+        : (yield* resolveWriteTarget({
+            cwd: input.cwd,
+            relativePath: path.relative(input.cwd, parent),
+          })).realTargetPath;
+    const realTargetPath = path.join(realParent, path.basename(named.absolutePath));
+    if (
+      yield* entryIO(
+        input.relativePath,
+        async () =>
+          (await isInGitFolder(realTargetPath)) || (await isInGitFolder(named.absolutePath)),
+      )
+    ) {
+      return yield* new WorkspaceEntryMutationError({
+        relativePath: input.relativePath,
+        reason: "invalid_path",
+        message: "Git metadata cannot be renamed or deleted.",
+      });
+    }
+    return { relativePath: named.relativePath, realTargetPath };
+  });
+
+  const renameEntry: WorkspaceFileSystem["Service"]["renameEntry"] = Effect.fn(
+    "WorkspaceFileSystem.renameEntry",
+  )(function* (input) {
+    yield* knownWorkspaces.assertContains(input.cwd);
+    const source = yield* resolveEntry(input);
+    const destination = yield* resolveEntry({ ...input, relativePath: input.newRelativePath });
+    const mutations = yield* EntryMutations;
+    yield* entryIO(
+      input.relativePath,
+      async () => {
+        const stat = await NodeFSP.lstat(source.realTargetPath);
+        const relative = path.relative(source.realTargetPath, destination.realTargetPath);
+        if (
+          stat.isDirectory() &&
+          relative !== "" &&
+          !relative.startsWith(`..${path.sep}`) &&
+          relative !== ".." &&
+          !path.isAbsolute(relative)
+        ) {
+          throw Object.assign(new Error("A folder cannot be moved into itself."), {
+            code: "EINVAL",
+          });
+        }
+        if (source.realTargetPath === destination.realTargetPath) return;
+        await NodeFSP.mkdir(path.dirname(destination.realTargetPath), { recursive: true });
+        await mutations.rename(
+          path.toNamespacedPath(source.realTargetPath),
+          path.toNamespacedPath(destination.realTargetPath),
+        );
+      },
+      input.newRelativePath,
+    );
+    yield* workspaceEntries.refresh(input.cwd);
+    return { relativePath: destination.relativePath };
+  });
+
+  const deleteEntry: WorkspaceFileSystem["Service"]["deleteEntry"] = Effect.fn(
+    "WorkspaceFileSystem.deleteEntry",
+  )(function* (input) {
+    yield* knownWorkspaces.assertContains(input.cwd);
+    const target = yield* resolveEntry(input);
+    const mutations = yield* EntryMutations;
+    yield* entryIO(input.relativePath, () =>
+      mutations.rm(target.realTargetPath, { recursive: true }),
+    );
+    yield* workspaceEntries.refresh(input.cwd);
+    return { relativePath: target.relativePath };
+  });
+
+  return WorkspaceFileSystem.of({
+    getMetadata,
+    readFile,
+    writeFile,
+    createFile,
+    createDirectory,
+    renameEntry,
+    deleteEntry,
+  });
 });
 
 export const layer = Layer.effect(WorkspaceFileSystem, make);
