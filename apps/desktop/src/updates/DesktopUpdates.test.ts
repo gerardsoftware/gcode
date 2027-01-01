@@ -722,7 +722,7 @@ describe("DesktopUpdates", () => {
 
         assert.isTrue((yield* updates.install).accepted);
         assert.deepEqual(markersAtStop, [
-          environment.path.join(environment.baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE),
+          environment.path.join(environment.baseDir, "gcode", DESKTOP_UPDATE_RESTART_MARKER_FILE),
         ]);
         // SSH launchers wait on this until the replacement backend publishes its runtime.
         assert.deepEqual(JSON.parse(inProgressAtStop ?? "null"), {
@@ -854,9 +854,9 @@ describe("DesktopUpdates", () => {
   // regression: #20103 Squirrel.Mac renamed the app on a channel switch and could not relaunch it
   it.effect("keeps the installed macOS app name when installing an update", () => {
     const harness = makeHarness();
-    const statePath = `/tmp/t3-desktop-updates-home-${process.pid}/Library/Caches/com.t3tools.t3code.ShipIt/ShipItState.plist`;
+    const statePath = `/tmp/t3-desktop-updates-home-${process.pid}/Library/Caches/io.github.gerardbalaoro.gcode.ShipIt/ShipItState.plist`;
     const staged = {
-      targetBundleURL: "file:///Applications/T3%20Code%20(Nightly).app/",
+      targetBundleURL: "file:///Applications/G%20Code%20(Nightly).app/",
       launchAfterInstallation: false,
     };
     harness.files.set(statePath, JSON.stringify({ ...staged, useUpdateBundleName: true }));
