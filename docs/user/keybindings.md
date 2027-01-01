@@ -67,3 +67,15 @@ The last matching rule in `keybindings.json` wins, even across different command
 ## Desktop quit shortcut
 
 `Cmd+Q` (macOS) or `Ctrl+Q` (Windows/Linux) defaults to **Hold** mode: hold for 1.2 seconds or press twice within 500 ms. Change this in **Settings → General → Confirmations → Quit shortcut** to **Direct** or **Double press**. Quitting from the application menu always exits immediately.
+
+## Workspace tabs
+
+Use `Ctrl+Tab` and `Ctrl+Shift+Tab` to cycle through tabs in the focused panel (main panel, bottom
+panel, or side panel). The main strip includes the thread in that cycle. Press `mod+1` to return
+to the thread from any panel. Press `mod+2` through `mod+9` to select the first through eighth
+surface tab in the focused panel, and `mod+shift+t` to reopen the last closed tab in its original
+panel.
+
+Press `mod+l` to open Pull Requests. Inside a browser preview, that shortcut
+focuses the URL field. In an ordinary browser window, the browser may reserve
+these chords. Use the desktop app or customize the bindings in Settings.

@@ -11,7 +11,7 @@ import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/Comman
 import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
 import { toastManager } from "../components/ui/toast";
 import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
-import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isPreviewOpen, isRightPanelOpen } from "../rightPanelStore";
 import { readPagePanelRef } from "../state/pagePanel";
 import { type CommandHandler, type CommandScopeOptions, registerCommands } from "./dispatcher";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -133,10 +133,7 @@ export function installCommandPaletteCommands(
           rightPanelOpen: isRightPanelOpen(
             threadRef ?? readPagePanelRef(router.state.location.pathname),
           ),
-          previewOpen: threadRef
-            ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) ===
-              "preview"
-            : false,
+          previewOpen: isPreviewOpen(threadRef),
           usagePageOpen: router.state.location.pathname === "/usage",
           draftThreadRoute: target?.kind === "draft",
         };

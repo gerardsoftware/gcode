@@ -11,7 +11,9 @@ function getDiffPanelHeaderRowClassName(mode: DiffPanelMode) {
   const shouldUseDragRegion = isElectron && mode !== "sheet" && mode !== "embedded";
   return cn(
     "@container/diff-header flex flex-wrap items-center justify-between gap-x-2",
-    mode === "embedded" ? "px-2" : "px-4",
+    mode === "embedded"
+      ? "px-2 in-data-[preview-panel-mode=inline]:pr-workspace-diff-controls"
+      : "px-4",
     shouldUseDragRegion
       ? "drag-region min-h-[var(--workspace-topbar-height)] shrink-0 border-b border-border wco:pr-(--workspace-native-controls-inset)"
       : "flex min-h-10 shrink-0 items-center border-b border-border/60 bg-background in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-0",

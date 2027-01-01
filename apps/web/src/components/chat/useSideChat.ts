@@ -27,7 +27,12 @@ import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { startPanelOpen, useRightPanelStore } from "../../rightPanelStore";
+import {
+  startPanelOpen,
+  useRightPanelStore,
+  withSurfacePlacement,
+  type SurfacePlacement,
+} from "../../rightPanelStore";
 import { readThreadShell, waitForThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -217,17 +222,22 @@ export function useSideChat(input: {
     openPanel(() => useRightPanelStore.getState().openThread(threadRef, targetThreadId));
     return true;
   };
-  const begin = async (content: SideChatStart) => {
+  const begin = async (content: SideChatStart, placement: SurfacePlacement = "sidebar") => {
     const { threadRef } = input;
     if (!threadRef || pendingRef.current) return false;
     pendingRef.current = true;
-    return start(threadRef, content, startPanelOpen()).finally(() => {
+    const openPanel = startPanelOpen();
+    const openWithPlacement = (open: () => void) =>
+      openPanel(() => withSurfacePlacement(placement, open));
+    return start(threadRef, content, openWithPlacement).finally(() => {
       pendingRef.current = false;
     });
   };
   return {
     available: input.threadRef !== null,
-    open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
+    open: useStableCallback((message?: SideChatMessage, placement?: SurfacePlacement) =>
+      begin(message ? { message } : {}, placement),
+    ),
     openDraft: useStableCallback((draft: string) => {
       if (!input.threadRef || pendingRef.current) return false;
       void begin({ draft });

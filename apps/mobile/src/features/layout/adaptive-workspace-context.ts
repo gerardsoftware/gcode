@@ -51,6 +51,7 @@ interface AdaptiveWorkspaceLayoutValue extends AdaptiveWorkspaceActions {
 
 /** Changes as panes toggle and the keyboard comes and goes; read it only where that shows. */
 interface WorkspacePaneStateValue {
+  readonly inspectorSheetOpen: boolean;
   readonly panes: WorkspacePaneLayout;
   readonly fileInspector: FileInspectorPaneLayout;
   readonly primarySidebarSearchQuery: string;
@@ -93,6 +94,7 @@ export const AdaptiveWorkspaceContext = createContext<AdaptiveWorkspaceLayoutVal
   setNativeInspectorWidth: () => undefined,
 });
 export const WorkspacePaneStateContext = createContext<WorkspacePaneStateValue>({
+  inspectorSheetOpen: false,
   panes: compactPanes,
   fileInspector: compactFileInspector,
   primarySidebarSearchQuery: "",
