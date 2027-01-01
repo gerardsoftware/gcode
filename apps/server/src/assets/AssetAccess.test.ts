@@ -16,6 +16,7 @@ import {
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProjectLucideIcon } from "@t3tools/contracts/project";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { PROJECT_FAVICON_FALLBACK_MARKER } from "@t3tools/shared/projectFavicon";
 import { MCP_APP_MAX_HTML_BYTES } from "@t3tools/shared/mcpApp";
@@ -1530,6 +1531,41 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       ).toEqual({ kind: "file", path: attachmentPath });
     }).pipe(Effect.provide(layerTest)),
   );
+  it.effect("serves a signed Lucide SVG for project-favicon when projectLucideIcon is set", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-asset-lucide-favicon-",
+      });
+      const icon = { kind: "lucide", name: "alarm-check", color: "blue" } as const;
+      const issue = (selected: ProjectLucideIcon) =>
+        issueAssetUrl({
+          resource: {
+            _tag: "project-favicon",
+            cwd: root,
+            path: `lucide/${selected.name}/${selected.color}.svg`,
+          },
+          projectLucideIcon: selected,
+        });
+      const blue = yield* issue(icon);
+      const red = yield* issue({ ...icon, color: "red" });
+      const [token, fileName] = blue.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/");
+      expect(fileName).toMatch(/^lucide-[0-9a-f]{64}\.svg$/);
+      expect(red.relativeUrl.split("/").at(-1)).not.toBe(fileName);
+      expect(yield* resolveAsset(token!, "other.svg")).toBeNull();
+
+      const asset = yield* resolveAsset(token!, fileName!);
+      expect(asset).toMatchObject({ kind: "bytes", mimeType: "image/svg+xml" });
+      const svg = asset?.kind === "bytes" ? Buffer.from(asset.bytes).toString("utf8") : "";
+      expect(svg).toMatch(/^<svg\b/);
+      expect(svg).toContain('stroke="#3b82f6"');
+      expect(svg).toContain("<path");
+
+      const unknown = yield* issue({ ...icon, name: "create-lucide-icon" });
+      expect(unknown.relativeUrl).toContain(PROJECT_FAVICON_FALLBACK_MARKER);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("issues project favicon capabilities with a signed fallback", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
