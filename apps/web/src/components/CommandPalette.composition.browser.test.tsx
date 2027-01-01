@@ -97,7 +97,10 @@ vi.mock("../hooks/useHandleNewThread", () => ({
   useNewThreadHandler: () => async () => undefined,
 }));
 vi.mock("../hooks/useOpenPanelPullRequestUrl", () => ({ useOpenPanelPullRequestUrl: () => null }));
-vi.mock("../connection/useDesktopLocalBootstraps", () => ({ useDesktopLocalBootstraps: () => [] }));
+vi.mock(import("../connection/desktopWslTarget"), async (original) => ({
+  ...(await original()),
+  useDesktopWslTarget: () => null,
+}));
 vi.mock("../state/use-atom-command", () => ({
   // The add-project destination step starts a clone and follows its project id.
   useAtomCommand: (command: unknown) =>

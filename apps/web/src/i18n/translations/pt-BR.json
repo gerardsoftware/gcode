@@ -13150,6 +13150,8 @@
   "5b760bd2319350a5": ["Diminui sozinho com o tempo. Recuperar o espaço agora reinicia o G Code nessa máquina. Ele ficará offline por cerca de ", ["minutes"], " min."],
   "90c955fe97fc870f": ["Atualize o G Code manualmente para a versão ", ["version"], " nesta máquina."],
   "beb80f02dc0a80b9": ["O G Code não consegue instalar o cliente do relay automaticamente em ", ["platform"], "-", ["arch"], "."],
+  "de2c358d80b82274": "Copiar caminho do Linux",
+  "b104b71705cc7fc0": "Copiar caminho do Windows",
   "e597349188d11104": "Atualize o servidor do G Code deste ambiente para usar chats paralelos.",
   "4c2862432d934382": "Um agente investiga um problema do G Code e ajuda a abrir uma issue",
   "6516144d6d8a5a84": "Usar o G Code em outro app (MCP)",
